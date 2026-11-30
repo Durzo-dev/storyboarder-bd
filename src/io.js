@@ -458,6 +458,7 @@ export function migratePanelWorldCoords(){
               h:   o.world.h  * invS,
               rotY: o.world.rotY,
               corners: (o.world.corners || []).map(c => ({ x: c.x * invS, z: c.z * invS })),
+              ...(o.world.shape ? { shape: o.world.shape } : {}),
             };
           } else if (Array.isArray(o.world && o.world.pts)) {
             o.world = {

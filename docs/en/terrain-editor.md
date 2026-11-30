@@ -24,6 +24,16 @@ Added fields: an old file reads as it is.
   `altitude`: the real altitude (metres above sea level) of the grid's level 0, for a relief taken
   from a real place (set by the import); heights stay relative to it, the real altitude of a
   point is `altitude` + height. Kept by every operation that rebuilds the grid.
+- **Round Zone** (`terrain-plan.js`): saved by its centre and its two radii, with no grid. Its `world` is a
+  rectangle's (`cx`, `cz`, `w` and `h`: the two diameters, `rotY`, the `corners` of the box around it) plus
+  `shape: 'round'`, so whatever moves, turns or frames a rectangular Zone handles it unchanged; what draws it
+  or asks whether a point is in it reads its outline (`outlineOfZone`: 48 points). The gesture (`roundZone`): a
+  click for the centre, the mouse moved away (the circle and its radius are drawn as it goes), a second click
+  to lay it, Esc to drop it; in the editor's Zone tool (« Round », between « Rectangle » and « Brush ») and in a
+  Scene seen from above (« Zone > Round zone »). Selected in the editor, a Zone that is not painted has two
+  sliders, width and length (`resizeZone`): a circle becomes an oval. In 3D (`sheetOfZone3D`, scene3d.js) it is
+  the rectangle's grid squeezed into the ellipse (at least 16 strips each way: 64 segments on the rim), draped
+  on the relief like a rectangle; a raised or dug round Zone lifts its disc, not its box.
 - **`terrain` path** (Zone): `world.masque` `{ pas, x0, z0, nx, nz, plein }` for a painted Zone (the
   bounding rectangle stays in `world`); `hauteurZone`, `penteZone` (degrees), `sensPente` (degrees);
   `niveauEau` when `terrainType === 'eau'`. A Panel's painted Zones are drawn TOGETHER (`trianglesDesZones`):

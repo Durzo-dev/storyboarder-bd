@@ -288,6 +288,8 @@ export async function loadSceneIntoPanel(scene, panel){
             corners: (copy.world.corners || []).map(c => ({
               x: c.x - worldBboxCx, z: c.z,    // X shift, no scale
             })),
+            // A round Zone stays round (terrain-plan.js).
+            ...(copy.world.shape ? { shape: copy.world.shape } : {}),
           };
         } else {
           // Road/low-wall/path: X shift, Z and width unchanged.

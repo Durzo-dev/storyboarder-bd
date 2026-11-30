@@ -68,7 +68,11 @@ Building a Scene from OpenStreetMap: buildings, roads, paths, walls, rivers, gro
   → `bitume` for a road, `béton` for a footway; all follow the OSM `surface` when it names one of the grounds (asphalt, gravel…; sett,
   cobblestone and paving stones → `paves`, cobbles, which « Simple » keeps as `béton`).
   `landuse=residential` and the like are too wide: not a ground. The polygon becomes a painted Zone mask
-  of 1 m cells (`maskOfPolygon`), `world` from `mondeDuMasque`.
+  of 1 m cells (`maskOfPolygon`), `world` from `mondeDuMasque`. « Detailed » and « Realistic »: a ground mapped
+  as a circle, or nearly, is a ROUND Zone instead, exact and with no grid (`roundRing`, terrain-plan.js: 8 points
+  or more, each within 5 % of the same distance from their middle, spread all around it; measured: a real circle
+  is 0.4 % off, the nearest shapes that are not circles 7 % and more), when the whole of it lies in the zone
+  imported; not a vineyard nor an orchard (their rows are laid on a mask), nor a ground with holes.
 - **Elements**: `natural=tree` → `arbre`, `highway=street_lamp` → `lampadaire`, `traffic_sign` and
   `highway=stop|give_way` → `panneau_signalisation`, `natural=shrub` → `buisson`, `amenity=bench` → `banc`.
 - **Ground**: `builtShare`, the buildings' ground area over the zone's; from 25 % (`BUILT_UP`) the zone is

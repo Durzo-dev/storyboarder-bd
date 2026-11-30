@@ -65,6 +65,16 @@ for (const id of Object.keys(PLACES)) {
     }
 
     if (id === 'comedie') {
+      test('a ground mapped as a circle is a round Zone: the Place de Compostelle', async () => {
+        const round = await driven.page.evaluate(async () => {
+          const { currentPage } = await import('./state.js');
+          return currentPage().objects.filter(o => o.tracéType === 'terrain' && o.world && o.world.shape === 'round').map(o => [o.name, o.world.w, !!o.world.masque]);
+        });
+        // Real value: one, 16.18 m across.
+        assert.equal(round.length, 1);
+        assert.equal(round[0][0], 'Place de Compostelle');
+        assert.ok(Math.abs(round[0][1] - 16.2) < 0.5 && round[0][2] === false, JSON.stringify(round));
+      });
       test('the tramway is imported: two tracks embedded in the square', async () => {
         const tracks = await driven.page.evaluate(async () => {
           const { currentPage } = await import('./state.js');

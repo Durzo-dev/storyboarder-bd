@@ -22,6 +22,7 @@ import { reliefPlat, signatureDuRelief, hauteurDuRelief, densifierLaLigne, aplan
   creuserLesRivieres, releverLesZones, profilFranchissant, hauteurSousLesRoutes, hauteurSousLeTronc, hauteurDeLaZone, PROFONDEUR_RIVIERE, EAU_SOUS_LA_BERGE, NIVEAU_EAU_PAR_DEFAUT } from './terrain-relief.js';
 import { installerEau3D } from './ground-water-3d.js';
 import { trianglesDuMasque, trianglesDesZones, dansLeMasque, caseLaPlusProche } from './terrain-zone-pinceau.js';
+import { isRoundZone, outlineOfZone } from './terrain-plan.js';
 import { niveauxTries } from './batiment-niveaux.js';
 import { formesDesPieces } from './batiment-pieces.js';
 import { sondeDebut, sondeFin, sondeCompter, sondeActive, sondeValeur } from './perf-probe.js';
@@ -1474,12 +1475,15 @@ export function computeTracéWorld3D(obj, panel, page) {
     const tr  = panelPixelToGroundXZ3D(obj.x + obj.w,     obj.y,             panel, page);
     const br  = panelPixelToGroundXZ3D(obj.x + obj.w,     obj.y + obj.h,     panel, page);
     const bl  = panelPixelToGroundXZ3D(obj.x,             obj.y + obj.h,     panel, page);
+    // A round Zone stays round (terrain-plan.js): its shape is kept with its new box.
+    const shape = obj.world && obj.world.shape;
     obj.world = {
       cx: ctr.x, cz: ctr.z,
       w:  Math.max(0.01, Math.hypot(tr.x - tl.x, tr.z - tl.z)),
       h:  Math.max(0.01, Math.hypot(bl.x - tl.x, bl.z - tl.z)),
       rotY: panel.camRotY || 0,
       corners: [tl, tr, br, bl],   // world XZ corners for reverse reprojection
+      ...(shape ? { shape } : {}),
     };
   } else {
     // Road / Path: convert each point of the polyline to world XZ + world width.
@@ -2663,7 +2667,8 @@ function reliefEffectifCalcule3D(panel, page, sousLesBatiments = true){
     && ((Number.isFinite(o.hauteurZone) && o.hauteurZone !== 0) || (Number.isFinite(o.penteZone) && o.penteZone !== 0))
     && o.world && Array.isArray(o.world.corners))
     .map(o => {
-      const c = o.world.corners, xs = c.map(p => p.x), zs = c.map(p => p.z);
+      // A round Zone raises or digs its disc, not its box (its outline, terrain-plan.js).
+      const c = isRoundZone(o.world) ? outlineOfZone(o.world) : o.world.corners, xs = c.map(p => p.x), zs = c.map(p => p.z);
       // Une hauteur, et peut-être une PENTE (demandé) : la hauteur varie alors le long de son sens.
       const reglage = { hauteur: o.hauteurZone || 0, penteDeg: o.penteZone || 0, sensDeg: o.sensPente || 0,
         rotY: o.world.masque ? 0 : (o.world.rotY || 0), cx: o.world.cx, cz: o.world.cz };
@@ -2818,6 +2823,30 @@ function matiereEau3D(ciel){
  * le relief gardait sa propre normale, la Zone en facettes (vu le 17 nov. 2026 le long d'une route) ; chaque triangle
  * tourné vers le haut.
  */
+/**
+ * THE SHEET OF A ZONE THAT IS NOT PAINTED, in its own plane (x across, y along, as a PlaneGeometry): a
+ * rectangle cut into `nx` × `ny` (so that it drapes on the relief), or, for a ROUND Zone (terrain-plan.js), the
+ * same grid squeezed into the ellipse (each point (u, v) of the square goes to (u·√(1 − v²/2), v·√(1 − u²/2))):
+ * the same number of points, none added on the rim, and a texture that keeps its scale (the coordinates of
+ * texture follow the points).
+ */
+/** A round Zone's grid has at least this many strips each way: its rim is drawn by 4 times as many segments. */
+const ROUND_ZONE_STRIPS_MIN = 16;
+export function sheetOfZone3D(w, nx, ny){
+  if (!isRoundZone(w)) return new THREE.PlaneGeometry(w.w, w.h, nx, ny);
+  const geo = new THREE.PlaneGeometry(w.w, w.h, Math.max(ROUND_ZONE_STRIPS_MIN, nx), Math.max(ROUND_ZONE_STRIPS_MIN, ny));
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) / (w.w / 2), v = pos.getY(i) / (w.h / 2);
+    const x = u * Math.sqrt(1 - v * v / 2), y = v * Math.sqrt(1 - u * u / 2);
+    pos.setXY(i, x * w.w / 2, y * w.h / 2);
+    uv.setXY(i, (x + 1) / 2, (y + 1) / 2);
+  }
+  pos.needsUpdate = true; uv.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function geometrieDuMasque3D(w, y, tris = trianglesDuMasque(w.masque)){
   const x0 = w.cx - w.w / 2, z0 = w.cz - w.h / 2;
   const U = (x) => (x - x0) / w.w, V = (z) => 1 - (z - z0) / w.h;
@@ -3517,7 +3546,7 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         // nappe passe dessous et ne se voit pas.
         const _niveau = GROUND_Y_DEFAULT_3D + (Number.isFinite(o.niveauEau) ? o.niveauEau : NIVEAU_EAU_PAR_DEFAUT);
         const nappe = w.masque ? new THREE.Mesh(geometrieDuMasque3D(w, _niveau, _trianglesZones.par.get(o.id)), matiereEau3D(_eclairage.ciel))
-          : new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), matiereEau3D(_eclairage.ciel));
+          : new THREE.Mesh(sheetOfZone3D(w, 1, 1), matiereEau3D(_eclairage.ciel));
         if (!w.masque) {
           nappe.rotation.x = -Math.PI / 2;
           nappe.rotation.z = -(w.rotY || 0);
@@ -3548,7 +3577,7 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         tMapClone.needsUpdate = true;
         // #462c-2 : sur un relief, la Zone est découpée au mètre pour s'y draper.
         const _decoupe = (d) => (reliefPlat(_relief) ? 1 : Math.max(1, Math.min(400, Math.ceil(d * 2))));
-        const geo = new THREE.PlaneGeometry(w.w, w.h, _decoupe(w.w), _decoupe(w.h));
+        const geo = sheetOfZone3D(w, _decoupe(w.w), _decoupe(w.h));
         const mat = new THREE.MeshStandardMaterial({
           map: tMapClone, color: new THREE.Color(0xffffff),
           roughness: tDef.roughness || 0.9, metalness: tDef.metalness || 0,

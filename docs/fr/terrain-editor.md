@@ -24,6 +24,17 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   facultative : l'altitude réelle (mètres au-dessus de la mer) du niveau 0 de la grille, pour un relief
   tiré d'un lieu réel (posée par l'import) ; les hauteurs restent relatives à elle, l'altitude
   réelle d'un point vaut `altitude` + hauteur. Gardée par toute opération qui refait la grille.
+- **Zone ronde** (`terrain-plan.js`) : enregistrée par son centre et ses deux rayons, sans grille. Son `world`
+  est celui d'un rectangle (`cx`, `cz`, `w` et `h` : les deux diamètres, `rotY`, les `corners` de la boîte qui
+  l'entoure) plus `shape: 'round'` : tout ce qui déplace, tourne ou cadre une Zone rectangulaire la manie sans
+  changement ; ce qui la dessine ou demande si un point est dedans lit son contour (`outlineOfZone` : 48
+  points). Le geste (`roundZone`) : un clic pour le centre, on écarte la souris (le cercle et son rayon sont
+  dessinés en direct), un second clic pour la poser, Échap pour l'abandonner ; dans l'outil Zone de l'éditeur
+  (« Ronde », entre « Rectangle » et « Pinceau ») et dans une Scène vue de dessus (« Zone > Zone ronde »).
+  Choisie dans l'éditeur, une Zone non peinte a deux curseurs, largeur et longueur (`resizeZone`) : un cercle
+  devient un ovale. En 3D (`sheetOfZone3D`, scene3d.js), c'est la grille du rectangle resserrée dans l'ellipse
+  (au moins 16 bandes dans chaque sens : 64 segments au bord), drapée sur le relief comme un rectangle ; une
+  Zone ronde relevée ou creusée soulève son disque, pas sa boîte.
 - **Tracé `terrain`** (Zone) : `world.masque` `{ pas, x0, z0, nx, nz, plein }` pour une Zone peinte
   (le rectangle englobant reste dans `world`) ; `hauteurZone`, `penteZone` (degrés), `sensPente`
   (degrés) ; `niveauEau` quand `terrainType === 'eau'`. Les Zones peintes d'une Case sont dessinées ENSEMBLE

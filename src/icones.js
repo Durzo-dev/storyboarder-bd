@@ -87,6 +87,8 @@ export const ICONES = {
   olivier: '<path d="M5 11a4 4 0 0 1 4-5 4 4 0 0 1 7 1 3 3 0 0 1 3 4 3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM12 14c0 3-2 4-1 7M13 14l1 3"/>',
   palmier: '<path d="M12 8c-1 5 0 9-1 13M12 8C9 5 5 6 3 9M12 8c3-3 7-2 9 1M12 8c-1-3 0-5 2-6M12 8c-4-1-6 1-7 3M12 8c4-1 6 1 7 3"/>',
   piece: '<path d="M10 20H4V4h16v16h-4"/><path d="M10 20a6 6 0 0 1 6-6" stroke-dasharray="2 2"/>',
+  // A round Zone: its circle and its radius.
+  zone_ronde: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><path d="M12 12h8"/>',
   // A group's menu: a quarter-circle arrow each way, two frames coming apart.
   tourner_gauche: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/>',
   tourner_droite: '<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>',

@@ -35,7 +35,8 @@ export function contenuDuPlan(page, panel, outils = {}){
       const w = o.world || {};
       if (o.tracéType === 'terrain') {
         if (Array.isArray(w.corners) && w.corners.length >= 3 && w.corners.every(pointFini)) {
-          zones.push({ type: 'zone', id: o.id, nom: o.name || '', pts: w.corners.map(c => ({ x: c.x, z: c.z })), masque: w.masque || null, eau: o.terrainType === 'eau', couleur: o.terrainType === 'eau' ? '#2E6E9E' : (o.color || null) });
+          // A round Zone is drawn, and found under the mouse, by its outline.
+          zones.push({ type: 'zone', id: o.id, nom: o.name || '', pts: outlineOfZone(w), masque: w.masque || null, eau: o.terrainType === 'eau', couleur: o.terrainType === 'eau' ? '#2E6E9E' : (o.color || null) });
         }
       } else if (Array.isArray(w.pts) && w.pts.length >= 2 && w.pts.every(pointFini)) {
         traces.push({ type: 'trace', id: o.id, nom: o.name || '', sorte: o.tracéType, pts: w.pts.map(c => ({ x: c.x, z: c.z })),
@@ -122,6 +123,84 @@ export function zoneEntre(a, b){
   if (x1 - x0 < COTE_MIN_DE_ZONE || z1 - z0 < COTE_MIN_DE_ZONE) return null;
   return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, h: z1 - z0, rotY: 0,
     corners: [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }] };
+}
+
+// ── A ROUND Zone ────────────────────────────────────────────────────────────────────────────────────────
+// A round Zone is saved by its centre and its two radii, with no grid: its `world` is a rectangle's (`cx`, `cz`,
+// `w` and `h`: the two DIAMETERS, `rotY`, the four `corners` of the box around it) plus `shape: 'round'`.
+// Everything that moves, turns or frames a rectangular Zone therefore handles it unchanged; what draws it or
+// asks whether a point is in it reads its OUTLINE (`outlineOfZone`).
+
+/** The value of `world.shape` for a round Zone (saved). */
+export const ZONE_SHAPE_ROUND = 'round';
+/** The points of a round Zone's outline on the plan and for the relief (a 48-sided polygon is round to the eye). */
+export const ROUND_OUTLINE_POINTS = 48;
+
+/** Is this `world` a round Zone's? */
+export const isRoundZone = (w) => !!(w && w.shape === ZONE_SHAPE_ROUND && !w.masque);
+
+/** The four corners of the box of a Zone (`cx`, `cz`, `w`, `h`, `rotY`), turned as `tournerLaZone` turns them. */
+function cornersOfBox(cx, cz, w, h, rotY){
+  const c = Math.cos(rotY || 0), s = Math.sin(rotY || 0);
+  return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, z]) => ({ x: cx + x * c - z * s, z: cz + x * s + z * c }));
+}
+
+/**
+ * The `world` of a CIRCLE drawn by its centre and a point of its rim (the gesture: a click, the mouse moved
+ * away, a click), or null when it is smaller than a Zone may be.
+ */
+export function roundZone(centre, rim){
+  if (!pointFini(centre) || !pointFini(rim)) return null;
+  const r = Math.hypot(rim.x - centre.x, rim.z - centre.z);
+  if (2 * r < COTE_MIN_DE_ZONE) return null;
+  return { cx: centre.x, cz: centre.z, w: 2 * r, h: 2 * r, rotY: 0, corners: cornersOfBox(centre.x, centre.z, 2 * r, 2 * r, 0), shape: ZONE_SHAPE_ROUND };
+}
+
+/**
+ * A Zone's `world` with another width and length (metres), its centre, turn and shape kept: a round Zone
+ * becomes an oval, a rectangle another rectangle. A painted Zone is left as it is.
+ */
+export function resizeZone(w, width, length){
+  if (!w || w.masque || !fini(width) || !fini(length)) return w;
+  const nw = Math.max(COTE_MIN_DE_ZONE, width), nh = Math.max(COTE_MIN_DE_ZONE, length);
+  return { ...w, w: nw, h: nh, corners: cornersOfBox(w.cx, w.cz, nw, nh, w.rotY || 0) };
+}
+
+/**
+ * The outline of a Zone that is not painted: a round Zone's ellipse as `n` points, a rectangle's four corners.
+ */
+export function outlineOfZone(w, n = ROUND_OUTLINE_POINTS){
+  if (!isRoundZone(w)) return (w && Array.isArray(w.corners) ? w.corners : []).map(c => ({ x: c.x, z: c.z }));
+  const c = Math.cos(w.rotY || 0), s = Math.sin(w.rotY || 0), out = [];
+  for (let k = 0; k < n; k++) {
+    const a = 2 * Math.PI * k / n, x = Math.cos(a) * w.w / 2, z = Math.sin(a) * w.h / 2;
+    out.push({ x: w.cx + x * c - z * s, z: w.cz + x * s + z * c });
+  }
+  return out;
+}
+
+/**
+ * A ring of points (world metres, not closed) that is NEARLY A CIRCLE: its circle's `world`, or null. Round when
+ * it has `ROUND_RING_MIN_POINTS` points or more, each at the same distance from their middle to within
+ * `ROUND_RING_TOLERANCE`, and spread all around it (no gap wider than a quarter turn: an arc is not a circle).
+ */
+export const ROUND_RING_TOLERANCE = 0.05;
+export const ROUND_RING_MIN_POINTS = 8;
+export function roundRing(ring){
+  if (!Array.isArray(ring) || ring.length < ROUND_RING_MIN_POINTS || !ring.every(pointFini)) return null;
+  // The middle of the ring's box: the mean of its points would lean towards where OSM mapped more of them.
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of ring) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  const centre = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+  const d = ring.map(p => Math.hypot(p.x - centre.x, p.z - centre.z));
+  const r = d.reduce((m, v) => m + v / d.length, 0);
+  if (!(r > 0) || d.some(v => Math.abs(v - r) > ROUND_RING_TOLERANCE * r)) return null;
+  const angles = ring.map(p => Math.atan2(p.z - centre.z, p.x - centre.x)).sort((a, b) => a - b);
+  for (let i = 0; i < angles.length; i++) {
+    const gap = i + 1 < angles.length ? angles[i + 1] - angles[i] : angles[0] + 2 * Math.PI - angles[i];
+    if (gap > Math.PI / 2) return null;
+  }
+  return roundZone(centre, { x: centre.x + r, z: centre.z });
 }
 
 /** Le `world` d'un Tracé (route, chemin, muret…) par ses points, ou null s'il en a moins de deux. */

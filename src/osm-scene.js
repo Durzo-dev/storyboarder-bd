@@ -27,6 +27,7 @@ import { actualiserPieces, formesDesPieces, dansLaFace, pointInterieur } from '.
 import { fixerToit } from './batiment-toits.js';
 import { ajouterOuverture } from './batiment-ouvertures.js';
 import { mondeDuMasque } from './terrain-zone-pinceau.js';
+import { roundRing } from './terrain-plan.js';
 import { projector } from './geo-local.js';
 import { rulesFor } from './real-place-sources.js';
 import { facadeStyleOf } from './facade-style.js';
@@ -826,6 +827,17 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
     // Simple: no cobbles, the plain paving of before.
     const ground = zoneGround === 'paves' && !detailed ? 'béton' : zoneGround;
     if (ground) {
+      // A ground mapped as a circle, or nearly (a round lawn, a basin, a roundabout's island): a ROUND Zone, exact,
+      // with no grid (terrain-plan.js, roundRing), when the whole of it lies in the zone imported. Not a vineyard
+      // nor an orchard (their rows are laid on a mask), nor a ground with holes.
+      const disc = detailed && !(w.holes && w.holes.length) && !['vineyard', 'orchard'].includes(w.tags.landuse) ? roundRing(w.pts.slice(0, -1)) : null;
+      if (disc && Math.abs(disc.cx) + disc.w / 2 <= h && Math.abs(disc.cz) + disc.h / 2 <= h) {
+        const zone = { terrainType: ground, osmId: w.id,
+          world: { ...disc, cx: round(disc.cx), cz: round(disc.cz), w: round(disc.w), h: round(disc.h), corners: disc.corners.map(roundPoint) } };
+        if (w.tags.name) zone.name = w.tags.name;
+        out.zones.push(zone);
+        continue;
+      }
       const mask = maskOfPolygon(w.pts, h);
       if (!mask) { out.skipped.outside++; continue; }
       // A multipolygon's inner rings: their cells cleared (a farmyard in its fields, a clearing in its wood).

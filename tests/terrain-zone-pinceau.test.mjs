@@ -49,7 +49,7 @@ test('l\'éditeur : peindre une Zone, la molette règle les pinceaux, le clic dr
   const objets = S.scenes[0].pages[0].objects;
   // La Zone au pinceau : un trait de (0, 0) à (4, 0).
   document.getElementById('terrainOutilZone').onclick();
-  assert.deepEqual(document.getElementById('terrainSortesZone').children.map(b => b.dataset.valeur), ['rectangle', 'pinceau'], 'plus de choix Terrain / Eau');
+  assert.deepEqual(document.getElementById('terrainSortesZone').children.map(b => b.dataset.valeur), ['rectangle', 'ronde', 'pinceau'], 'plus de choix Terrain / Eau');
   document.getElementById('terrainSortesZone').children.find(b => b.dataset.valeur === 'pinceau').onclick();
   const avant = Number(document.getElementById('terrainZoneTaille').value);
   jouer('wheel', { deltaY: -100, clientX: 400, clientY: 300 });
@@ -221,8 +221,9 @@ test('la pente d\'une Zone : un plan incliné autour de son centre, orienté par
   U.rafraichirEditeurDeTerrain();
   const enfants = document.getElementById('terrainChoisiReglages').children;
   const curseurs = enfants.filter(c => c.type === 'range');
-  assert.deepEqual(curseurs.map(c => c.dataset.cle), ['hauteur', 'pente']);
-  curseurs[1].value = '15'; curseurs[1].oninput();
+  // La largeur et la longueur d'une Zone non peinte, puis sa hauteur et sa pente.
+  assert.deepEqual(curseurs.map(c => c.dataset.cle), ['largeurZone', 'longueurZone', 'hauteur', 'pente']);
+  curseurs[3].value = '15'; curseurs[3].oninput();
   assert.equal(zone.penteZone, 15);
   // Demandé : le sens se choisit dans un CADRAN (clic en bas du disque : ça monte vers le bas du plan).
   const cadran = enfants.find(c => c.className === 'terrain-cadran');

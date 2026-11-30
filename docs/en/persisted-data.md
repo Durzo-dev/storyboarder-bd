@@ -129,6 +129,7 @@ type      : 'perso' | 'objet3d' | 'panel' | 'tracé' | 'terrain' | 'bulle'
 objType   : 'mur' | 'mur_coin' | 'dalle' | 'fenetre_ouverte' | 'porte_ouverte' | 'modele' | 'batiment' | …
 tracéType : 'muret' | 'cloture' | 'haie' | 'barriere' | 'route' | 'chemin' | 'terrain' | 'riviere' | 'rails'
 railStyle : 'ballast' | 'noye' | 'gazon'
+world.shape : 'round'          (a round Zone, src/terrain-plan.js; absent: a rectangle, or a painted Zone)
 wallSide  : 'avant' | 'arriere'
 door/window state : 'gauche' | 'droite' | 'fermee'
 ```

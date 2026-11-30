@@ -2787,7 +2787,12 @@ canvas.addEventListener('mousedown', (e) => {
 
   // ---- Tracé / Terrain Zone tool: intercept left-click ----
   if (S.traceTool && e.button === 0) {
-    if (S.traceTool.type === 'terrain') {
+    if (S.traceTool.type === 'terrain' && S.traceTool.round && S.traceTool.drawing) {
+      // A round Zone: this second click lays it (the first one set its centre).
+      S.traceTool.endX = x; S.traceTool.endY = y;
+      stopTraceTool(true);
+      return;
+    } else if (S.traceTool.type === 'terrain') {
       S.traceTool.startX = x; S.traceTool.startY = y;
       S.traceTool.endX   = x; S.traceTool.endY   = y;
       S.traceTool.drawing = true;
@@ -3957,10 +3962,12 @@ window.addEventListener('mouseup', () => {
   const _finGesteCamera = S.dragMode === 'panelCamRotate' || S.dragMode === 'panelCamPan';
   if (_finGesteCamera) setTimeout(() => drawCurrentPage(), 0);
   // ---- Terrain Zone tool: mouseup finalizes the rectangle ----
-  if (S.traceTool && S.traceTool.type === 'terrain' && S.traceTool.drawing) {
+  // (A round Zone is laid by its second click, not by releasing the first.)
+  if (S.traceTool && S.traceTool.type === 'terrain' && S.traceTool.drawing && !S.traceTool.round) {
     stopTraceTool(true);
     return;
   }
+  if (S.traceTool && S.traceTool.type === 'terrain' && S.traceTool.round) return;
   if (S.isPanning) { S.isPanning = false; canvas.style.cursor = 'crosshair'; return; }
   if (S.dragMode === 'create') {
     const page = currentPage();
@@ -5795,6 +5802,11 @@ document.getElementById('ctxTracerChemin').onclick = () => {
     if (panel && isSceneTopDownView(panel)) startTraceTool(panel, type);
   };
 });
+document.getElementById('ctxZoneRonde').onclick = () => {
+  const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
+  hideContextMenu();
+  if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'terrain', { round: true });
+};
 document.getElementById('ctxZoneTerrain').onclick = () => {
   const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
   hideContextMenu();

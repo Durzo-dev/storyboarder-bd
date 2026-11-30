@@ -26,7 +26,8 @@ import { TRACÉ_DEFAULTS } from './constants.js';
 import { RAIL_STYLE_DEFAULT, railBedWidth } from './rails.js';
 import { S, currentPage, newId, tr } from './state.js';
 import { tracéBBox } from './utils.js';
-import { computeTracéWorld3D } from './scene3d.js';
+import { computeTracéWorld3D, panelPixelToGroundXZ3D, tracéUpdateScreenPts } from './scene3d.js';
+import { roundZone } from './terrain-plan.js';
 import { drawCurrentPage } from './draw.js';
 
 // The undo stack, injected rather than imported (cf. docs/en/architecture.md rule #2).
@@ -60,11 +61,13 @@ const nomDesRails = (railStyle) => (railStyle && railStyle !== 'ballast' ? 'Tram
 export const nomDuTrace = (type, railStyle = null) => (type === 'terrain' ? 'Terrain' : type === 'rails' ? nomDesRails(railStyle) : TRACÉ_NAMES[type] || 'Tracé');
 
 /** Activates the Tracé tool of the given type on `panel`. Any tracé in progress is dropped. */
-export function startTraceTool(panel, type, { railStyle = null } = {}){
+export function startTraceTool(panel, type, { railStyle = null, round = false } = {}){
   stopTraceTool(false);
   const def = TRACÉ_DEFAULTS[type] || {};
   if (type === 'terrain') {
-    S.traceTool = { type, panelId: panel.id, startX: 0, startY: 0, endX: 0, endY: 0, drawing: false, terrainType: 'herbe' };
+    // `round`: a ROUND Zone (terrain-plan.js): a click for its centre (start), the mouse moved away for its radius
+    // (end), a second click to lay it.
+    S.traceTool = { type, panelId: panel.id, startX: 0, startY: 0, endX: 0, endY: 0, drawing: false, terrainType: 'herbe', round: !!round };
   } else {
     S.traceTool = { type, panelId: panel.id, pts: [], preview: null, color: def.color, width: def.width };
     // A track's style (rails.js), chosen by the menu's entry: « Railway » or « Tramway ».
@@ -85,7 +88,18 @@ export function stopTraceTool(save){
     const panel = page.objects.find(o => o.id === S.traceTool.panelId);
     if (panel) {
       _snapshot();
-      if (S.traceTool.type === 'terrain') {
+      if (S.traceTool.type === 'terrain' && S.traceTool.round) {
+        // The circle on the ground, from the centre clicked to the point under the second click.
+        const centre = panelPixelToGroundXZ3D(S.traceTool.startX, S.traceTool.startY, panel, page);
+        const rim = panelPixelToGroundXZ3D(S.traceTool.endX, S.traceTool.endY, panel, page);
+        const world = centre && rim ? roundZone(centre, rim) : null;
+        if (world) {
+          const obj = { id: newId(), type: 'tracé', tracéType: 'terrain', name: 'Terrain', panelId: panel.id, terrainType: 'herbe', label: '', world };
+          page.objects.push(obj);
+          tracéUpdateScreenPts(obj, panel, page);   // its box on the page, from its world
+          S.selectedId = obj.id;
+        }
+      } else if (S.traceTool.type === 'terrain') {
         const rx = Math.min(S.traceTool.startX, S.traceTool.endX);
         const ry = Math.min(S.traceTool.startY, S.traceTool.endY);
         const rw = Math.abs(S.traceTool.endX - S.traceTool.startX);

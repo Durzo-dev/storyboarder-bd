@@ -409,6 +409,7 @@ export const I18N_TRAILING = [
   ['#ctxTracerHaie', 'Hedge', 'Haie végétale'],
   ['#ctxTracerBarriere', 'Road barrier', 'Barrière de route'],
   ['#ctxZoneTerrain', 'Terrain zone', 'Zone de terrain'],
+  ['#ctxZoneRonde', 'Round zone', 'Zone ronde'],
   // Déclencheurs de sous-menu : « <span><icône> Texte</span> <flèche> ». On vise le span INTÉRIEUR,
   // celui qui porte l'icône et le texte, sans quoi la flèche ▶ disparaîtrait avec la traduction.
   ['#ctxTracerTrigger > span:first-child', 'Draw', 'Tracer'],

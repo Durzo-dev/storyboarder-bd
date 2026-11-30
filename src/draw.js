@@ -259,6 +259,18 @@ export function drawTraceToolPreview(c){
   c.save();
   if (S.traceTool.type === 'terrain') {
     if (!S.traceTool.drawing) { c.restore(); return; }
+    if (S.traceTool.round) {
+      // A round Zone being drawn: its circle, from the centre clicked to the mouse.
+      const def = GROUND_TYPE_DEFS.find(d => d.id === (S.traceTool.terrainType || 'herbe'));
+      const colour = def ? def.swatch : '#6B8E23';
+      const r = Math.hypot(S.traceTool.endX - S.traceTool.startX, S.traceTool.endY - S.traceTool.startY);
+      c.beginPath(); c.arc(S.traceTool.startX, S.traceTool.startY, r, 0, Math.PI * 2);
+      c.globalAlpha = 0.35; c.fillStyle = colour; c.fill();
+      c.globalAlpha = 1; c.strokeStyle = colour; c.lineWidth = 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
+      c.fillRect(S.traceTool.startX - 2, S.traceTool.startY - 2, 4, 4);
+      c.restore();
+      return;
+    }
     const rx = Math.min(S.traceTool.startX, S.traceTool.endX);
     const ry = Math.min(S.traceTool.startY, S.traceTool.endY);
     const rw = Math.abs(S.traceTool.endX - S.traceTool.startX);

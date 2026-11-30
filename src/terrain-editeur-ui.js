@@ -20,7 +20,7 @@
  */
 import { S, tr, newId } from './state.js';
 import { contenuDuPlan, cadrageDuPlan, versLePlan, zoomerLePlan, pasDeLaGrille, versLeMonde,
-  zoneEntre, traceDePoints, deplacerLeMonde, sousLePoint, tournerLaZone, LARGEUR_PAR_DEFAUT_M } from './terrain-plan.js';
+  zoneEntre, traceDePoints, deplacerLeMonde, sousLePoint, tournerLaZone, LARGEUR_PAR_DEFAUT_M, roundZone, resizeZone } from './terrain-plan.js';
 import { rendreSceneVueLibre3D, figerLesTraces3D, ensureElementWorldPos3D, pointDuBatimentPlace3D, panelCamBasis3D, getCamOrbitWorld,
   tracéUpdateScreenPts } from './scene3d.js';
 import { nomDuTrace } from './canvas-tools.js';
@@ -253,7 +253,7 @@ function clavier(e){
   if (e.key === 'Escape') {
     stop();
     // Échap défait d'abord ce qui est en cours, puis l'outil, puis quitte (comme l'éditeur de bâtiment).
-    if (T.chaine || T.rectangle) { T.chaine = null; T.rectangle = null; majApercuDuTrace(); redessiner(); }
+    if (T.chaine || T.rectangle || T.cercle) { T.chaine = null; T.rectangle = null; T.cercle = null; majApercuDuTrace(); redessiner(); }
     else if (terrainChoisi()) { T.choisi = null; majContenu(); redessiner(); }   // retour au menu de base
     else if (T.outil !== 'selection') choisirOutil('selection');
     else fermerEditeurDeTerrain();
@@ -284,7 +284,9 @@ const SORTES_DE_TRACE = ['route', 'chemin', 'trottoir', 'voie_ferree', 'tramway'
 const SORTES_DE_RAILS = Object.freeze({ voie_ferree: 'ballast', tramway: 'noye' });
 const typeDeSorte = (sorte) => (sorte in SORTES_DE_RAILS ? 'rails' : sorte);
 // Une Zone se trace en rectangle ou au pinceau (demandé) ; l'eau est une texture de Zone (« Régler »).
-const SORTES_DE_ZONE = ['rectangle', 'pinceau'];
+// A round Zone (terrain-plan.js, roundZone): a click for its centre, the mouse moved away for its radius (drawn
+// as it goes), a second click to lay it; Esc drops it.
+const SORTES_DE_ZONE = ['rectangle', 'ronde', 'pinceau'];
 const OUTILS = [['terrainOutilSelection', 'selection'], ['terrainOutilZone', 'zone'], ['terrainOutilTrace', 'trace'], ['terrainOutilRelief', 'relief']];
 function nomDeMode(m){
   return ({ monter: tr('Raise', 'Monter'), creuser: tr('Dig', 'Creuser'), aplanir: tr('Flatten', 'Aplanir'), adoucir: tr('Smooth', 'Adoucir') })[m] || m;
@@ -307,12 +309,12 @@ function nomDeSorte(sorte){
   return ({ route: tr('Road', 'Route'), chemin: tr('Dirt path', 'Chemin'), trottoir: tr('Pavement', 'Trottoir'), muret: tr('Low wall', 'Muret'),
     cloture: tr('Fence', 'Clôture'), haie: tr('Hedge', 'Haie'), barriere: tr('Barrier', 'Barrière'), riviere: tr('River', 'Rivière'),
     voie_ferree: tr('Railway', 'Voie ferrée'), tramway: tr('Tramway', 'Tramway'),
-    rectangle: tr('Rectangle', 'Rectangle'), pinceau: tr('Brush', 'Pinceau') })[sorte] || sorte;
+    rectangle: tr('Rectangle', 'Rectangle'), ronde: tr('Round', 'Ronde'), pinceau: tr('Brush', 'Pinceau') })[sorte] || sorte;
 }
 
 function choisirOutil(outil){
   if (!T) return;
-  T.outil = outil; T.chaine = null; T.rectangle = null; T.fantome = null;
+  T.outil = outil; T.chaine = null; T.rectangle = null; T.cercle = null; T.fantome = null;
   majApercuDuTrace();
   for (const [id, o] of OUTILS) $(id).classList.toggle('actif', o === outil);
   $('terrainPlan').classList.toggle('outil-mur', outil !== 'selection');
@@ -573,8 +575,10 @@ export function commandesDuTerrain(trad = tr, outil = 'selection', choisi = fals
   if (outil === 'zone') {
     l.push(trad('Rectangle: drag to draw a zone. Brush: drag to paint one (a selected painted zone grows; Shift: erase).',
       'Rectangle : glisser pour tracer une Zone. Pinceau : glisser pour en peindre une (une Zone peinte choisie s\'agrandit ; Maj : gommer).'));
-    l.push(trad('Right-click: rectangle ↔ brush. Brush: wheel = size, Ctrl + wheel = zoom. Water: the Water texture under "Selection".',
-      'Clic droit : rectangle ↔ pinceau. Pinceau : molette = taille, Ctrl + molette = zoom. L\'eau : la texture Eau dans « Sélection ».'));
+    l.push(trad('Round: click its centre, move away for its radius, click again to lay it (Esc: cancel).',
+      'Ronde : un clic pour son centre, écarter pour son rayon, un second clic pour la poser (Échap : annuler).'));
+    l.push(trad('Right-click: rectangle → round → brush. Brush: wheel = size, Ctrl + wheel = zoom. Water: the Water texture under "Selection".',
+      'Clic droit : rectangle → ronde → pinceau. Pinceau : molette = taille, Ctrl + molette = zoom. L\'eau : la texture Eau dans « Sélection ».'));
   } else if (outil === 'relief') {
     l.push(trad('Drag: paint the relief (raise, dig, flatten to the height under the first click, smooth).', "Glisser : peindre le relief (monter, creuser, aplanir à la hauteur du premier clic, adoucir)."));
     l.push(trad('Wheel: size · right-click: next mode · Ctrl + wheel: zoom.', 'Molette : taille · clic droit : mode suivant · Ctrl + molette : zoom.'));
@@ -702,6 +706,13 @@ function reglagesDuChoisi(obj){
          lire: () => obj.profondeur || PROFONDEUR_RIVIERE, ecrire: (v) => { obj.profondeur = v; } }]
     : obj.tracéType === 'terrain'
       ? [
+        // A Zone that is not painted: its width and length (a round one becomes an oval).
+        ...(obj.world && !obj.world.masque && obj.world.w > 0 && obj.world.h > 0 ? [
+          { cle: 'largeurZone', nom: tr('Width (m)', 'Largeur (m)'), min: 0.5, max: 400, pas: 0.5,
+            lire: () => Math.round(obj.world.w * 10) / 10, ecrire: (v) => { obj.world = resizeZone(obj.world, v, obj.world.h); } },
+          { cle: 'longueurZone', nom: tr('Length (m)', 'Longueur (m)'), min: 0.5, max: 400, pas: 0.5,
+            lire: () => Math.round(obj.world.h * 10) / 10, ecrire: (v) => { obj.world = resizeZone(obj.world, obj.world.w, v); } },
+        ] : []),
         // Demandé : la Zone relève ou creuse le terrain sous elle.
         { cle: 'hauteur', nom: tr('Ground height (m)', 'Hauteur du sol (m)'), min: -10, max: 10, pas: 0.1,
           lire: () => (Number.isFinite(obj.hauteurZone) ? obj.hauteurZone : 0), ecrire: (v) => { if (v) obj.hauteurZone = v; else delete obj.hauteurZone; } },
@@ -1158,6 +1169,15 @@ function dessinerEnCours(g, e){
       g.fillText(`${nomDeMode(T.pinceau.mode)} · ${hv >= 0 ? '+' : ''}${hv.toFixed(2).replace('.', ',')} m`, c.x + 10, c.y - 10);
     }
   }
+  // A round Zone being drawn: its circle, from the centre clicked to the mouse.
+  if (T.cercle) {
+    const c = e(T.cercle.centre), r = Math.hypot(T.cercle.bord.x - T.cercle.centre.x, T.cercle.bord.z - T.cercle.centre.z) * T.vue.ppm;
+    g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI * 2);
+    g.globalAlpha = 0.18; g.fill(); g.globalAlpha = 1; g.stroke();
+    g.setLineDash([]); g.fillRect(c.x - 3, c.y - 3, 6, 6); g.setLineDash([6, 4]);
+    g.font = '11px Inter, sans-serif';
+    g.fillText(`${(r / T.vue.ppm).toFixed(1).replace('.', ',')} m`, c.x + 8, c.y - 8);
+  }
   if (T.rectangle) {
     const a = e(T.rectangle.a), b = e(T.rectangle.b);
     g.globalAlpha = 0.18; g.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
@@ -1402,6 +1422,16 @@ export function initEditeurDeTerrain(){
       redessiner();
       return;
     }
+    if (T.outil === 'zone' && T.sorteZone === 'ronde') {
+      // The first click is the centre; the second lays the circle (a second click on the centre itself lays nothing).
+      if (!T.cercle) { T.cercle = { centre: m, bord: m }; redessiner(); return; }
+      const zone = roundZone(T.cercle.centre, m);
+      T.cercle = null;
+      poser('terrain', zone);
+      if (zone) choisirOutil('selection');
+      redessiner();
+      return;
+    }
     if (T.outil === 'zone') { T.rectangle = { a: m, b: m }; plan.setPointerCapture && plan.setPointerCapture(e.pointerId); return; }
     if (T.outil === 'relief') {
       const sc = laScene();
@@ -1454,7 +1484,8 @@ export function initEditeurDeTerrain(){
       T.vue = { ...T.vue, cx: T.vue.cx - (e.clientX - T.geste.x) / T.vue.ppm, cz: T.vue.cz - (e.clientY - T.geste.y) / T.vue.ppm };
       T.geste.x = e.clientX; T.geste.y = e.clientY;
       redessiner();
-    } else if (T.rectangle) { T.rectangle.b = m; redessiner(); }
+    } else if (T.cercle) { T.cercle.bord = m; redessiner(); }
+    else if (T.rectangle) { T.rectangle.b = m; redessiner(); }
     else if (T.outil === 'zone' && T.sorteZone === 'pinceau') {
       T.survol = m;
       if (T.coupZone && (!T.coupZone.dernier || Math.hypot(m.x - T.coupZone.dernier.x, m.z - T.coupZone.dernier.z) >= Math.max(PAS_DE_ZONE, T.pinceauZone / 3))) peindreLaZone(m);
