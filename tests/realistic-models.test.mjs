@@ -18,7 +18,7 @@ describe('what to search, what to take', () => {
   test('a broadleaved tree: the place\'s own genera first, then any tree; another use: its own searches', () => {
     assert.deepEqual(queriesFor('arbre', { genera: ['Viburnum', 'Platanus', 'Quercus', 'Acer'] }), ['plane tree', 'oak tree', 'tree']);
     assert.deepEqual(queriesFor('arbre', null), ['tree']);
-    assert.deepEqual(queriesFor('pin_parasol'), ['umbrella pine']);
+    assert.deepEqual(queriesFor('pin_parasol'), ['umbrella pine', 'italian stone pine']);
     assert.deepEqual(queriesFor('voiture'), []);
   });
   test('the results MEASURED on Sketchfab: packs, scenes, games, a bald cypress, too heavy, a placeholder, ruled out', () => {
@@ -39,6 +39,30 @@ describe('what to search, what to take', () => {
     assert.equal(candidatesFor('borne', [result('Bollard', { faces: FACES.max + 1 })]).length, 0);
     assert.equal(candidatesFor('borne', [result('Bollard', { poids: MAX_BYTES + 1 })]).length, 0);
     assert.equal(candidatesFor('borne', [result('Bollard', { faces: FACES.min })]).length, 1);
+  });
+  test('the landmarks and the terrace\'s furniture have their searches: 2 variants, 1 for the tall ones', () => {
+    const variants = Object.fromEntries(['croix', 'calvaire', 'eolienne', 'antenne', 'clocher', 'table', 'chaise', 'parasol'].map(u => [u, MODEL_USAGES[u].variants]));
+    assert.deepEqual(variants, { croix: 2, calvaire: 2, eolienne: 1, antenne: 1, clocher: 1, table: 2, chaise: 2, parasol: 2 });
+    assert.equal(Object.keys(MODEL_USAGES).length, 23, '15 uses, and these 8');
+  });
+  test('names MEASURED on Sketchfab for the new uses: what is taken, what is ruled out', () => {
+    const names = (u, list) => candidatesFor(u, list.map(n => result(n))).map(r => r.nom);
+    assert.deepEqual(names('croix', ['Wayside Cross', 'Cross Gravestone', 'Crossbow', 'Horni Chobolice - Conciliation Cross', 'Celtic knot cross']),
+      ['Wayside Cross', 'Horni Chobolice - Conciliation Cross']);
+    assert.deepEqual(names('calvaire', ['Crucifix', 'Crucifix roblox doors', 'Crucifix necklace', 'Calvaire breton']), ['Crucifix', 'Calvaire breton']);
+    assert.deepEqual(names('eolienne', ['Wind Turbine', 'Old windmill', 'Vertical wind turbine', 'Generic Wind Turbine (V136)']), ['Wind Turbine', 'Generic Wind Turbine (V136)']);
+    assert.deepEqual(names('antenne', ['cell tower', '5G Telecommunications Mast', 'Satellite dish antenna', 'Telecom Tower - 3D Model', 'Eiffel tower']),
+      ['cell tower', '5G Telecommunications Mast', 'Telecom Tower - 3D Model']);
+    assert.deepEqual(names('clocher', ['bell tower', 'Bantay Bell Tower', 'Church bell', 'Hello Neighbor Hide And Seek Bell Tower', 'Old steeple']),
+      ['bell tower', 'Bantay Bell Tower', 'Old steeple']);
+    assert.deepEqual(names('table', ['Table for cafes and bars', 'Bistro table and chair', 'Pool table', 'Bistro set', 'Round bistro table']),
+      ['Table for cafes and bars', 'Round bistro table']);
+    assert.deepEqual(names('chaise', ['Free 3D French Bistro Chair', 'Office chair', 'Wheelchair', 'Cafe Chair', 'Table with chairs']),
+      ['Free 3D French Bistro Chair', 'Cafe Chair']);
+    assert.deepEqual(names('parasol', ['White outdoor Umbrella', 'Umbrella pine', 'Rain umbrella', 'Parasol lowpoly - beach umbrella']),
+      ['White outdoor Umbrella', 'Parasol lowpoly - beach umbrella']);
+    assert.deepEqual(names('bac_fleurs', ['Planter Box 3D', 'Buddha Planter', 'Lit Welcome Sign Planter Prop', 'Hanging planter']), ['Planter Box 3D']);
+    assert.deepEqual(names('olivier', ['Olive Tree', 'OLIVER TREE', 'Magical tracks Oliver']), ['Olive Tree'], '« Oliver » is no olive tree');
   });
   test('every use is a built-in object with a height, and has searches and a name to match', () => {
     for (const [u, d] of Object.entries(MODEL_USAGES)) {

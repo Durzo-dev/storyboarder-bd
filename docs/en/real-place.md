@@ -349,6 +349,21 @@ never the bank's nor a monument's): « Replace » opens the store on its use's s
 its objects back to the built-in object at their place and turn; « Finish » lays the choices (`appliquerLaRevue`, one
 undo step, the model's credit line removed), closing changes nothing. A step with models only shows them only.
 
+## The « Realistic » level's models
+
+`src/realistic-models.js` (pure) says, for each built-in object an import lays (`MODEL_USAGES`: trees, shrubs,
+street furniture, the landmarks, a terrace's table, chair and parasol), what to search on Sketchfab (`queries`),
+what a result's name must say (`name`) and what rules it out (`not`, and `EXCLUDED` for all: packs, scenes,
+games), and how many variants are taken (2 in general, 1 for the tall landmarks). `candidatesFor` keeps the
+results under a free licence (CC0, CC-BY), not animated, within `FACES` and `MAX_BYTES`; `usagesOf` lists the
+uses a place holds, the most present first; `applyModels` gives each element one of its use's models.
+
+`node tools/model-candidates.mjs <out.html> [usage …]` writes a page of candidates for the uses named, from
+the same table and the same filter (Sketchfab's public search, nothing downloaded): thumbnail, author, licence,
+weight, faces; a click selects, the bottom line lists the codes chosen and their weight; `<out>.codes.json`
+gives each code's model. The models chosen for the bank are then fetched by `tools/model-bank-download.cjs`,
+which needs the user's own Sketchfab session.
+
 ## Café terraces
 
 At the « Detailed » and « Realistic » levels (`src/terraces.js`, pure; called by the import once every object

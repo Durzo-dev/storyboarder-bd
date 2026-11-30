@@ -15,7 +15,7 @@
  */
 
 /** Words that rule a result out: a pack or a scene, not one object; a ruin; a cartoon. */
-const EXCLUDED = /\b(pack|set|kit|collection|bundle|diorama|scene|environment|abandoned|ruin(ed)?|broken|destroyed|toon|cartoon|stylized|stylised|minecraft|voxel|exploded|assembly|game assets|props)\b/i;
+const EXCLUDED = /\b(pack|set|kit|collection|bundle|diorama|scene|environment|abandoned|ruin(ed)?|broken|destroyed|toon|cartoon|stylized|stylised|minecraft|roblox|hello neighbor|voxel|exploded|assembly|game assets|props)\b/i;
 /** The faces a model may have: under, a placeholder (a billboard, a cube); over, too heavy for a street of them. */
 export const FACES = Object.freeze({ min: 300, max: 30000 });
 /** The heaviest download (bytes): its textures are shrunk afterwards, but it is downloaded whole. */
@@ -32,19 +32,29 @@ export const MAX_DOWNLOADS = 14;
 export const MODEL_USAGES = Object.freeze({
   arbre: { queries: ['tree'], name: /tree/i, not: /palm|pine|fir|cypress|olive|dead|christmas/i, variants: 3 },
   conifere: { queries: ['pine tree', 'conifer tree', 'fir tree'], name: /pine|conifer|fir|spruce|cedar/i, not: /umbrella|stone pine|christmas/i, variants: 2 },
-  pin_parasol: { queries: ['umbrella pine'], name: /umbrella pine|stone pine|pinus pinea/i, variants: 1 },
+  pin_parasol: { queries: ['umbrella pine', 'italian stone pine'], name: /umbrella pine|stone pine|pinus pinea/i, variants: 1 },
   cypres: { queries: ['cypress tree'], name: /cypress/i, not: /bald/i, variants: 2 },
-  olivier: { queries: ['olive tree'], name: /olive/i, not: /palm/i, variants: 2 },
+  olivier: { queries: ['olive tree'], name: /\bolive\b/i, not: /palm/i, variants: 2 },
   palmier: { queries: ['palm tree'], name: /palm/i, variants: 2 },
   arbuste: { queries: ['shrub'], name: /shrub|bush/i, variants: 2 },
   buisson: { queries: ['bush'], name: /bush|shrub/i, variants: 2 },
-  bac_fleurs: { queries: ['flower planter', 'planter box'], name: /planter/i, variants: 1 },
+  bac_fleurs: { queries: ['flower planter', 'planter box'], name: /planter/i, not: /sign|buddha|peanut|hanging|wall/i, variants: 1 },
   banc: { queries: ['park bench', 'street bench'], name: /bench/i, variants: 2 },
   lampadaire: { queries: ['street lamp', 'street light'], name: /street ?(lamp|light)|lamp ?post|lantern/i, variants: 1 },
   borne: { queries: ['bollard'], name: /bollard/i, variants: 1 },
   poubelle: { queries: ['litter bin', 'street trash can'], name: /bin\b|trash|garbage|waste/i, variants: 1 },
   abribus: { queries: ['bus shelter', 'bus stop shelter'], name: /bus ?(stop|shelter)/i, variants: 1 },
   fontaine: { queries: ['fountain'], name: /fountain/i, not: /pen|drinking/i, variants: 1 },
+  // The landmarks (landmarks.js): one model for the tall ones (seen from far, one silhouette is enough).
+  croix: { queries: ['wayside cross', 'stone cross'], name: /cross\b/i, not: /crossbow|crossroad|sword|necklace|pendant|red cross|celtic knot|gravestone|inscri/i, variants: 2 },
+  calvaire: { queries: ['calvary cross', 'crucifix'], name: /calvary|calvaire|crucifix/i, not: /necklace|pendant|rosary/i, variants: 2 },
+  eolienne: { queries: ['wind turbine'], name: /wind ?turbine|wind ?generator/i, not: /windmill|toy|vertical/i, variants: 1 },
+  antenne: { queries: ['cell tower', 'telecom tower', 'radio mast'], name: /(cell|cellular|telecom\w*|radio|communication|antenna|transmission) ?(tower|mast)|antenna/i, not: /satellite|dish|tv antenna|car/i, variants: 1 },
+  clocher: { queries: ['bell tower', 'church tower'], name: /bell ?tower|church ?tower|steeple|belfry|campanile/i, not: /interior|bell\b(?! ?tower)/i, variants: 1 },
+  // A café terrace's furniture (terraces.js).
+  table: { queries: ['bistro table', 'cafe table'], name: /table/i, not: /chair|billiard|pool|tennis|bedside|coffee table|operating|picnic|dining/i, variants: 2 },
+  chaise: { queries: ['bistro chair', 'cafe chair'], name: /chair/i, not: /wheel|armchair|office|electric|rocking|high ?chair|table|gaming|beach|deck/i, variants: 2 },
+  parasol: { queries: ['patio umbrella', 'parasol'], name: /parasol|umbrella/i, not: /pine|rain|hand|beach chair|table/i, variants: 2 },
 });
 
 /** A broadleaved genus's English name (what Sketchfab's titles say), for the place's own trees. */

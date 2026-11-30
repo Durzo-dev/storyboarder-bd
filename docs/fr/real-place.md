@@ -377,6 +377,22 @@ ni d'un monument) : « Remplacer » ouvre le store sur la recherche de son usage
 objets l'objet intégré à leur place et leur orientation ; « Terminer » pose les choix (`appliquerLaRevue`, une seule
 annulation, la ligne de crédit du modèle retirée), fermer ne change rien. Une étape sans monument ne montre que les modèles.
 
+## Les modèles du niveau « Réaliste »
+
+`src/realistic-models.js` (pur) dit, pour chaque objet intégré qu'un import pose (`MODEL_USAGES` : arbres,
+arbustes, mobilier urbain, repères, la table, la chaise et le parasol d'une terrasse), quoi chercher sur
+Sketchfab (`queries`), ce que le nom d'un résultat doit dire (`name`) et ce qui l'écarte (`not`, et
+`EXCLUDED` pour tous : lots, scènes, jeux), et combien de variantes sont prises (2 en général, 1 pour les grands
+repères). `candidatesFor` garde les résultats sous licence libre (CC0, CC-BY), sans animation, dans les bornes
+`FACES` et `MAX_BYTES` ; `usagesOf` liste les usages d'un lieu, les plus présents d'abord ; `applyModels`
+donne à chaque élément un des modèles de son usage.
+
+`node tools/model-candidates.mjs <sortie.html> [usage …]` écrit une page de candidats pour les usages nommés,
+d'après la même table et le même filtre (la recherche publique de Sketchfab, rien n'est téléchargé) : vignette,
+auteur, licence, poids, faces ; un clic sélectionne, la ligne du bas liste les codes choisis et leur poids ;
+`<sortie>.codes.json` donne le modèle de chaque code. Les modèles choisis pour la banque sont ensuite
+récupérés par `tools/model-bank-download.cjs`, qui demande la session Sketchfab de l'utilisateur.
+
 ## Les terrasses de café
 
 Aux niveaux « Détaillé » et « Réaliste » (`src/terraces.js`, pur ; appelé par l'import une fois tous les objets
