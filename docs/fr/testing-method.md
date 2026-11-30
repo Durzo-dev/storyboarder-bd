@@ -105,7 +105,11 @@ npm run test:low                                         # la suite unitaire, pr
   souris) ; un lien, un dossier ou une boîte de dialogue native ouverts par l'application sont notés
   (`calls()`) et répondus « annulé ».
 - **Priorité la plus basse** : le pilote et `tools/run-low.mjs` baissent leur priorité ; Electron et ses
-  processus en héritent.
+  processus en héritent, et le pilote la remet sur chacun une fois chargés (Chromium relève lui-même
+  certains fils là où il en a le droit). `tests/app/` le vérifie.
+- **Sous Windows, sans l'ordinateur** : `.github/workflows/app-windows.yml` lance `npm run test:app` sur
+  une machine Windows à chaque push d'une branche `claude/**`, et dépose les captures prises
+  (`APP_SHOTS_DIR`) dans l'artefact `app-shots-windows`.
 - **La connexion IA est allumée**, sur un port libre : un outil s'appelle comme une IA le ferait, sans
   client à relancer.
 - **Linux sans écran** (un serveur) : un écran virtuel (Xvfb) est lancé, et WebGL est dessiné par le

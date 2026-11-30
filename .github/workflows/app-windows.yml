@@ -1,0 +1,52 @@
+# The real application, started unseen and driven, on Windows (tests/app/, npm run test:app).
+#
+# WHY: the driven mode (electron/dev-harness.js, tools/app-driver.mjs) is meant for a Windows computer
+# in use: a hidden window, the lowest priority, screenshots of a page that still draws. This checks it
+# where it will run, without the developer at the keyboard. The screenshots taken are uploaded as an
+# artifact, to be looked at.
+#
+# WHEN: a push to a `claude/**` branch (the assistant's work branches) and by hand. Not on main: ci.yml
+# covers it, on Linux, without Electron.
+
+name: App (Windows)
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+concurrency:
+  group: app-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Driven application (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install (strict lock, Electron included)
+        run: npm ci
+
+      - name: Unit tests of the driven mode
+        run: node --test tests/app-driver.test.mjs
+
+      - name: The application, driven
+        env:
+          APP_SHOTS_DIR: ${{ runner.temp }}/app-shots
+        run: npm run test:app
+
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-shots-windows
+          path: ${{ runner.temp }}/app-shots
+          if-no-files-found: warn

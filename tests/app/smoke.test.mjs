@@ -6,12 +6,21 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
+import { getPriority, constants } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launchApp, settle } from '../../tools/app-driver.mjs';
 import { decodePng, diffImages } from '../../tools/png-diff.mjs';
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'driven-project.json');
 let driven;
+// APP_SHOTS_DIR: where to keep the screenshots taken (the Windows CI uploads them, to be looked at).
+const SHOTS = process.env.APP_SHOTS_DIR || null;
+async function keep(name, png) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(join(SHOTS, name), png);
+}
 
 before(async () => {
   driven = await launchApp({ project: FIXTURE, size: '1280x860' });
@@ -36,6 +45,19 @@ test('the Project given is opened, with its Scene', async () => {
   assert.equal(r.structuredContent.scenes[0].name, 'Scene 1');
 });
 
+test('every process of the application runs at a low priority', async () => {
+  // Inherited from the driver (os.setPriority): the main process, the renderer, the GPU process.
+  // Windows maps PRIORITY_LOW to the « Low » class (19), Linux to nice 19; « below normal » (10) is
+  // the most a process may be raised to and still leave the computer responsive.
+  const pids = await driven.app.evaluate(({ app }) => app.getAppMetrics().map(m => ({ pid: m.pid, type: m.type })));
+  assert.ok(pids.length >= 2, 'at least the main process and a renderer');
+  for (const { pid, type } of pids) {
+    let p;
+    try { p = getPriority(pid); } catch { continue; } // gone meanwhile (a utility process)
+    assert.ok(p >= constants.priority.PRIORITY_BELOW_NORMAL, `${type} (pid ${pid}) at priority ${p}`);
+  }
+});
+
 test('the data folder is the driven one, never the user\'s', async () => {
   const userData = await driven.app.evaluate(({ app }) => app.getPath('userData'));
   assert.ok(userData.startsWith(driven.dir), userData);
@@ -56,10 +78,12 @@ test('the AI connection lists its tools and draws a Scene', async () => {
   const img = r.content.find(p => p.type === 'image');
   assert.equal(img.mimeType, 'image/jpeg');
   assert.ok(Buffer.from(img.data, 'base64').length > 1000);
+  await keep('4-scene-preview.jpg', Buffer.from(img.data, 'base64'));
 });
 
 test('a screenshot sees a change: opening Settings changes pixels, closing it gives the screen back', async () => {
-  const shot = async () => decodePng(await driven.page.screenshot({ animations: 'disabled' }));
+  const shots = [];
+  const shot = async () => { const png = await driven.page.screenshot({ animations: 'disabled' }); shots.push(png); return decodePng(png); };
   const first = await shot();
   await driven.page.locator('#settingsBtn').click();
   await settle(driven.page, 600);
@@ -71,6 +95,12 @@ test('a screenshot sees a change: opening Settings changes pixels, closing it gi
   // button). Plausible regressions: a modal that does not open gives 0; one that does not close, 0.9999.
   assert.ok(diffImages(first, open).ratio > 0.5, 'Settings opened');
   assert.ok(diffImages(first, closed).ratio < 0.01, 'Settings closed');
+  await Promise.all(['1-start.png', '2-settings.png', '3-closed.png'].map((n, i) => keep(n, shots[i])));
+  // Not blank: the window's chrome is dark and the page white; a capture of one colour would mean the
+  // page was never drawn (seen with hidden windows on some systems).
+  const colours = new Set();
+  for (let i = 0; i < first.data.length; i += 4 * 997) colours.add(first.data.readUInt32BE(i));
+  assert.ok(colours.size > 5, `the screenshot has ${colours.size} colours: blank`);
 });
 
 test('a link opened is recorded, not sent to the user\'s browser', async () => {

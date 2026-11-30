@@ -103,7 +103,11 @@ npm run test:low                                         # the unit suite, lowes
 - **Nothing shows on the desktop**: the window is never shown (focus never taken, no mouse used); a link,
   a folder or a native dialog the application opens is recorded (`calls()`) and answered « cancelled ».
 - **Lowest priority**: the driver and `tools/run-low.mjs` lower their priority; Electron and its
-  processes inherit it.
+  processes inherit it, and the driver sets it back on each of them once loaded (Chromium raises some
+  threads itself where allowed). `tests/app/` checks it.
+- **On Windows, without the computer**: `.github/workflows/app-windows.yml` runs `npm run test:app` on
+  a Windows machine at each push of a `claude/**` branch, and uploads the screenshots taken
+  (`APP_SHOTS_DIR`) as the `app-shots-windows` artifact.
 - **The AI connection is on**, on a free port: a tool is called as an AI would, with no client to restart.
 - **Linux without a display** (a server): a virtual one (Xvfb) is started, and WebGL is drawn by the
   processor (SwiftShader). `--software` asks for SwiftShader elsewhere too.

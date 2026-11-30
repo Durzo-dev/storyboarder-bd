@@ -37,6 +37,18 @@ export function lowerPriority() {
   try { setPriority(0, osConstants.priority.PRIORITY_LOW); } catch { /* not allowed: carry on */ }
 }
 
+/**
+ * Lowers every process of the application again. They inherit the low priority, but Chromium raises
+ * some of its threads itself where it is allowed to (seen on Linux as root: the browser's main thread at
+ * nice -8): set back to low here, once the window has loaded.
+ */
+async function lowerAppPriority(app) {
+  const pids = await app.evaluate(({ app: a }) => a.getAppMetrics().map(m => m.pid));
+  for (const pid of pids) {
+    try { setPriority(pid, osConstants.priority.PRIORITY_LOW); } catch { /* gone, or not allowed */ }
+  }
+}
+
 /** A free TCP port on 127.0.0.1. */
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -132,6 +144,7 @@ export async function launchApp({ project = null, size = '1280x860', software = 
   });
   const page = await app.firstWindow();
   await page.waitForLoadState('load');
+  await lowerAppPriority(app);
 
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e && e.message || e)));
