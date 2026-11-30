@@ -18,7 +18,7 @@
 
 import { policeADessiner } from './polices-utilisateur.js';
 import { sondeDebut, sondeFin, sondeImageDebut, sondeImageFin } from './perf-probe.js';
-import { S, currentPage, currentPageData, isLockedScenePanel, estCaseEnRecadrage3D, panelsInPage, ensurePanelNumbers, tr } from './state.js';
+import { S, currentPage, currentPageData, hasCurrentVolume, isLockedScenePanel, estCaseEnRecadrage3D, panelsInPage, ensurePanelNumbers, tr } from './state.js';
 import {
   WALL_TYPES, WALL_OPENING_MAGNET_TYPES, GROUND_TYPE_DEFS, teinteDuSol3D, GROUND_Y_DEFAULT_3D,
   BUILD_WALL_DEFAULT_HEIGHT,
@@ -2707,6 +2707,8 @@ export function wrapTextLines(c, text, maxWidth){
 // 2D CANVAS DRAWING
 // ════════════════════════════════════════════════════════════
 export function drawCurrentPage(){
+  // No Project yet (start): nothing to draw, its arrival draws (cf. hasCurrentVolume, state.js).
+  if (!hasCurrentVolume()) return;
   // ⚠️ LE CACHE DE TUILES A BESOIN DE SAVOIR QU'UNE IMAGE COMMENCE (#427). C'est ce qui lui permet
   // de ne jamais évincer une texture que la Planche affichée emploie — sans cela, une Planche qui
   // demande plus de teintes que le cache n'a de places jette à chaque tour ce qu'elle redemande au

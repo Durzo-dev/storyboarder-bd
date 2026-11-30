@@ -15,7 +15,7 @@ import {
   JOINT_GROUPS, PERSONA_EDITOR_MODEL_ID, PERSONA_EDITOR_RENDER_MAX_PX,
   POSE_3D, POSE_HANDLES, PERSONA_SKELETON_3D, ARCHETYPES_3D, ANIMAL_TYPES, ANIMAL_JOINT_DEFS,
 } from './constants.js';
-import { S, currentPage, newId, tr } from './state.js';
+import { S, currentPage, hasCurrentVolume, newId, tr } from './state.js';
 import {
   accumulateSweepDegrees3D, canvasEventCoords3D, canvasPointToClient3D, circularSweepSign3D,
   clamp, cyclePoseSpecIndex3D, deletePose3D, dragJointStep3D, figureRenderSize3D, makePose3D,
@@ -242,7 +242,7 @@ export function personaEditorTarget(page){
   // Demander sa cible à l'éditeur est une question inoffensive, qui ne doit jamais faire échouer
   // l'appelant : sans Projet, il n'y a simplement pas de cible. Rendu nécessaire quand une seconde
   // fiche s'est mise à interroger la cible pour savoir COMMENT appliquer la pose.
-  const p = page || (Array.isArray(S.tomes) && S.tomes.length ? currentPage() : null);
+  const p = page || (hasCurrentVolume() ? currentPage() : null);
   return (p && p.objects.find(o => o.id === S.personaEditorTargetId)) || null;
 }
 

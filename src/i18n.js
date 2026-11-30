@@ -9,7 +9,7 @@
  * Callbacks injected via setI18nCallbacks() to break circular dependencies:
  *   _updateSidePanel, _renderTree
  */
-import { S } from './state.js';
+import { S, hasCurrentVolume } from './state.js';
 import { HELP_MANUAL_EN, HELP_MANUAL_FR } from './help-content.js';
 import { updateLastSavedIndicator } from './io.js';
 // Les deux langues du libellé de taille d'une Lumière vivent avec la Lumière, source unique
@@ -1042,9 +1042,9 @@ export function refreshDynamicI18nTexts(lang){
   updateLastSavedIndicator();
   // updateSidePanel() relies on a Project already being loaded (S.tomes/pages): on the very
   // first call to applyI18n (before initStartupProject), that isn't the case yet, silently ignored.
-  try { if (_updateSidePanel && typeof S.tomes !== 'undefined' && S.tomes.length) _updateSidePanel(); } catch (err) { /* project not loaded yet */ }
+  try { if (_updateSidePanel && hasCurrentVolume()) _updateSidePanel(); } catch (err) { /* project not loaded yet */ }
   // renderTree() regenerates the Volumes/Pages list in the left-hand menu.
-  try { if (_renderTree && typeof S.tomes !== 'undefined' && S.tomes.length) _renderTree(); } catch (err) { /* project not loaded yet */ }
+  try { if (_renderTree && hasCurrentVolume()) _renderTree(); } catch (err) { /* project not loaded yet */ }
 }
 
 // Stacking-rank text ("X / Y (frontmost/backmost/middle)"), used for Panels and Bubbles in

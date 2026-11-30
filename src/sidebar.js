@@ -15,7 +15,7 @@ import { mursDevantMasques, fixerMursDevantMasques } from './batiment-murs-devan
 import { commandesDuMenu3D } from './commandes-3d.js';
 import { modeSelonLaCamera3D } from './rotation-objet-3d.js';
 import { policeADessiner, variantesDeLaPolice, policesImportees, nomsDesUsagesDeLaPolice } from './polices-utilisateur.js';
-import { S, currentPage, currentPageData, isLockedScenePanel, panelsInPage, ensurePanelNumbers, tr } from './state.js';
+import { S, currentPage, currentPageData, hasCurrentVolume, isLockedScenePanel, panelsInPage, ensurePanelNumbers, tr } from './state.js';
 import { estUnBatimentPlace, niveauDeCoupe, fixerCoupe, masquesDe, fixerMasques, resumeDesMasques } from './batiment-element.js';
 import { niveauxTries } from './batiment-niveaux.js';
 import { lumiereDeCase3D, projeterSurDome3D, geometrieDome3D,
@@ -1832,6 +1832,8 @@ export function manuelEstAffiche(){
 }
 
 export function updateSidePanel(){
+  // No Project yet (start): nothing to show, its arrival fills the panel (cf. hasCurrentVolume, state.js).
+  if (!hasCurrentVolume()) return;
   updateSidePanelImpl();
   if (_restoreSectionCollapseStates) _restoreSectionCollapseStates();
 }

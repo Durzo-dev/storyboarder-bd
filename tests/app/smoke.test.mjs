@@ -108,3 +108,9 @@ test('a link opened is recorded, not sent to the user\'s browser', async () => {
   const calls = await driven.calls();
   assert.ok(calls.some(c => c.name === 'shell.openExternal' && c.args[0] === 'https://example.org/'));
 });
+
+test('nothing was thrown in the page, from the start to the last test', () => {
+  // Real value: none. Three before the screen asked whether there is a Volume to show: the fonts, the 3D
+  // grains and the user's textures finish loading before the Project is read, and each asked for a redraw.
+  assert.deepEqual(driven.errors, []);
+});

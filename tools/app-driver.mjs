@@ -237,7 +237,7 @@ async function main(argv) {
       }
       if (result.isError) code = 1;
     }
-    // Reported always; fatal with --strict only (the application may already log errors at start).
+    // Reported always; fatal with --strict only (a screenshot of a page that threw is still worth having).
     if (driven.errors.length) { console.error('page errors:\n' + driven.errors.join('\n')); if (options.strict) code = 1; }
     const calls = await driven.calls();
     if (calls.length) console.log('blocked on the way out: ' + JSON.stringify(calls));

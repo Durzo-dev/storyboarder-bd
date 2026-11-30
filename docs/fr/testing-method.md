@@ -113,6 +113,8 @@ npm run test:low                                         # la suite unitaire, pr
   `tests/app/`, pour les regarder.
 - **La connexion IA est allumée**, sur un port libre : un outil s'appelle comme une IA le ferait, sans
   client à relancer.
+- **Aucune erreur dans la page** : `tests/app/` vérifie qu'aucune n'est levée, du démarrage au dernier
+  test. En ligne de commande, elles sont toujours listées (« page errors ») ; `--strict` en fait un échec.
 - **Linux sans écran** (un serveur) : un écran virtuel (Xvfb) est lancé, et WebGL est dessiné par le
   processeur (SwiftShader). `--software` demande SwiftShader ailleurs aussi.
 - **`tools/png-diff.mjs`** mesure un changement visuel avec un témoin (pixels changés, rectangle

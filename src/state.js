@@ -322,6 +322,17 @@ export function currentVolume() {
   return S.tomes[S.currentTomeIndex];
 }
 
+/**
+ * Is there a Volume to show? No at start, until the first Project is read or created: what loads on
+ * its own meanwhile (fonts, 3D grains, the user's textures) finishes first and asks for the screen to
+ * be drawn again. The two doors of the screen, drawCurrentPage and updateSidePanel, ask here and do
+ * nothing without one: the Project draws everything when it arrives. currentPageData() still throws
+ * without a Volume: its callers expect a Page, and handing them nothing would only move the failure.
+ */
+export function hasCurrentVolume() {
+  return !!currentVolume();
+}
+
 export function currentPageData() {
   const t = currentVolume();
   return S.editingSceneId ? t.pages[0] : t.pages[S.currentPageIndex];

@@ -3,10 +3,12 @@
 import './helpers/dom-stub.mjs';
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 
 import {
   S,
   currentVolume,
+  hasCurrentVolume,
   currentPageData,
   currentPage,
   newId,
@@ -189,5 +191,49 @@ describe('panelsInPage / renumberPanels / ensurePanelNumbers : numérotation des
     ] };
     ensurePanelNumbers(page);
     assert.deepEqual(page.objects.map(o => o.caseNumber), [1, 2], 'inchangé');
+  });
+});
+
+// ── hasCurrentVolume ─────────────────────────────────────────────────────────
+describe('hasCurrentVolume: is there a Volume to show', () => {
+  test('no at start, before any Project: no Volume, no Scene', () => {
+    assert.equal(hasCurrentVolume(), false);
+  });
+
+  test('yes at the index of a Volume, no beyond the last one', () => {
+    S.tomes = [{ pages: [{ objects: [] }] }];
+    assert.equal(hasCurrentVolume(), true);
+    S.currentTomeIndex = 1;
+    assert.equal(hasCurrentVolume(), false);
+  });
+
+  test('a Scene being edited counts, even with no Volume; one that is gone does not', () => {
+    S.scenes = [{ id: 'sc1', pages: [{ objects: [] }] }];
+    S.editingSceneId = 'sc1';
+    assert.equal(hasCurrentVolume(), true);
+    S.editingSceneId = 'gone';
+    assert.equal(hasCurrentVolume(), false);
+  });
+});
+
+describe('hasCurrentVolume: the screen asks it, and nobody decides beside it', () => {
+  const SRC = new URL('../src/', import.meta.url);
+  const source = (name) => readFileSync(new URL(name, SRC), 'utf8');
+  // The first statement of the function, comments skipped.
+  const firstStatement = (code, signature) => {
+    const body = code.slice(code.indexOf(signature) + signature.length).split('\n').map(l => l.trim());
+    return body.find(l => l && !l.startsWith('//'));
+  };
+
+  test('drawCurrentPage and updateSidePanel do nothing without a Volume, before anything else', () => {
+    assert.equal(firstStatement(source('draw.js'), 'export function drawCurrentPage(){'), 'if (!hasCurrentVolume()) return;');
+    assert.equal(firstStatement(source('sidebar.js'), 'export function updateSidePanel(){'), 'if (!hasCurrentVolume()) return;');
+  });
+
+  test('no file checks by itself that S.tomes is there or filled before drawing', () => {
+    const byHand = /typeof S\.tomes|Array\.isArray\(S\.tomes\)|S\.tomes\.length\s*[?)]|S\.tomes\.length &&/;
+    const found = readdirSync(SRC).filter(n => n.endsWith('.js') && n !== 'state.js').filter(n => byHand.test(source(n)));
+    // Real value: none. Two before (i18n.js and persona-editor.js), each with its own wording.
+    assert.deepEqual(found, []);
   });
 });

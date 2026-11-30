@@ -110,6 +110,8 @@ npm run test:low                                         # the unit suite, lowes
   public): the tests measure the images. Locally, `APP_SHOTS_DIR` keeps the screenshots `tests/app/`
   takes, to look at.
 - **The AI connection is on**, on a free port: a tool is called as an AI would, with no client to restart.
+- **No error in the page**: `tests/app/` checks none is thrown, from the start to the last test. On the
+  command line they are always listed ("page errors"); `--strict` makes them a failure.
 - **Linux without a display** (a server): a virtual one (Xvfb) is started, and WebGL is drawn by the
   processor (SwiftShader). `--software` asks for SwiftShader elsewhere too.
 - **`tools/png-diff.mjs`** measures a visual change with a witness (pixels changed, bounding box), Node
