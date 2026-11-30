@@ -189,6 +189,8 @@ function createWindow(mode = 'app') {
     ...(restaure && !(harness && harness.size) ? restaure : (harness && harness.size) || { width: LARGEUR_DEFAUT, height: HAUTEUR_DEFAUT }),
     // Driven mode: never shown, so no window appears and focus is never taken; the page still draws.
     show: !(harness && harness.hidden),
+    // The size asked is the page's, without the frame: screenshots then have exactly that size.
+    useContentSize: !!(harness && harness.size),
     minWidth: LARGEUR_MINI,
     minHeight: HAUTEUR_MINI,
     backgroundColor: '#F2EBDD',
@@ -237,6 +239,9 @@ function createWindow(mode = 'app') {
   // qu'une fois, à la taille définitive. Maximiser après le chargement rendrait la Planche deux
   // fois, ce qui était exactement la situation d'origine.
   if (restaure && enregistre.maximized === true && !(harness && (harness.hidden || harness.size))) win.maximize();
+  // Windows shrinks a new window to fit the screen (seen: 1280 x 860 asked, 1008 x 681 given on a 1024 x 768
+  // screen; a display zoomed to 150 % would do the same). Set again once created, it is kept.
+  if (harness && harness.size) win.setContentSize(harness.size.width, harness.size.height);
 
   if (bloque) {
     // L'écran bloquant ne mène nulle part : ni navigation, ni nouvelle fenêtre.

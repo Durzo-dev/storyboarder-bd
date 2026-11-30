@@ -45,6 +45,9 @@ test('main.js applies the driven mode before the data folder is first read, and 
   assert.match(main, /show: !\(harness && harness\.hidden\)/);
   // maximize() shows a window on Windows: never on a hidden or sized one.
   assert.match(main, /win\.maximize\(\)/);
+  // Windows shrinks a window larger than the screen at creation: the size is set again afterwards.
+  assert.match(main, /if \(harness && harness\.size\) win\.setContentSize\(harness\.size\.width, harness\.size\.height\);/);
+  assert.match(main, /useContentSize: !!\(harness && harness\.size\)/);
   assert.match(main, /enregistre\.maximized === true && !\(harness && \(harness\.hidden \|\| harness\.size\)\)\) win\.maximize\(\)/);
 });
 
