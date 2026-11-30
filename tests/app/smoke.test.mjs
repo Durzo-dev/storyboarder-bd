@@ -14,7 +14,7 @@ import { decodePng, diffImages } from '../../tools/png-diff.mjs';
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'driven-project.json');
 let driven;
-// APP_SHOTS_DIR: where to keep the screenshots taken (the Windows CI uploads them, to be looked at).
+// APP_SHOTS_DIR: where to keep the screenshots taken, to look at them (local runs only: never uploaded).
 const SHOTS = process.env.APP_SHOTS_DIR || null;
 async function keep(name, png) {
   if (!SHOTS) return;

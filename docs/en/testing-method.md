@@ -106,8 +106,9 @@ npm run test:low                                         # the unit suite, lowes
   processes inherit it, and the driver sets it back on each of them once loaded (Chromium raises some
   threads itself where allowed). `tests/app/` checks it.
 - **On Windows, without the computer**: `.github/workflows/app-windows.yml` runs `npm run test:app` on
-  a Windows machine at each push of a `claude/**` branch, and uploads the screenshots taken
-  (`APP_SHOTS_DIR`) as the `app-shots-windows` artifact.
+  a Windows machine at each push of a `claude/**` branch. No screenshot is uploaded (the repository is
+  public): the tests measure the images. Locally, `APP_SHOTS_DIR` keeps the screenshots `tests/app/`
+  takes, to look at.
 - **The AI connection is on**, on a free port: a tool is called as an AI would, with no client to restart.
 - **Linux without a display** (a server): a virtual one (Xvfb) is started, and WebGL is drawn by the
   processor (SwiftShader). `--software` asks for SwiftShader elsewhere too.

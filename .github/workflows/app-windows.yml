@@ -2,8 +2,10 @@
 #
 # WHY: the driven mode (electron/dev-harness.js, tools/app-driver.mjs) is meant for a Windows computer
 # in use: a hidden window, the lowest priority, screenshots of a page that still draws. This checks it
-# where it will run, without the developer at the keyboard. The screenshots taken are uploaded as an
-# artifact, to be looked at.
+# where it will run, without the developer at the keyboard.
+#
+# NO SCREENSHOT LEAVES THE MACHINE: the repository is public, and so would be an artifact. The tests
+# judge the images themselves (pixels measured); the images to look at are taken elsewhere, off GitHub.
 #
 # WHEN: a push to a `claude/**` branch (the assistant's work branches) and by hand. Not on main: ci.yml
 # covers it, on Linux, without Electron.
@@ -39,14 +41,4 @@ jobs:
         run: node --test tests/app-driver.test.mjs
 
       - name: The application, driven
-        env:
-          APP_SHOTS_DIR: ${{ runner.temp }}/app-shots
         run: npm run test:app
-
-      - name: Screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-shots-windows
-          path: ${{ runner.temp }}/app-shots
-          if-no-files-found: warn

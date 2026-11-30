@@ -108,8 +108,9 @@ npm run test:low                                         # la suite unitaire, pr
   processus en héritent, et le pilote la remet sur chacun une fois chargés (Chromium relève lui-même
   certains fils là où il en a le droit). `tests/app/` le vérifie.
 - **Sous Windows, sans l'ordinateur** : `.github/workflows/app-windows.yml` lance `npm run test:app` sur
-  une machine Windows à chaque push d'une branche `claude/**`, et dépose les captures prises
-  (`APP_SHOTS_DIR`) dans l'artefact `app-shots-windows`.
+  une machine Windows à chaque push d'une branche `claude/**`. Aucune capture n'est déposée (le dépôt
+  est public) : les tests mesurent les images. En local, `APP_SHOTS_DIR` garde les captures prises par
+  `tests/app/`, pour les regarder.
 - **La connexion IA est allumée**, sur un port libre : un outil s'appelle comme une IA le ferait, sans
   client à relancer.
 - **Linux sans écran** (un serveur) : un écran virtuel (Xvfb) est lancé, et WebGL est dessiné par le
