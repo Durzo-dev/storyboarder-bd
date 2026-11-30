@@ -134,3 +134,7 @@ Out of reach of Node, that is; the driven application above reaches the first an
 - **A threshold set "by feel"** gives a test that does not bite, or breaks for nothing.
 - **An outdated exclusion in a header** suggests coverage that does not exist.
 - **`git commit --no-verify`** skips the tests: only for a work-in-progress commit.
+- **A folder checked out in CRLF** fails the tests by the dozen: they read the sources as text and
+  match `\n`. `.gitattributes` asks for LF on every system (`* text=auto eol=lf`), and
+  `tests/line-endings.test.mjs` states the cause plainly. A folder checked out before the rule is set
+  back to LF, on a clean tree, by deleting the tracked files then `git checkout -- .`.

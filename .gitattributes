@@ -1,0 +1,6 @@
+# Text files are stored and checked out with LF line endings on every system. The tests read the
+# sources as text and match "\n": a Windows checkout made with core.autocrlf=true would hand them "\r\n".
+* text=auto eol=lf
+
+# A third-party licence, kept byte for byte (its line endings are mixed).
+assets/fonts/bangers/LICENSE.txt -text

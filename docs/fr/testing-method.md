@@ -138,3 +138,8 @@ Hors de portée de Node, s'entend ; l'application pilotée, plus haut, atteint l
 - **Un seuil posé « au jugé »** donne un test qui ne mord pas, ou qui casse pour rien.
 - **Une exclusion périmée dans un en-tête** fait croire à une couverture qui n'existe pas.
 - **`git commit --no-verify`** saute les tests : seulement pour un commit de travail.
+- **Un dossier sorti en CRLF** fait échouer les tests par dizaines : ils lisent les sources comme du
+  texte et y cherchent des `\n`. `.gitattributes` impose LF sur tous les systèmes
+  (`* text=auto eol=lf`), et `tests/line-endings.test.mjs` en donne la cause en clair. Un dossier sorti
+  avant la règle se remet en LF, sur un arbre propre, en supprimant les fichiers suivis puis
+  `git checkout -- .`.
