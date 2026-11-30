@@ -98,8 +98,10 @@ export function drivenSettings({ projectsDir, lastFilePath = null, lang = 'en', 
 /**
  * Starts the application. Returns { app, page, dir, port, calls, mcp, screenshot, evaluate, close }.
  * `project`: a Project file (.json) copied into the driven Projects folder and opened at start.
+ * `tape`: 'record:<folder>' or 'replay:<folder>', a real place's requests recorded or replayed
+ * (electron/bibliotheque/request-tape.js); `env`: more environment variables for the application.
  */
-export async function launchApp({ project = null, size = '1280x860', software = false, lang = 'en', settings = {}, keep = false } = {}) {
+export async function launchApp({ project = null, size = '1280x860', software = false, lang = 'en', settings = {}, keep = false, tape = null, env = {} } = {}) {
   lowerPriority();
   const { _electron: electron } = require('playwright-core');
   const dir = mkdtempSync(join(tmpdir(), 'storyboarder-driven-'));
@@ -128,6 +130,8 @@ export async function launchApp({ project = null, size = '1280x860', software = 
       STORYBOARD_HIDDEN: '1',
       STORYBOARD_SIZE: size,
       ELECTRON_DISABLE_SECURITY_WARNINGS: '1',
+      ...(tape ? { STORYBOARD_TAPE: tape } : {}),
+      ...env,
     },
   });
   // Nothing leaves the application: links, folders, dialogs are recorded and answered « cancelled ».
@@ -174,6 +178,8 @@ export async function launchApp({ project = null, size = '1280x860', software = 
   return {
     app, page, dir, port, errors,
     calls: () => app.evaluate(() => globalThis.__drivenCalls || []),
+    /** The requests a replayed tape did not hold (none: the replay is complete). */
+    tapeMissing: () => app.evaluate(() => (globalThis.__drivenTape ? [...globalThis.__drivenTape.missing] : [])),
     mcp,
     evaluate: (fn, arg) => page.evaluate(fn, arg),
     screenshot: (path) => page.screenshot({ path, animations: 'disabled' }),

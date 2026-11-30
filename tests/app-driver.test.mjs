@@ -26,8 +26,8 @@ test('harnessOptions: off with no variable', () => {
 test('harnessOptions: each variable read', () => {
   assert.deepEqual(
     harnessOptions({ packaged: false, env: { STORYBOARD_USER_DATA: ' /tmp/d ', STORYBOARD_HIDDEN: '1', STORYBOARD_SIZE: '1600x1000' } }),
-    { userData: '/tmp/d', hidden: true, size: { width: 1600, height: 1000 } });
-  assert.deepEqual(harnessOptions({ packaged: false, env: { STORYBOARD_HIDDEN: '1' } }), { userData: null, hidden: true, size: null });
+    { userData: '/tmp/d', hidden: true, size: { width: 1600, height: 1000 }, tape: null });
+  assert.deepEqual(harnessOptions({ packaged: false, env: { STORYBOARD_HIDDEN: '1' } }), { userData: null, hidden: true, size: null, tape: null });
 });
 
 test('harnessOptions: a size that does not parse, or below the minimum, is refused', () => {

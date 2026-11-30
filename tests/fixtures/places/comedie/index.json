@@ -1,0 +1,114 @@
+{
+ "175643300d79ab39bbef9cb6eb9c8c80e2ac0c79": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:terrain_de_sport&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "175643300d79ab39bbef9cb6eb9c8c80e2ac0c79.json.gz",
+  "size": 147
+ },
+ "1a14a8a0dbfec1bab69d427db5014ad9e39551be": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:zone_de_vegetation&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "1a14a8a0dbfec1bab69d427db5014ad9e39551be.json.gz",
+  "size": 147
+ },
+ "228887ce07fe94cf2a76908478748ead42a84a3e": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:cimetiere&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "228887ce07fe94cf2a76908478748ead42a84a3e.json.gz",
+  "size": 147
+ },
+ "25521ef66024759ec3c44c977347bc14fb317802": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:construction_ponctuelle&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature,hauteur&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "25521ef66024759ec3c44c977347bc14fb317802.json.gz",
+  "size": 147
+ },
+ "268329fa772366c18ad995896e165853d42c0a28": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geom,contenance&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "268329fa772366c18ad995896e165853d42c0a28.json.gz",
+  "size": 25243
+ },
+ "5dd4f1eafbbf460a7e6f28c3851cf9dea4ee48c2": {
+  "method": "GET",
+  "url": "https://api.gbif.org/v1/occurrence/search?phylumKey=7707728&limit=0&decimalLatitude=43.56335,43.65345&decimalLongitude=3.81729,3.94171&facet=genusKey&facet=speciesKey&facetLimit=1000&speciesKey.facetLimit=2000",
+  "kind": "json",
+  "file": "5dd4f1eafbbf460a7e6f28c3851cf9dea4ee48c2.json.gz",
+  "size": 89402
+ },
+ "629faf572902b887e82a6a35e7c53926434bb890": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G&STYLES=&CRS=EPSG:4326&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084&WIDTH=300&HEIGHT=300&FORMAT=image/x-bil;bits=32",
+  "kind": "bytes",
+  "file": "629faf572902b887e82a6a35e7c53926434bb890.bin.gz",
+  "size": 360000
+ },
+ "74ca733a8d9f507e118da1dc9546664563b528a4": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geom,code_group,code_cultu&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "74ca733a8d9f507e118da1dc9546664563b528a4.json.gz",
+  "size": 147
+ },
+ "78ff50bfed7de6b501b82d21068098538eee28a7": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:haie&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,hauteur,largeur&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "78ff50bfed7de6b501b82d21068098538eee28a7.json.gz",
+  "size": 147
+ },
+ "7cb73e905dd860209bab4b19954950f6f0b1f1d7": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_CLASS&STYLES=&CRS=EPSG:3857&BBOX=431760.2676027547,5404936.1309212325,431967.661462255,5405143.524780745&WIDTH=300&HEIGHT=300&FORMAT=image/png",
+  "kind": "bytes",
+  "file": "7cb73e905dd860209bab4b19954950f6f0b1f1d7.bin.gz",
+  "size": 9291
+ },
+ "81d551a98494eb7881d5f4b2ea9900e6102142d8": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=LANDCOVER.FORESTINVENTORY.V2:formation_vegetale&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geom,essence,tfv&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "81d551a98494eb7881d5f4b2ea9900e6102142d8.json.gz",
+  "size": 147
+ },
+ "96ac74b29efa381f8b27adbbb06a357925964043": {
+  "method": "GET",
+  "url": "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=43.6084&lon=3.8795",
+  "kind": "json",
+  "file": "96ac74b29efa381f8b27adbbb06a357925964043.json.gz",
+  "size": 461
+ },
+ "b6928b576f2645a0eb49a4c44d717bbdba8da475": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:surface_hydrographique&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
+  "kind": "json",
+  "file": "b6928b576f2645a0eb49a4c44d717bbdba8da475.json.gz",
+  "size": 25088
+ },
+ "d63680a4359ce8672e9d1707d1e6f19b4d6c7494": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G&STYLES=&CRS=EPSG:4326&BBOX=43.60772101312539,3.8785622644617646,43.609078986874614,3.880437735538236&WIDTH=151&HEIGHT=151&FORMAT=image/x-bil;bits=32",
+  "kind": "bytes",
+  "file": "d63680a4359ce8672e9d1707d1e6f19b4d6c7494.bin.gz",
+  "size": 91204
+ },
+ "d85042f8caa224074d558c016a3ba72d194ed047": {
+  "method": "POST",
+  "url": "overpass:",
+  "kind": "json",
+  "file": "d85042f8caa224074d558c016a3ba72d194ed047.json.gz",
+  "size": 140434
+ },
+ "da5bb8321bf0c2dce9bf60b2054e0344b13aef0d": {
+  "method": "GET",
+  "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:batiment&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=5000&PROPERTYNAME=geometrie,hauteur,altitude_minimale_toit,altitude_maximale_toit,usage_1,materiaux_des_murs,materiaux_de_la_toiture,construction_legere&outputFormat=application/json",
+  "kind": "json",
+  "file": "da5bb8321bf0c2dce9bf60b2054e0344b13aef0d.json.gz",
+  "size": 40775
+ }
+}

@@ -119,10 +119,23 @@ npm run test:low                                         # la suite unitaire, pr
   processeur (SwiftShader). `--software` demande SwiftShader ailleurs aussi.
 - **`tools/png-diff.mjs`** mesure un changement visuel avec un témoin (pixels changés, rectangle
   englobant), avec les seuls modules de Node.
+- **Un lieu réel, hors ligne** : toutes les requêtes d'un import passent par une seule fonction
+  (`request`, `electron/bibliotheque/real-place.js`), et le mode piloté peut y poser une **bande**
+  (`electron/bibliotheque/request-tape.js`). `node tools/record-place.mjs <id>` importe un lieu pour de
+  bon et écrit chaque réponse (compressée, avec un `index.json`) dans `tests/fixtures/places/<id>/` ;
+  `tests/app/place.test.mjs` la rejoue : le réseau n'est jamais sollicité, une requête absente du dossier
+  fait échouer le test, et la Scène doit sortir peuplée et dessinée. Les lieux sont listés dans
+  `tests/fixtures/places/places.mjs`, leurs sources et licences dans `LICENSES.md` à côté. Les miroirs
+  Overpass comptent pour une seule adresse, et les tuiles de la carte de la fenêtre sont laissées de côté.
+  Un changement de ce que l'import demande (une nouvelle source, une autre requête Overpass) oblige à
+  enregistrer les lieux de nouveau. Niveau « Détaillé » seulement : ni photo de rue ni modèle de store dans
+  le dépôt ; les recherches du store sont simulées (`STORYBOARD_SIMULER_STORE`).
 
-Les trois variables d'environnement derrière (`electron/dev-harness.js`, ignorées par une application
+Les quatre variables d'environnement derrière (`electron/dev-harness.js`, ignorées par une application
 installée) : `STORYBOARD_USER_DATA` (dossier de données), `STORYBOARD_HIDDEN=1` (fenêtre jamais
-montrée), `STORYBOARD_SIZE=1280x860` (taille de la fenêtre, pour des captures comparables).
+montrée), `STORYBOARD_SIZE=1280x860` (taille de la fenêtre, pour des captures comparables),
+`STORYBOARD_TAPE=record:<dossier>` ou `replay:<dossier>` (les requêtes d'un lieu réel enregistrées ou
+rejouées).
 
 ## Ce qui est hors de portée
 

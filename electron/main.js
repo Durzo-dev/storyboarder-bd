@@ -1226,6 +1226,9 @@ ipcMain.handle('sketchfab:cancelLogin', async () => sketchfabSession.cancelLogin
 ipcMain.handle('sketchfab:logout', async () => sketchfabSession.logout());
 // A Scene from a real place (src/real-place-ui.js): place search, OSM extract, altitudes, map tiles.
 const realPlace = require('./bibliotheque/real-place');
+// The driven mode's tape (dev-harness.js): the import's requests recorded, or replayed without the network.
+// Kept where a driving script reads what a replay missed.
+if (harness && harness.tape) globalThis.__drivenTape = realPlace.useTape(harness.tape);
 ipcMain.handle('realplace:search', async (event, query, lang) => realPlace.search(String(query || ''), lang === 'en' ? 'en' : 'fr'));
 ipcMain.handle('realplace:suggest', async (event, query, lang, source) => realPlace.suggest(String(query || ''), lang === 'en' ? 'en' : 'fr', source === 'ign' ? 'ign' : 'photon'));
 ipcMain.handle('realplace:country', async (event, lat, lon) => realPlace.country(Number(lat), Number(lon)));

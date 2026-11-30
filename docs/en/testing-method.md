@@ -116,10 +116,22 @@ npm run test:low                                         # the unit suite, lowes
   processor (SwiftShader). `--software` asks for SwiftShader elsewhere too.
 - **`tools/png-diff.mjs`** measures a visual change with a witness (pixels changed, bounding box), Node
   built-ins only.
+- **A real place, offline**: every request of an import goes through one function (`request`,
+  `electron/bibliotheque/real-place.js`), and the driven mode can put a **tape** on it
+  (`electron/bibliotheque/request-tape.js`). `node tools/record-place.mjs <id>` imports a place for real
+  and writes each answer (gzipped, with an `index.json`) to `tests/fixtures/places/<id>/`;
+  `tests/app/place.test.mjs` replays it: the network is never asked, a request the folder does not hold
+  fails the test, and the Scene must come out populated and drawn. The places are listed in
+  `tests/fixtures/places/places.mjs`, their sources and licences in `LICENSES.md` beside it. The Overpass
+  mirrors count as one address, and the window's map tiles are left out. A change to what the import asks
+  (a new source, another Overpass query) needs the places recorded again. « Detailed » level only: no
+  street photo and no store model is kept in the repository; the store's searches are simulated
+  (`STORYBOARD_SIMULER_STORE`).
 
-The three environment variables behind it (`electron/dev-harness.js`, ignored by an installed
+The four environment variables behind it (`electron/dev-harness.js`, ignored by an installed
 application): `STORYBOARD_USER_DATA` (data folder), `STORYBOARD_HIDDEN=1` (window never shown),
-`STORYBOARD_SIZE=1280x860` (window size, for screenshots that compare).
+`STORYBOARD_SIZE=1280x860` (window size, for screenshots that compare), `STORYBOARD_TAPE=record:<folder>`
+or `replay:<folder>` (a real place's requests recorded or replayed).
 
 ## Out of reach
 

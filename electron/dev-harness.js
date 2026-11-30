@@ -7,16 +7,19 @@
 //                         taken); the page still draws, and screenshots work.
 //   STORYBOARD_SIZE       'WIDTHxHEIGHT': the window's size, for screenshots that compare from one run to
 //                         the next.
+//   STORYBOARD_TAPE       'record:<folder>' or 'replay:<folder>': a real place's requests written to a folder,
+//                         or read from it with the network never asked (bibliotheque/request-tape.js).
 //
 // PURE: the decision only. main.js applies it (app.setPath, BrowserWindow options) before anything reads
-// the data folder. An installed application ignores all three: none of this is for a user.
+// the data folder. An installed application ignores all four: none of this is for a user.
 
 /** The smallest size accepted, the window's own minimum (window-state.js). */
 const { LARGEUR_MINI, HAUTEUR_MINI } = require('./window-state');
+const { tapeOptions } = require('./bibliotheque/request-tape');
 
 /**
  * What the driven mode changes, or null when it is off. `packaged`: app.isPackaged; `env`: process.env.
- * Returns { userData: string|null, hidden: boolean, size: {width,height}|null }.
+ * Returns { userData: string|null, hidden: boolean, size: {width,height}|null, tape: {mode,dir}|null }.
  * A size that does not parse, or is below the window's minimum, is refused (thrown), not corrected:
  * a script that asked for a size and silently got another would compare the wrong screenshots.
  */
@@ -34,8 +37,9 @@ function harnessOptions({ packaged, env }) {
       throw new Error(`STORYBOARD_SIZE: ${m[0]} is below the window's minimum ${LARGEUR_MINI}x${HAUTEUR_MINI}`);
     }
   }
-  if (!userData && !hidden && !size) return null;
-  return { userData, hidden, size };
+  const tape = tapeOptions(env.STORYBOARD_TAPE);
+  if (!userData && !hidden && !size && !tape) return null;
+  return { userData, hidden, size, tape };
 }
 
 module.exports = { harnessOptions };

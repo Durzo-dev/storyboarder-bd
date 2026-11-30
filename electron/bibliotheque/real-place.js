@@ -11,6 +11,7 @@
 const { net } = require('electron');
 const { agent } = require('./store');
 const sources = require('./store-sources');
+const { createTape } = require('./request-tape');
 
 const TIMEOUT_MS = 30000;
 const OVERPASS_TIMEOUT_MS = 90000;
@@ -46,7 +47,31 @@ function abortImport(){
 /** Set by abortImport, reset by the next import's first request (osm): the loops stop asking. */
 let _importAnnule = false;
 
-async function request(url, { method = 'GET', body = null, json = true, timeout = TIMEOUT_MS, headers = {}, onBytes = null, onController = null, cache = 'default' } = {}){
+/**
+ * THE TAPE (request-tape.js, the driven mode only): recording, every answer is written to its folder; replaying,
+ * every answer is read from it and the network is never asked.
+ */
+let _tape = null;
+function useTape({ mode, dir }){
+  _tape = createTape({ mode, dir, aliases: { overpass: OVERPASS }, ignore: /^https:\/\/tile\.openstreetmap\.org\// });
+  return _tape;
+}
+
+async function request(url, options = {}){
+  if (!_tape) return fetchOnce(url, options);
+  const req = { method: options.method || 'GET', url, body: options.body || null };
+  if (_tape.mode === 'replay') {
+    const r = _tape.read(req);
+    if (!r) return { error: 'network' };
+    if (r.json !== undefined && options.onBytes) options.onBytes(r.size);
+    return r;
+  }
+  const r = await fetchOnce(url, options);
+  _tape.write(req, r);
+  return r;
+}
+
+async function fetchOnce(url, { method = 'GET', body = null, json = true, timeout = TIMEOUT_MS, headers = {}, onBytes = null, onController = null, cache = 'default' } = {}){
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeout);
   _enCours.add(abort);
@@ -553,4 +578,4 @@ async function tile(z, x, y){
   return { data: r.bytes };
 }
 
-module.exports = { search, suggest, abortImport, streetPhotos, streetPhoto, aerialPhoto, lidarClasses, heightGrid, terrainGrid, flora, country, osm, bdtopo, bdTopoUrl, vegetation, landmarks, soils, extras, altitudes, tile, overpassQuery, ALTITUDE_HOSTS };
+module.exports = { useTape, search, suggest, abortImport, streetPhotos, streetPhoto, aerialPhoto, lidarClasses, heightGrid, terrainGrid, flora, country, osm, bdtopo, bdTopoUrl, vegetation, landmarks, soils, extras, altitudes, tile, overpassQuery, ALTITUDE_HOSTS };

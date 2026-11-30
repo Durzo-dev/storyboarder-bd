@@ -1,0 +1,70 @@
+// Covers a real place imported OFFLINE in the real application: the import's requests are replayed from
+// tests/fixtures/places/<id>/ (electron/bibliotheque/request-tape.js), the network is never asked, and the
+// Scene is populated and drawn in 3D. One application per place.
+// Excludes: the « Realistic » level (street photos, store models: none is recorded), the place search and the
+// map of the window (its tiles are not the import's). Run with `npm run test:app`.
+
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { join, dirname } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { launchApp, settle } from '../../tools/app-driver.mjs';
+import { importPlace } from '../../tools/record-place.mjs';
+import { PLACES, placeDir } from '../fixtures/places/places.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOTS = process.env.APP_SHOTS_DIR || null;
+function keep(name, bytes) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(join(SHOTS, name), bytes);
+}
+
+/**
+ * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 101 buildings, 81
+ * paths, 4 zones, 17 objects; the Comédie 37 buildings, 50 paths, 7 zones, 17 objects. A source that stopped
+ * being read (the survey, the cadastre, the trees) or an extract cut short falls well under.
+ */
+const EXPECTED = {
+  eguisheim: { buildings: 80, paths: 50, zones: 3, objects: 10 },
+  comedie: { buildings: 28, paths: 35, zones: 5, objects: 10 },
+};
+
+for (const id of Object.keys(PLACES)) {
+  describe(`${PLACES[id].name}, replayed`, () => {
+    let driven, scene;
+    before(async () => {
+      // The store's searches are simulated too (the monuments' models): nothing leaves the computer.
+      driven = await launchApp({ tape: `replay:${join(ROOT, placeDir(id))}`, env: { STORYBOARD_SIMULER_STORE: '1' } });
+      await settle(driven.page, 1000);
+      scene = await importPlace(driven, PLACES[id], { timeoutMs: 180000 });
+    });
+    after(async () => { if (driven) await driven.close(); });
+
+    test('the Scene is populated: buildings, paths, zones, objects', () => {
+      const want = EXPECTED[id];
+      for (const k of Object.keys(want)) assert.ok(scene[k] >= want[k], `${k}: ${scene[k]} (at least ${want[k]})`);
+      assert.equal(scene.place.country, 'fr');
+      assert.equal(scene.place.size_m, PLACES[id].size_m);
+    });
+
+    test('every request was answered by the recording', async () => {
+      assert.deepEqual(await driven.tapeMissing(), []);
+    });
+
+    test('the Scene is drawn in 3D: its preview is not one flat colour', async () => {
+      const r = await driven.mcp('scene_preview', { scene_id: scene.id, view: { distance: 120, pitch: 40, facing: 30 } });
+      const img = r.content.find(p => p.type === 'image');
+      const bytes = Buffer.from(img.data, 'base64');
+      keep(`place-${id}.jpg`, bytes);
+      // Real values: 149 KB (Eguisheim) and 126 KB (the Comédie): roofs, facades, paved grounds. A Scene that drew
+      // nothing but its sky or one flat ground compresses to a few KB.
+      assert.ok(bytes.length > 30000, `the preview weighs ${bytes.length} bytes`);
+    });
+
+    test('nothing was thrown in the page', () => {
+      assert.deepEqual(driven.errors, []);
+    });
+  });
+}

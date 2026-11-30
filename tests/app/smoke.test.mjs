@@ -1,7 +1,7 @@
 // Covers the real application, started unseen by tools/app-driver.mjs: it opens a Project, draws, never
 // shows its window, answers the AI connection (MCP) and sends nothing out to the desktop.
-// Excludes: what a populated 3D Scene looks like (the fixture's Scene is empty), and a real place import
-// (it needs the network). Not part of `npm test` (Electron starts here: ~20 s); run with `npm run test:app`.
+// Excludes: what a populated 3D Scene looks like (the fixture's Scene is empty; place.test.mjs imports a
+// real place offline). Not part of `npm test` (Electron starts here: ~20 s); run with `npm run test:app`.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
