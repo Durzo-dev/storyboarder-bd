@@ -154,6 +154,9 @@ describe('LiDAR heights, in a translation', () => {
     assert.equal(t.buildings.filter(b => b.building.nom === 'Maison').length, 1);
     assert.deepEqual(t.buildings.map(b => b.part), [0, 1]);
     const monument = translateOsm({ elements: [{ ...el, tags: { ...el.tags, wikidata: 'Q1', historic: 'castle' } }] }, { centre, halfSize: 30, heights });
-    assert.equal(monument.buildings.length, 1, 'a monument stays whole');
+    // A monument is cut as any other building: each part carries the monument's mark, with the same OSM id.
+    assert.equal(monument.buildings.length, 2, 'a monument is cut too');
+    assert.deepEqual(monument.buildings.map(b => b.monument), [{ name: 'Maison', wikidata: 'Q1', osmId: 1 }, { name: 'Maison', wikidata: 'Q1', osmId: 1 }]);
+    assert.equal(monument.buildings.filter(b => b.building.nom === 'Maison').length, 1, 'its name on the largest part only');
   });
 });

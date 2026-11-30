@@ -769,10 +769,12 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       // A known monument (monuments.js): a model may take its place, the user's choice after the import.
       const monument = detailed ? monumentOf(w.tags) : null;
       // Its parts of different heights (height-reading.js, #477d-2): a low wing against a high body, each its own
-      // building. A monument stays whole (a model takes its one footprint).
+      // building. A monument is cut as any other (a church's nave, choir and tower): each part keeps the
+      // monument's mark, with the same OSM id, so that they are one monument for the review and for a model
+      // (monuments.js, monumentParts).
       // Its courtyards (#484b: a multipolygon's inner rings), cleaned; a building with any stays whole.
       const holes = (w.holes || []).map(cleanFootprint).filter(r => r && Math.abs(signedArea(r)) >= COURTYARD_MIN);
-      const parts = (detailed && heights && !monument && !holes.length && partsFromHeights(heights, whole)) || [whole];
+      const parts = (detailed && heights && !holes.length && partsFromHeights(heights, whole)) || [whole];
       const largest = parts.reduce((a, b) => (Math.abs(signedArea(b)) > Math.abs(signedArea(a)) ? b : a));
       let laid = 0;
       for (const part of parts) {
@@ -796,7 +798,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
         if (surveyed) entry.surveyId = surveyed.id;
         // Its roof's material given by a source (OSM, the survey): the aerial photo leaves it (aerial-reading.js).
         if (roofFinishOf(w.tags, surveyed)) entry.roofKnown = true;
-        if (monument) entry.monument = monument;
+        if (monument) entry.monument = { ...monument, osmId: w.id };
         out.buildings.push(entry);
         laid++;
       }

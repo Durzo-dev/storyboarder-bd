@@ -10,7 +10,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const { monumentOf, searchFor, alongFootprint, monumentsOf, licenceAccepted } = await import('../src/monuments.js');
+const { monumentOf, searchFor, alongFootprint, monumentsOf, monumentParts, licenceAccepted } = await import('../src/monuments.js');
 const { translateOsm } = await import('../src/osm-scene.js');
 const { sceneContentOf } = await import('../src/real-place-import.js');
 const { layRealPlace } = await import('../src/real-place-lay.js');
@@ -91,6 +91,56 @@ describe('monuments, a model taking a monument\'s place in a laid Scene', async 
     document.getElementById('objectMonumentRestore').onclick();
     assert.ok(!page.objects.includes(el), 'the model removed');
     assert.equal(church.hidden3d, undefined, 'the building shown again');
+    assert.equal(snapshots, 2);
+  });
+});
+
+describe('monuments, one cut into parts of different heights is still ONE monument', async () => {
+  const { remplacerLeBatiment, cablerMonuments } = await import('../src/monuments-ui.js');
+  // A church: a 20 × 10 m nave and, against its east end, a 6 × 6 m tower three times as high.
+  const wallsOf = (w, d, h) => { const p = [{ x: -w / 2, z: -d / 2 }, { x: w / 2, z: -d / 2 }, { x: w / 2, z: d / 2 }, { x: -w / 2, z: d / 2 }]; return p.map((a, i) => ({ niveauId: 'n0', a, b: p[(i + 1) % 4], epaisseur: 0.2, hauteurPropre: h })); };
+  const part = (id, nom, w, d, h, x, z, osmId = 77) => ({ id, type: 'objet3d', objType: 'batiment', wxFloor: x, wzFloor: z,
+    monument: { name: 'Église Saint-Martin', ...(osmId === null ? {} : { osmId }) },
+    batiment: { nom, niveaux: [{ id: 'n0', elevation: 0, hauteur: h }], murs: wallsOf(w, d, h), ouvertures: [], pieces: [] } });
+  const church = () => [part('nave', 'Église Saint-Martin', 20, 10, 9, 0, 0), part('tower', '', 6, 6, 27, 13, 0), part('other', 'Chapelle', 5, 5, 6, 60, 60, 78)];
+
+  test('monumentParts: the buildings carrying the same OSM id; a monument without an id is itself alone', () => {
+    const objects = church();
+    assert.deepEqual(monumentParts(objects, objects[1]).map(o => o.id), ['nave', 'tower']);
+    assert.deepEqual(monumentParts(objects, objects[2]).map(o => o.id), ['other']);
+    const old = [part('a', 'Tour', 5, 5, 20, 0, 0, null), part('b', 'Tour', 5, 5, 20, 9, 9, null)];
+    assert.deepEqual(monumentParts(old, old[0]).map(o => o.id), ['a'], 'a Scene imported before the cut');
+    assert.deepEqual(monumentParts(objects, { id: 'x', type: 'objet3d', objType: 'banc' }), []);
+  });
+  test('⚠️ the review shows it once, by the part that keeps its name', () => {
+    const objects = church();
+    assert.deepEqual(monumentsOf(objects).map(o => o.id), ['nave', 'other']);
+    // The tower listed first: still the named part.
+    assert.deepEqual(monumentsOf([objects[1], objects[0]]).map(o => o.id), ['nave']);
+    // Two old monuments without an id are two rows, as before.
+    const old = [part('a', 'Tour', 5, 5, 20, 0, 0, null), part('b', 'Tour', 5, 5, 20, 9, 9, null)];
+    assert.equal(monumentsOf(old).length, 2);
+  });
+  test('⚠️ a model hides EVERY part and stands on the whole footprint, as high as the highest; « Restore » brings them all back', async () => {
+    const scene = createScene();
+    const page = scene.pages[0];
+    const objects = church();
+    page.objects.push(...objects);
+    let snapshots = 0;
+    for (const id of ['objectMonumentChange', 'objectMonumentRestore', 'objectModalCancel', 'objectMonumentField']) if (!document.getElementById(id)) { const b = document.createElement('button'); b.id = id; document.body.appendChild(b); }
+    cablerMonuments({ snapshot: () => { snapshots++; }, render: () => {} });
+    const el = await remplacerLeBatiment(scene, objects[0], 'eglise.glb');
+    assert.deepEqual(objects.map(o => !!o.hidden3d), [true, true, false], 'the nave and the tower, not the chapel');
+    assert.equal(el.realHeightFloor, 27, 'the tower\'s height');
+    // The whole footprint spans x from -10 to 16: its middle is 3, not the nave's 0.
+    assert.deepEqual([el.wxFloor, el.wzFloor], [3, 0]);
+    assert.equal(snapshots, 1);
+    assert.deepEqual(monumentsOf(page.objects).map(o => o.id), ['other'], 'the church is no longer proposed');
+    S.scenes.push(scene);
+    document.getElementById('objectMonumentField').dataset.id = el.id;
+    document.getElementById('objectMonumentRestore').onclick();
+    assert.ok(!page.objects.includes(el));
+    assert.deepEqual(objects.map(o => o.hidden3d), [undefined, undefined, undefined]);
     assert.equal(snapshots, 2);
   });
 });

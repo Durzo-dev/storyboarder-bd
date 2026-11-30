@@ -115,7 +115,7 @@ test('each recorded place: an index that matches its files, under 2 MB, every ho
     const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
     const files = readdirSync(dir).filter(f => f !== 'index.json').sort();
     assert.deepEqual(Object.values(index).filter(e => e.file).map(e => e.file).sort(), files, `${id}: files and index`);
-    // Real values: Eguisheim 324 KB, the Comédie 268 KB. The ceiling agreed for a public repository: 2 MB a place.
+    // Real values: Eguisheim 316 KB, the Comédie 269 KB. The ceiling agreed for a public repository: 2 MB a place.
     const bytes = readdirSync(dir).reduce((n, f) => n + statSync(join(dir, f)).size, 0);
     assert.ok(bytes < 2 * 1024 * 1024, `${id}: ${bytes} bytes`);
     for (const e of Object.values(index)) {

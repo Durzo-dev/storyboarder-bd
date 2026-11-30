@@ -331,6 +331,12 @@ relief's provider.
 
 ### The review step (monuments, models)
 
+A monument is cut into parts of different heights as any other building (`partsFromHeights`,
+height-reading.js: a church's nave, aisle and tower become several buildings). Each part carries the monument's
+mark with the same OSM id (`monument.osmId`), and they stay ONE monument (`monumentParts`): the review lists it
+once (`monumentsOf`, by the part that keeps its name), a model chosen hides every part and stands on the whole
+footprint, as high as the highest part, and « Restore the building » brings them all back.
+
 The last step of « New scene », when the place holds known monuments (`monuments.js`, `monumentsOf`). Asked
 beforehand (`monumentsTrouves`): one store search each, in parallel; a monument is kept when one of its first
 `FIRST_RESULTS` (24) results, under a licence the step accepts (`licenceAccepted`: no « no derivatives »), has every

@@ -52,9 +52,34 @@ export function alongFootprint(outline){
   return Math.round(-angle * 1000) / 1000 || 0;   // never -0
 }
 
-/** The monuments of a Scene's page still shown (their generated building not yet replaced). */
+const isMonumentBuilding = (o) => !!(o && o.type === 'objet3d' && o.objType === 'batiment' && o.monument);
+
+/**
+ * The buildings that are one monument with `o`: a monument cut into parts of different heights (osm-scene.js)
+ * is several buildings carrying the same OSM id. Without an id (a Scene imported before the cut), `o` alone.
+ */
+export function monumentParts(objects = [], o){
+  const id = o && o.monument && o.monument.osmId;
+  if (id === undefined || id === null) return isMonumentBuilding(o) ? [o] : [];
+  return objects.filter(p => isMonumentBuilding(p) && p.monument.osmId === id);
+}
+
+/**
+ * The monuments of a Scene's page still shown (their generated building not yet replaced), EACH ONCE: a
+ * monument cut into parts is shown by its largest part's building (the one that keeps its name), else its first.
+ */
 export function monumentsOf(objects = []){
-  return objects.filter(o => o && o.type === 'objet3d' && o.objType === 'batiment' && o.monument && !o.hidden3d);
+  const shown = objects.filter(o => isMonumentBuilding(o) && !o.hidden3d);
+  const seen = new Set(), out = [];
+  for (const o of shown) {
+    const id = o.monument.osmId;
+    if (id === undefined || id === null) { out.push(o); continue; }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const parts = shown.filter(p => p.monument.osmId === id);
+    out.push(parts.find(p => p.batiment && p.batiment.nom === o.monument.name) || parts[0]);
+  }
+  return out;
 }
 
 /** The licences proposed for a monument: all but « no derivatives » (ND; the non-commercial ones show their warning). */

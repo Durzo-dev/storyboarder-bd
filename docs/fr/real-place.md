@@ -357,6 +357,13 @@ crédits des modèles. Les lignes : OpenStreetMap, la BD TOPO de l'IGN quand un 
 
 ### L'étape de revue (monuments, modèles)
 
+Un monument est coupé en parties de hauteurs différentes comme tout autre bâtiment (`partsFromHeights`,
+height-reading.js : la nef, le bas-côté et le clocher d'une église deviennent plusieurs bâtiments). Chaque
+partie porte la marque du monument avec le même identifiant OSM (`monument.osmId`), et elles restent UN SEUL
+monument (`monumentParts`) : la revue le liste une fois (`monumentsOf`, par la partie qui garde son nom), un
+modèle choisi masque toutes les parties et se pose sur l'emprise entière, à la hauteur de la plus haute, et
+« Rétablir le bâtiment » les fait toutes revenir.
+
 La dernière étape de « Nouvelle scène », quand le lieu a des monuments connus (`monuments.js`, `monumentsOf`).
 Demandé avant (`monumentsTrouves`) : une recherche dans le store par monument, en parallèle ; un monument est gardé
 quand l'un de ses `FIRST_RESULTS` (24) premiers résultats, sous une licence que l'étape accepte (`licenceAccepted` :

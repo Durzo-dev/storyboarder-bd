@@ -22,8 +22,8 @@ function keep(name, bytes) {
 }
 
 /**
- * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 101 buildings, 81
- * paths, 4 zones, 17 objects; the Comédie 37 buildings, 50 paths, 7 zones, 125 objects (its café terraces). A source that stopped
+ * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 82 buildings, 79
+ * paths, 5 zones, 32 objects; the Comédie 37 buildings, 50 paths, 7 zones, 125 objects (its café terraces). A source that stopped
  * being read (the survey, the cadastre, the trees) or an extract cut short falls well under.
  */
 const EXPECTED = {
@@ -48,6 +48,21 @@ for (const id of Object.keys(PLACES)) {
       assert.equal(scene.place.country, 'fr');
       assert.equal(scene.place.size_m, PLACES[id].size_m);
     });
+
+    if (id === 'eguisheim') {
+      test('the church is cut into parts of different heights, and is still one monument', async () => {
+        const r = await driven.page.evaluate(async () => {
+          const { currentPage } = await import('./state.js');
+          const { monumentsOf, monumentParts } = await import('./monuments.js');
+          const objects = currentPage().objects;
+          const church = objects.find(o => o.monument && /Saints-Pierre-et-Paul/.test(o.monument.name));
+          return { parts: church ? monumentParts(objects, church).length : 0, listed: monumentsOf(objects).map(o => o.monument.name).sort() };
+        });
+        // Real values: 4 parts (nave, aisle, tower, porch); 3 monuments listed, each once.
+        assert.ok(r.parts >= 2, `${r.parts} parts`);
+        assert.deepEqual(r.listed, ['Chapelle Saint-Léon IX', 'Château Saint-Léon Pfalz', 'Église Saints-Pierre-et-Paul']);
+      });
+    }
 
     test('every request was answered by the recording', async () => {
       assert.deepEqual(await driven.tapeMissing(), []);

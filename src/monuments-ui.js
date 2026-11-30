@@ -7,7 +7,7 @@
  */
 
 import { S } from './state.js';
-import { searchFor, alongFootprint, licenceAccepted } from './monuments.js';
+import { searchFor, alongFootprint, licenceAccepted, monumentParts } from './monuments.js';
 import { ouvrirStore } from './store-ui.js';
 import { createModelElement } from './model-store.js';
 import { preloadModels, getLoadedModel } from './model-cache.js';
@@ -111,15 +111,22 @@ export async function remplacerLeBatiment(scene, o, fichier){
   const m = getLoadedModel(fichier);
   _rappels.snapshot();
   const view = { w: scene.w, h: scene.h, scale: scene.scale, format: scene.format, style3d: scene.style3d, objects: page.objects };
+  // A monument cut into parts (osm-scene.js): the model stands on the WHOLE footprint, as high as its highest
+  // part, and every part is hidden.
+  const parts = monumentParts(page.objects, o);
+  const outline = parts.flatMap(p => contour(p.batiment).map(q => ({ x: q.x + (p.wxFloor || 0), z: q.z + (p.wzFloor || 0) })));
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const q of outline) { x0 = Math.min(x0, q.x); z0 = Math.min(z0, q.z); x1 = Math.max(x1, q.x); z1 = Math.max(z1, q.z); }
   const el = createModelElement({ panel, page: view, modelFile: fichier, name: o.monument.name,
-    realHeightM: encombrementDuBatiment(o.batiment).hauteur, ratioLargeur: m ? m.ratioLargeur : undefined });
-  el.rotY = alongFootprint(contour(o.batiment));
+    realHeightM: Math.max(...parts.map(p => encombrementDuBatiment(p.batiment).hauteur)), ratioLargeur: m ? m.ratioLargeur : undefined });
+  el.rotY = alongFootprint(outline);
   // Its monument and building: its sheet changes the model, or restores the building.
   el.monument = { ...o.monument };
   el.monumentDe = o.id;
-  placeOnGround(el, panel, o.wxFloor || 0, o.wzFloor || 0);
+  if (parts.length > 1) placeOnGround(el, panel, (x0 + x1) / 2, (z0 + z1) / 2);
+  else placeOnGround(el, panel, o.wxFloor || 0, o.wzFloor || 0);
   page.objects.push(el);
-  o.hidden3d = true;
+  for (const p of parts) p.hidden3d = true;
   S.projectDirty = true;
   _rappels.render();
   return el;
@@ -164,7 +171,8 @@ function retablirLeBatiment({ page, o }){
   const b = page.objects.find(x => x.id === o.monumentDe);
   _rappels.snapshot();
   page.objects.splice(page.objects.indexOf(o), 1);
-  if (b) delete b.hidden3d;
+  // Every part of the monument comes back.
+  for (const p of (b ? monumentParts(page.objects, b) : [])) delete p.hidden3d;
   S.projectDirty = true;
   _rappels.render();
 }
