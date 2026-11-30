@@ -24,6 +24,8 @@ et lampadaires. « Nouvelle scène » ouvre un choix : « Création manuelle » 
 | `src/hedge-reading.js` | PUR. Les haies que personne n'a cartographiées, lues sur les hauteurs du LiDAR : crêtes du MNH (`ridgeMask`), là où les classes du LiDAR le permettent (`hedgeMayStand`, `hedgeCells`), suivies en lignes (`readHedges`). La requête : `realplace:lidarClasses`. |
 | `src/parcel-fences.js` | PUR. Les murs, clôtures et haies des jardins, le long des parcelles du cadastre, par des règles ; les murs que le LiDAR confirme à leur hauteur (`builtParcels`, `parcelFences`). Les parcelles viennent avec `realplace:extras`. |
 | `src/bdtopo-extras.js` | PUR. Ce que la BD TOPO relève encore (France) : haies en ligne, terrains de sport, cimetières et leurs tombes, plans d'eau (`addExtras`). La requête : `realplace:extras`. |
+| `src/terraces.js` | PUR. Les terrasses de café : la façade, les tables, chaises et parasols, ce dont ils restent dégagés (`layTerraces`). |
+| `src/object-group.js` | PUR. Un groupe d'objets manié en bloc (une terrasse) : membres, déplacement, rotation, dissociation. |
 | `src/real-place-import.js` | PUR. La traduction et les altitudes devenues le contenu d'une Scène (`sceneContentOf` : objets Tracés et Zones, relief, crédits). |
 | `src/real-place-ui.js` | La fenêtre d'une Scène neuve : le choix, puis recherche, carte (tuiles OpenStreetMap), taille de la zone, import avec sa progression. |
 | `electron/bibliotheque/real-place.js` | Le réseau (processus principal) : Nominatim, Overpass (avec miroirs), altitudes, tuiles ; identifié par le User-Agent de l'application. Toutes les requêtes passent par son `request`, que le mode piloté peut enregistrer ou rejouer (`request-tape.js`, [testing-method.md](testing-method.md)). |
@@ -367,6 +369,49 @@ modèles que les stores ont donnés aux objets (Réaliste ; `reviewRows` : une l
 ni d'un monument) : « Remplacer » ouvre le store sur la recherche de son usage (`reviewQuery`), « Retirer » rend à ses
 objets l'objet intégré à leur place et leur orientation ; « Terminer » pose les choix (`appliquerLaRevue`, une seule
 annulation, la ligne de crédit du modèle retirée), fermer ne change rien. Une étape sans monument ne montre que les modèles.
+
+## Les terrasses de café
+
+Aux niveaux « Détaillé » et « Réaliste » (`src/terraces.js`, pur ; appelé par l'import une fois tous les objets
+dégagés, avant les modèles de la banque) :
+
+- **Où.** `outdoor_seating=yes` (ou toute valeur sauf `no`) sur un café, bar, pub, restaurant, restauration
+  rapide, glacier ou brasserie en plein air : le point est en général dans le bâtiment. Son bâtiment est
+  l'emprise qui le contient (sinon le contour le plus proche à moins de 3 m) ; la terrasse va devant la façade
+  **la plus proche d'une rue** (`terraceFacade` : arêtes de 2,5 m ou plus qui donnent dehors, un mur mitoyen est
+  écarté ; sans rue à moins de 30 m, une grande place, la façade la plus proche du point du café), centrée sur
+  la porte qu'OSM cartographie sur cette façade (`entrance=*`), sinon sur son milieu.
+  `leisure=outdoor_seating` (une surface) est remplie de tables en rangées le long de son plus grand côté
+  (`areaTerrace`, 40 tables au plus).
+- **Quoi.** Sur 8 m de façade au plus, deux rangées de tables à deux chaises (`facadeTerrace`) : une table
+  tous les 2 m, posée en travers de la façade, une chaise de chaque côté tournée vers elle ; la première rangée
+  à 0,3 m du mur. Un parasol pour deux tables : au-dessus d'une colonne de deux, ou entre deux voisines d'une
+  rangée seule. La table et la chaise intégrées et l'objet **Parasol** (un mât, une toile à huit pans dont la
+  couleur est celle de l'objet ; menu « Ville »), teintés (`TERRACE_COLOURS`, une toile par terrasse tirée de
+  `PARASOL_COLOURS`).
+- **Jamais dans le passage.** Une table et ses chaises sont posées ensemble ou pas du tout : aucune sur une
+  chaussée, une rivière, un mur, une clôture ou une haie, ni dans un bâtiment (`standsClear`,
+  placement-clearance.js ; chemins et trottoirs ne sont pas des obstacles), ni à moins de 1 m d'un objet déjà
+  là. Une rangée derrière une rangée absente n'est pas posée : un trottoir étroit donne une rangée, ou pas de
+  terrasse.
+- **Un groupe.** Les éléments d'une terrasse portent `group: { key, name }` ; posés dans la Scène, ils
+  partagent un `groupId` et un `groupLabel` (« Terrasse, <café> »), voir ci-dessous.
+
+## Un groupe d'objets
+
+`src/object-group.js` (pur) : un ensemble d'objets manié en bloc. Deux champs enregistrés sur chaque membre,
+`groupId` (il commence par le genre du groupe, `terrace:` ou `set:`) et `groupLabel` ; le groupe n'a pas
+d'objet à lui. Ce n'est pas une Pièce : ni fenêtre, ni bâtiment calculé à partir de lui.
+
+- **Dans la liste des Éléments** (`sidebar.js`) : chaque groupe sous son en-tête, comme une Pièce. Un clic
+  sur l'en-tête sélectionne tout le groupe (`S.selectedGroupId`), la flèche le replie (état gardé), un clic sur
+  une ligne sélectionne ce seul objet, un clic droit sur l'en-tête ouvre son menu.
+- **Sélectionné**, le groupe se glisse n'importe où dans sa Case (`moveGroup` : chaque membre du même vecteur au
+  sol, depuis sa place au début du glisser), se supprime par la touche Suppr, et par son menu se tourne de 15°
+  par clic autour de son milieu (`turnedGroup` : chaque membre tourne autour du milieu et sur lui-même), se
+  dissocie (« Dissocier » : les objets restent) ou se supprime. Chaque geste est une seule étape d'annulation.
+- **Toute autre sélection l'abandonne** : chaque affectation de `S.selectedId` efface `S.selectedGroupId`
+  (`state.js`) ; sélectionner un groupe pose donc d'abord sa Case, puis le groupe.
 
 ## Le lieu dans Google Maps
 

@@ -196,7 +196,9 @@ function overpassQuery({ south, west, north, east }){
     + `node["natural"="shrub"]${b};node["man_made"="planter"]${b};node["amenity"~"^(bench|fountain|waste_basket|shelter)$"]${b};node["barrier"="bollard"]${b};`
     + `node["highway"="bus_stop"]${b};node["shop"]${b};node["entrance"]${b};`
     + `node["historic"="wayside_cross"]${b};node["man_made"~"^(cross|mast|tower)$"]${b};node["generator:source"="wind"]${b};`
-    + `node["amenity"~"^(restaurant|cafe|bar|pharmacy|bank|fast_food)$"]${b};);out geom;`;
+    + `node["amenity"~"^(restaurant|cafe|bar|pub|ice_cream|biergarten|pharmacy|bank|fast_food)$"]${b};`
+    // Railways and tramways (their tunnels are left out by the translator).
+    + `way["railway"~"^(rail|tram|light_rail)$"]${b};);out geom;`;
 }
 
 const extracts = sources.memoireBornee(4, 40 * 1024 * 1024);

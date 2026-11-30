@@ -1382,6 +1382,7 @@
   <button id="ctxAddBorne"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21V7a3 3 0 0 1 6 0v14M7 21h10M9 10h6"/></svg></span> Borne</button>
   <button id="ctxAddPoubelle"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 14H7zM4 7h16M10 3h4v4"/></svg></span> Poubelle</button>
   <button id="ctxAddAbribus"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M4 5v15M20 5v15M7 8v9M7 14h10"/></svg></span> Abribus</button>
+  <button id="ctxAddParasol"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 5l10 6zM12 5V3M12 11v10M9 21h6"/></svg></span> Parasol</button>
   <button id="ctxAddCroix"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14M8 7h8M8 21h8M10 17h4v4"/></svg></span> Croix</button>
   <button id="ctxAddCalvaire"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v11M8 5h8M10 13h4v3M7 16h10v2H7zM4 18h16v3H4z"/></svg></span> Calvaire</button>
   <button id="ctxAddEolienne"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v12M10 21h4M12 9 9 2M12 9l7 3M12 9l-7 4"/><circle cx="12" cy="9" r="1"/></svg></span> Éolienne</button>
@@ -1427,6 +1428,13 @@
 <!-- #462b : le clic droit sur un Élément Terrain (Zone, Tracé) de la liste : « Modifier » seulement. -->
 <div class="context-menu hidden" id="terrainElementMenu">
   <button id="ctxModifierTerrainElement"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/></svg></span> Modifier</button>
+</div>
+
+<div class="context-menu hidden" id="groupContextMenu">
+  <button id="ctxGroupTurnLeft"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg></span> Tourner à gauche (15°)</button>
+  <button id="ctxGroupTurnRight"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg></span> Tourner à droite (15°)</button>
+  <button id="ctxGroupDissolve"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 14h6v6h-6zM14 6h4M6 14v4"/></svg></span> Dissocier</button>
+  <button id="ctxGroupDelete"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6"/><path d="m6 7 1 13h10l1-13M9 7V4h6v3"/></svg></span> Supprimer la terrasse</button>
 </div>
 
 <div class="context-menu hidden" id="batimentContextMenu">
@@ -2436,6 +2444,7 @@
           <option value="borne">Borne</option>
           <option value="poubelle">Poubelle</option>
           <option value="abribus">Abribus</option>
+          <option value="parasol">Parasol</option>
           <option value="croix">Croix</option>
           <option value="calvaire">Calvaire</option>
           <option value="eolienne">Éolienne</option>

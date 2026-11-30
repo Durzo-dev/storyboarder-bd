@@ -51,7 +51,8 @@ import { cablerStore, rafraichirTextesStore, fermerStore, rafraichirBibliotheque
 import { cablerLieuReel } from './real-place-ui.js';
 import { cablerConnexionIA } from './mcp-link.js';
 import { cablerMonuments } from './monuments-ui.js';
-import { layRealPlace } from './real-place-lay.js';
+import { layRealPlace, placeOnGround } from './real-place-lay.js';
+import { groupMembers, groupOrigins, movedGroup, turnedGroup, dissolveGroup } from './object-group.js';
 import { buildScene, cablerChargementDeScene, ouvrirSceneProgressivement } from './scene-loading.js';
 import { initLecteur, cablerLecteur, ouvrirLecteur, fermerLecteur, lecteurOuvert } from './lecteur-ui.js';
 import { oublierVignette, metasLocales } from './model-thumbnails.js';
@@ -1969,6 +1970,11 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
+  // Deletion of a WHOLE GROUP of objects (a terrace selected by its header, object-group.js).
+  if ((e.key === 'Delete' || e.key === 'Backspace') && tag !== 'INPUT' && tag !== 'TEXTAREA' && S.selectedGroupId) {
+    deleteGroup(S.selectedGroupId);
+    return;
+  }
   // ───────────────────────────────────────────────────────────────────────────
   // Deletion of a WHOLE Room (group selected via the group header, cf.
   // S.selectedRoomId/renderSidePersonas): removes its 6 Walls at once rather than a single Element.
@@ -3015,6 +3021,23 @@ canvas.addEventListener('mousedown', (e) => {
       }
     }
   }
+  // A selected GROUP of objects (S.selectedGroupId, object-group.js) is dragged as a Room is: click-and-drag
+  // anywhere in its Panel moves every member by the same ground vector.
+  if (S.selectedGroupId) {
+    const page2 = currentPage();
+    const members = groupMembers(page2.objects, S.selectedGroupId);
+    const ownerPanel = members.length ? homeOwningPanel(members[0], page2) : null;
+    if (ownerPanel && x >= ownerPanel.x && x <= ownerPanel.x + ownerPanel.w
+                   && y >= ownerPanel.y && y <= ownerPanel.y + ownerPanel.h) {
+      snapshot();
+      const groupId = S.selectedGroupId;
+      S.dragMode  = 'moveGroup';
+      S.dragStart = { x, y };
+      S.dragOrig = { groupId, panelId: ownerPanel.id, planeY: GROUND_Y_DEFAULT_3D, origins: groupOrigins(members) };
+      drawCurrentPage();
+      return;
+    }
+  }
   // A selected Room (S.selectedRoomId) can be dragged anywhere within its Panel, ANYWHERE in its
   // rectangle (same logic as for an Element, cf. comment below): click-and-drag anywhere in the
   // Panel moves the whole {walls + floor + ceiling} set in 3D world space via a raycast onto the
@@ -3840,6 +3863,20 @@ window.addEventListener('mousemove', (e) => {
       _pObj9.camWzTarget = _pObj9.camWz;
       scheduleDrawCurrentPage();
     }
+  } else if (S.dragMode === 'moveGroup') {
+    // Moving a whole group of objects: the same ground-plane raycast as a Room's (anchor and current point
+    // both recomputed with the current camera), applied from the members' ORIGINAL places.
+    const ownerPanel = page.objects.find(o => o.id === S.dragOrig.panelId);
+    if (ownerPanel) {
+      const _pd = { x: 0, y: S.dragOrig.planeY, z: 0 }, _pn = { x: 0, y: 1, z: 0 };
+      const planeAnchor = panelDragRayOnPlane(ownerPanel, page, S.dragStart.x, S.dragStart.y, _pd, _pn);
+      const planeNow    = panelDragRayOnPlane(ownerPanel, page, x, y, _pd, _pn);
+      if (planeAnchor && planeNow) {
+        placeGroup(page, ownerPanel, movedGroup(S.dragOrig.origins, planeNow.x - planeAnchor.x, planeNow.z - planeAnchor.z));
+        panelSceneCache3D.delete(ownerPanel.id);
+        scheduleDrawCurrentPage();
+      }
+    }
   } else if (S.dragMode === 'moveRoom') {
     // Moving an entire Room (walls + slabs) via ground-plane raycasting.
     // We always apply the delta relative to the ORIGINAL POSITIONS (S.dragOrig) to avoid any
@@ -4425,7 +4462,7 @@ document.getElementById('ctxAddVelo').onclick = () => {
 // "City" submenu : managed via addSubmenuL2Groups (see Vehicles block above).
 [
   ['ctxAddLampadaire', 'lampadaire'], ['ctxAddPanneauSignalisation', 'panneau_signalisation'], ['ctxAddBanc', 'banc'],
-  ['ctxAddFontaine', 'fontaine'], ['ctxAddBorne', 'borne'], ['ctxAddPoubelle', 'poubelle'], ['ctxAddAbribus', 'abribus'],
+  ['ctxAddFontaine', 'fontaine'], ['ctxAddBorne', 'borne'], ['ctxAddPoubelle', 'poubelle'], ['ctxAddAbribus', 'abribus'], ['ctxAddParasol', 'parasol'],
   ['ctxAddCroix', 'croix'], ['ctxAddCalvaire', 'calvaire'], ['ctxAddEolienne', 'eolienne'], ['ctxAddAntenne', 'antenne'], ['ctxAddClocher', 'clocher'],
 ].forEach(([btnId, objType]) => {
   document.getElementById(btnId).onclick = () => {
@@ -6277,6 +6314,68 @@ document.getElementById('ctxModifierTerrainElement').onclick = () => {
   hideContextMenu();
   const c = _ctxTerrain; _ctxTerrain = null;
   if (c && S.editingSceneId && isLockedScenePanel(c.panel)) ouvrirEditeurDeTerrain(S.editingSceneId, { choisi: c.element.id });
+};
+// ── A GROUP OF OBJECTS (object-group.js: a café terrace), handled as one ────────────────────────────────
+/** Puts each member of a group where `placed` says ([{ id, x, z, rotY }], world metres), on the Ground. */
+function placeGroup(page, panel, placed){
+  for (const p of placed) {
+    const o = page.objects.find(q => q.id === p.id);
+    if (!o) continue;
+    placeOnGround(o, panel, p.x, p.z);
+    o.rotY = p.rotY;
+  }
+}
+/** Deletes a whole group, in one undo step; its Panel stays selected. */
+function deleteGroup(groupId){
+  const pageData = currentPageData();
+  const members = groupMembers(pageData.objects, groupId);
+  if (!members.length) return;
+  snapshot();
+  const ownerPanel = homeOwningPanel(members[0], currentPage());
+  const gone = new Set(members.map(m => m.id));
+  pageData.objects = pageData.objects.filter(o => !gone.has(o.id));
+  gone.forEach(id => { disposePersonaRig3D(id); disposeObjectRig3D(id); });
+  S.selectedId = (ownerPanel && pageData.objects.some(o => o.id === ownerPanel.id)) ? ownerPanel.id : null;
+  drawCurrentPage();
+}
+/** Turns a whole group about its middle by `degrees` (positive: clockwise seen from above), in one undo step. */
+function turnGroup(groupId, panel, degrees){
+  const page = currentPage();
+  const members = groupMembers(page.objects, groupId);
+  if (!members.length || !panel) return;
+  snapshot();
+  placeGroup(page, panel, turnedGroup(groupOrigins(members), -degrees * Math.PI / 180));
+  panelSceneCache3D.delete(panel.id);
+  drawCurrentPage();
+}
+/** How far one click of the group's menu turns it (degrees). */
+const GROUP_TURN_STEP_DEG = 15;
+// The right click on a group's header (sidebar.js): turn it, take it apart, delete it.
+let _ctxGroup = null;
+function openGroupMenu(e, cible){
+  hideContextMenu();
+  _ctxGroup = cible;
+  placerMenu3D(document.getElementById('groupContextMenu'), e.clientX, e.clientY);
+}
+for (const [id, sign] of [['ctxGroupTurnLeft', -1], ['ctxGroupTurnRight', 1]]) {
+  document.getElementById(id).onclick = () => {
+    hideContextMenu();
+    if (_ctxGroup) turnGroup(_ctxGroup.groupId, _ctxGroup.panel, sign * GROUP_TURN_STEP_DEG);
+  };
+}
+document.getElementById('ctxGroupDissolve').onclick = () => {
+  hideContextMenu();
+  const c = _ctxGroup; _ctxGroup = null;
+  if (!c) return;
+  snapshot();
+  dissolveGroup(currentPageData().objects, c.groupId);
+  S.selectedId = c.panel.id;
+  drawCurrentPage();
+};
+document.getElementById('ctxGroupDelete').onclick = () => {
+  hideContextMenu();
+  const c = _ctxGroup; _ctxGroup = null;
+  if (c) deleteGroup(c.groupId);
 };
 // Le clic droit sur un Bâtiment ou une Pièce du menu de droite (sidebar.js) : « Modifier » ouvre
 // l'éditeur sur une COPIE de ses murs (batimentDesPieces) ; la Scène n'est pas touchée (#454f).
@@ -8822,7 +8921,7 @@ const updateSidePanelEtTerrain = () => { updateSidePanel(); rafraichirEditeurDeT
 setDrawCallbacks({ canvas, ctx, applyZoom, updateSidePanel: updateSidePanelEtTerrain, renderTree, renderSceneList: renderSceneListEtTerrain, renderImageList, updateContextualControls, fitZoomToWrap });
 // Wire up sidebar.js callbacks (snapshot + modal openers, avoids circular imports
 // sidebar→app; these modals will themselves be extracted into src/modals.js at Step B.13).
-setSidebarCallbacks({ snapshot, openPersonaModal, openObjectModal, openRoomModal, openBuildingModal, restoreSectionCollapseStates, openBatimentMenu, openTerrainMenu });
+setSidebarCallbacks({ snapshot, openPersonaModal, openObjectModal, openRoomModal, openBuildingModal, restoreSectionCollapseStates, openBatimentMenu, openTerrainMenu, openGroupMenu });
 // Wire up scene3d.js's UI render callbacks (avoids the circular import scene3d→app)
 setScene3DCallbacks(drawCurrentPage, refreshCameraSliders, renderSideCameraGizmo);
 

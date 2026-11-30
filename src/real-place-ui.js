@@ -10,6 +10,8 @@
 import { S, tr, newId } from './state.js';
 import { translateOsm, ZONE_SIDE_MAX, DETAIL_LEVELS } from './osm-scene.js';
 import { clearOfObstacles, obstaclesOf, fitCrowns, spaceTrees } from './placement-clearance.js';
+import { layTerraces } from './terraces.js';
+import { terraceLabel } from './object-group.js';
 import { readVegetation, fillVegetation, BD_FORET_CREDIT } from './vegetation-zones.js';
 import { readPlots, readBdTopoVines, addPlotGrounds, RPG_CREDIT } from './farm-plots.js';
 import { readLandmarks } from './landmarks.js';
@@ -608,6 +610,12 @@ async function importer({ pourIA = false } = {}){
     const obstacles = obstaclesOf(translated);
     const libre = clearOfObstacles(translated.elements, obstacles);
     console.info(`[real-place] clearance: ${libre.moved} objects moved, ${libre.removed} left out`);
+    // Detailed and Realistic: the café terraces OSM tells of (terraces.js), each a group of objects, laid where
+    // they stand clear of the carriageways, the buildings and the objects already there.
+    if (niveau !== 'simple') {
+      const t = layTerraces(translated, { obstacles, nameOf: (cafe) => terraceLabel(cafe, S.appLang === 'en' ? 'en' : 'fr') });
+      console.info(`[real-place] terraces: ${t.terraces} of ${(translated.terraces || []).length}, ${t.tables} tables`);
+    }
     // Detailed and Realistic (#480f): the bank's models in the built-in objects' place, a tree of its genus.
     if (niveau !== 'simple') {
       const bank = applyBank(translated.elements, { flora, rural: translated.builtShare < 0.15, lang: S.appLang === 'en' ? 'en' : 'fr' });

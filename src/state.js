@@ -98,6 +98,9 @@ export const S = {
   pageSelected:     false,
   selectedRoomId:   null,
   selectedBuildingKey: null,   // buildingKey = sorted roomIds joined by ',' (batch key)
+  // A group of objects selected as a whole (object-group.js: a café terrace), by its id. Dropped by any
+  // other selection (see the `selectedId` accessor below).
+  selectedGroupId:  null,
   idCounter:        0,
   // Case (ou canevas de Scène) visée par le clic droit courant, lue par l'import de modèle/scène
   // du menu contextuel (cf. events.js, _cibleDuMenu).
@@ -431,4 +434,19 @@ export function renumberPanels(page){
 // Migration: assigns a number to any Panel that doesn't have one yet.
 export function ensurePanelNumbers(page){
   if (panelsInPage(page).some(c => !c.caseNumber)) renumberPanels(page);
+}
+
+// ── A group's selection gives way to any other ─────────────────────────────────────────────────────────
+// ⚠️ EVERY ASSIGNMENT OF `S.selectedId` DROPS THE SELECTED GROUP (object-group.js). Some seventy places choose
+// what is selected (a click on the canvas, a row of the list, a Scene opened, an undo…): asking each of them
+// to remember the group would leave one that forgets, and a terrace still « selected » under another
+// selection would be moved or deleted by the next gesture. The rule is written once, here. Selecting a group
+// therefore sets `selectedId` (its Panel) FIRST, then `selectedGroupId`.
+{
+  let selected = S.selectedId;
+  Object.defineProperty(S, 'selectedId', {
+    enumerable: true, configurable: true,
+    get: () => selected,
+    set: (v) => { selected = v; S.selectedGroupId = null; },
+  });
 }

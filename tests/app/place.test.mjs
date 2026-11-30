@@ -23,12 +23,12 @@ function keep(name, bytes) {
 
 /**
  * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 101 buildings, 81
- * paths, 4 zones, 17 objects; the Comédie 37 buildings, 50 paths, 7 zones, 17 objects. A source that stopped
+ * paths, 4 zones, 17 objects; the Comédie 37 buildings, 50 paths, 7 zones, 125 objects (its café terraces). A source that stopped
  * being read (the survey, the cadastre, the trees) or an extract cut short falls well under.
  */
 const EXPECTED = {
   eguisheim: { buildings: 80, paths: 50, zones: 3, objects: 10 },
-  comedie: { buildings: 28, paths: 35, zones: 5, objects: 10 },
+  comedie: { buildings: 28, paths: 35, zones: 5, objects: 80 },
 };
 
 for (const id of Object.keys(PLACES)) {

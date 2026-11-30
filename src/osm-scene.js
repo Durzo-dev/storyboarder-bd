@@ -242,6 +242,14 @@ export function nearestOnPolyline(p, pts){
   return best;
 }
 
+/** Does OSM say this place has seats outside? (`outdoor_seating` = yes, sidewalk, terrace, street… but not no.) */
+export function hasOutdoorSeating(tags = {}){
+  const v = tags.outdoor_seating;
+  return typeof v === 'string' && v !== '' && v !== 'no' && v !== 'none';
+}
+/** The places whose `outdoor_seating` makes a terrace (terraces.js). */
+const TERRACE_PLACES = ['cafe', 'bar', 'pub', 'restaurant', 'fast_food', 'ice_cream', 'biergarten'];
+
 /**
  * STREET FURNITURE FROM OSM (a node's tags → a built-in object), at the « Detailed » level: fountains,
  * bollards, litter bins, bus shelters (a stop with a shelter), with the trees, lamps, signs, shrubs and
@@ -623,7 +631,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
   const shops = [], entrances = [];
   const h = Math.min(Math.max(1, halfSize), ZONE_SIDE_MAX / 2);
   const { toLocal } = projector(centre);
-  const out = { buildings: [], paths: [], zones: [], elements: [], skipped: { outside: 0, invalid: 0, tunnels: 0, relations: 0 }, attribution: OSM_ATTRIBUTION };
+  const out = { buildings: [], paths: [], zones: [], elements: [], terraces: [], doors: [], skipped: { outside: 0, invalid: 0, tunnels: 0, relations: 0 }, attribution: OSM_ATTRIBUTION };
   const ways = [], relationWays = [];
   for (const e of (data && data.elements) || []) {
     const tags = e.tags || {};
@@ -648,6 +656,10 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       const objType = furnitureOf(tags);
       // An entrance (`entrance=*`, a node on a building's outline): its door goes where it is.
       if (tags.entrance && tags.entrance !== 'no') entrances.push({ x: p.x, z: p.z, kind: tags.entrance });
+      // A café with seats outside (terraces.js lays its terrace once the buildings and roads are known).
+      if (detailed && TERRACE_PLACES.includes(tags.amenity) && hasOutdoorSeating(tags)) {
+        out.terraces.push({ kind: 'point', x: round(p.x), z: round(p.z), name: tags.name || '', osmId: e.id });
+      }
       // Realistic: a shop or a café is a point inside its building (shop windows on its ground floor).
       if (realistic && (tags.shop || ['restaurant', 'cafe', 'bar', 'pharmacy', 'bank', 'fast_food'].includes(tags.amenity))) shops.push(p);
       // Simple: the trees and lamps only.
@@ -721,6 +733,12 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
             walked += len;
           }
         }
+      }
+      // A seating area mapped as a surface: its tables fill it (terraces.js).
+      if (w.tags.leisure === 'outdoor_seating' && w.pts.length >= 4) {
+        const ring = w.pts.slice(0, -1);
+        const c = ring.reduce((m, p) => ({ x: m.x + p.x / ring.length, z: m.z + p.z / ring.length }), { x: 0, z: 0 });
+        if (Math.abs(c.x) <= h && Math.abs(c.z) <= h) out.terraces.push({ kind: 'area', ring: ring.map(roundPoint), name: w.tags.name || '', osmId: w.id });
       }
       if (w.tags.amenity === 'fountain' && w.pts.length >= 4 && Math.abs(signedArea(w.pts)) <= FOUNTAIN_AREA_MAX) {
         const c = w.pts.slice(0, -1).reduce((m, p, _, all) => ({ x: m.x + p.x / all.length, z: m.z + p.z / all.length }), { x: 0, z: 0 });
@@ -837,6 +855,8 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
   if (taken.size) out.surveyAttribution = BDTOPO_ATTRIBUTION;
   // How many entrances OSM maps here (#474a: their coverage is measured on real imports, in the log).
   out.entrances = entrances.length;
+  // Where they are: a terrace is centred on its café's door (terraces.js).
+  out.doors = entrances.map(e => ({ x: round(e.x), z: round(e.z) }));
   // The Ground: paved when the zone is built up (BUILT_UP), else left to the Scene's default (grass).
   let built = 0;
   for (const b of out.buildings) {

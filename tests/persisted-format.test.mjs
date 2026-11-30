@@ -52,7 +52,7 @@ const DOC = readFileSync(join(RACINE, 'docs', 'en', 'persisted-data.md'), 'utf8'
 const CHAMPS = {
   'niveau Projet': ['projectName', 'tomes', 'scenes', 'currentTomeIndex', 'currentPageIndex', 'poses'],
   'Éléments': ['pieceId', 'pieceLabel', 'altPieceId', 'pieceFloorType', 'objType', 'caseNumber',
-    'batimentNames', 'batimentRotY', 'wallSide', 'modelFile', 'afficherMaillagesEgares'],
+    'batimentNames', 'batimentRotY', 'wallSide', 'modelFile', 'afficherMaillagesEgares', 'groupId', 'groupLabel'],
   'coordonnées monde': ['wxFloor', 'wyFloor', 'wzFloor', 'realHeightFloor', 'realLenFloor'],
   'ouvertures sur support': ['wallYFrac', 'wallAlongFrac', 'magnetWallId', 'wallHeight'],
   'caméra de Case': ['camWx', 'camWy', 'camWz', 'camDist', 'camRotX', 'camRotY'],
@@ -102,7 +102,7 @@ describe('Format de fichier : le vocabulaire est figé', () => {
     // possible, déjà constaté deux fois dans ce dépôt.
     assert.ok(SOURCES.length > 100000, `sources trop courtes : ${SOURCES.length} caractères`);
     assert.ok(DOC.length > 2000, 'docs/en/persisted-data.md semble vide');
-    assert.equal(Object.values(CHAMPS).flat().length, 32);
+    assert.equal(Object.values(CHAMPS).flat().length, 34);
   });
 });
 
@@ -144,6 +144,8 @@ function projetComplet() {
     // Le choix d'afficher les morceaux que le FICHIER place hors du corps (cf.
     // src/stray-meshes-3d.js). Absent = masqués, qui est le défaut ; seul `true` est écrit.
     afficherMaillagesEgares: true,
+    // A group of objects handled as one (src/object-group.js: a café terrace): its id and its name.
+    groupId: 'terrace:e7', groupLabel: 'Terrasse, Café de la Gare',
   };
   const bulle = { id: 'e5', type: 'bulle', x: 1, y: 2, w: 50, h: 30, text: 'Bonjour' };
   const terrain = { id: 'e6', type: 'terrain', x: 0, y: 0, w: 20, h: 20, terrainType: 'herbe' };

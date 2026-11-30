@@ -7,6 +7,7 @@ import { WALL_PX_PER_UNIT_3D, PANEL_CAM_DEFAULT_DIST_3D, OBJECT_REAL_HEIGHT_M } 
 import { createModelElement } from './model-store.js';
 import { creerElementBatiment } from './batiment-element.js';
 import { setElementWorldPos3D, applyGroundMagnetY, groundMagnetEligible, tracéUpdateScreenPts } from './scene3d.js';
+import { groupIdOf } from './object-group.js';
 
 /** The zone fills the view but for this margin (10 %), so its edges stay visible. */
 const FRAMING_MARGIN = 1.1;
@@ -54,6 +55,14 @@ export function layRealPlace(scene, content, { halfSize, newObject }){
   // world is `wxFloor`/`wzFloor`, which the rendering reads; the height comes from the Ground magnet, as
   // for an Element added by hand (ensureNewElementVisibleInPanel3D), then from the relief at render time.
   const place = (o, x, z) => { placeOnGround(o, panel, x, z); page.objects.push(o); };
+  // A group of objects (a terrace, terraces.js): its id made from its first member's, its name on each.
+  const groups = new Map();
+  const join = (o, e) => {
+    if (!e.group || !e.group.key) return;
+    if (!groups.has(e.group.key)) groups.set(e.group.key, groupIdOf('terrace', o.id));
+    o.groupId = groups.get(e.group.key);
+    o.groupLabel = e.group.name || '';
+  };
   for (const t of content.traces) { t.panelId = panel.id; page.objects.push(t); tracéUpdateScreenPts(t, panel, view); }
   for (const b of content.buildings) {
     const o = creerElementBatiment({ panel, page: view, batiment: b.building });
@@ -68,6 +77,7 @@ export function layRealPlace(scene, content, { halfSize, newObject }){
         realHeightM: e.height > 0 ? e.height : OBJECT_REAL_HEIGHT_M[e.usage], ratioLargeur: e.modelRatio });
       o.usage = e.usage;
       if (Number.isFinite(e.rotY)) o.rotY = e.rotY;
+      join(o, e);
       place(o, e.x, e.z);
       continue;
     }
@@ -84,6 +94,9 @@ export function layRealPlace(scene, content, { halfSize, newObject }){
     }
     // A known orientation (a bus shelter facing its street), radians.
     if (Number.isFinite(e.rotY)) o.rotY = e.rotY;
+    // A known colour (a terrace's parasols).
+    if (typeof e.color === 'string') o.color = e.color;
+    join(o, e);
     place(o, e.x, e.z);
   }
   // The whole zone in view, from above (createScene's camera), around its centre.

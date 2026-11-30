@@ -44,6 +44,7 @@ import { icone, ICONE_TYPE_OBJET, ICONE_TRACÉ, ICONE_EMOTION } from './icones.j
 import { pxParMm, trouverFormat } from './formats.js';
 import { estUneLumiere3D } from './light-source-3d.js';
 import { groupeReplie, memoriserGroupe } from './section-memory.js';
+import { groupsOf } from './object-group.js';
 import {
   findOwningPanel, centerSceneCameraOnElement, centerSceneCameraOnRoom,
   panelCamBasis3D, projectAxisDir3D, panelSceneCache3D,
@@ -62,6 +63,7 @@ let _openRoomModal = null;
 let _openBuildingModal = null;
 // #454a : le clic droit sur un Bâtiment ou une Pièce, « Modifier » (cf. batiment-editeur-ui.js).
 let _openBatimentMenu = null;
+let _openGroupMenu = null;
 // #462b : le clic droit sur un Élément Terrain (« Modifier », l'Éditeur de terrain) ; sans événement,
 // il modifie directement (double-clic).
 let _openTerrainMenu = null;
@@ -74,8 +76,9 @@ let _openTerrainMenu = null;
 // like the modal openers above, and called directly from updateSidePanel (cf. further down).
 let _restoreSectionCollapseStates = null;
 
-export function setSidebarCallbacks({ snapshot, openPersonaModal, openObjectModal, openRoomModal, openBuildingModal, restoreSectionCollapseStates, openBatimentMenu, openTerrainMenu }) {
+export function setSidebarCallbacks({ snapshot, openPersonaModal, openObjectModal, openRoomModal, openBuildingModal, restoreSectionCollapseStates, openBatimentMenu, openTerrainMenu, openGroupMenu }) {
   _openBatimentMenu = openBatimentMenu;
+  _openGroupMenu = openGroupMenu || null;
   _openTerrainMenu = openTerrainMenu || null;
   _snapshot = snapshot;
   _openPersonaModal = openPersonaModal;
@@ -895,6 +898,53 @@ export function renderSidePersonas(panel, page, horsChampFn = elementNonVisible3
     }
   });
 
+  // ── The groups of objects (object-group.js: a café terrace), each under its header, as a Room is.
+  // A click on the header selects the WHOLE group (moved, turned, deleted as one); the arrow folds it, and the
+  // fold is remembered; a click on a row selects that one object; a right click on the header opens its menu.
+  // Not a Room: no window, no building computed from it.
+  groupsOf(list.filter(o => !o.pieceId && !estUneLumiere3D(o))).forEach(g => {
+    const isCollapsed = groupeReplie(globalThis.localStorage, g.id);
+    const header = document.createElement('div');
+    header.className = 'piece-group-header' + (S.selectedGroupId === g.id ? ' active' : '');
+    header.dataset.groupId = g.id;
+    const groupIcon = document.createElement('span');
+    groupIcon.className = 'perso-icone';
+    groupIcon.innerHTML = icone('groupe');
+    header.appendChild(groupIcon);
+    header.appendChild(document.createTextNode(g.label || tr('Set of elements', "Ensemble d'éléments")));
+    const toggle = document.createElement('span');
+    toggle.className = 'piece-toggle';
+    toggle.textContent = isCollapsed ? '▸' : '▾';
+    header.appendChild(toggle);
+    const groupWrap = document.createElement('div');
+    groupWrap.className = 'piece-group-members' + (isCollapsed ? ' collapsed' : '');
+    g.members.forEach(m => groupWrap.appendChild(renderSideElementRow(m, panel, page)));
+    toggle.addEventListener('mousedown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const replie = basculerGroupe(g.id);
+      groupWrap.classList.toggle('collapsed', replie);
+      toggle.textContent = replie ? '▸' : '▾';
+    });
+    header.addEventListener('mousedown', (e) => {
+      if (e.target === toggle || e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      exitCameraMode(panel);
+      S.sideElementLastClickId = null; S.sideElementLastClickTime = 0;
+      const was = S.selectedGroupId === g.id;
+      // The Panel first: choosing it drops any other selection, the group's included (state.js).
+      S.selectedId = panel.id; S.selectedRoomId = null; S.selectedBuildingKey = null;
+      if (!was) S.selectedGroupId = g.id;
+      drawCurrentPage();
+    });
+    header.addEventListener('contextmenu', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (_openGroupMenu) _openGroupMenu(e, { groupId: g.id, panel });
+    });
+    separer();
+    sidePersonas.appendChild(header);
+    sidePersonas.appendChild(groupWrap);
+  });
+
   // Free Elements (personas, objects without pieceId).
   //
   // ═══════════════════════════════════════════════════════════════════════════════════════════
@@ -913,7 +963,7 @@ export function renderSidePersonas(panel, page, horsChampFn = elementNonVisible3
   // ⚠️ LES ÉLÉMENTS LIBRES SEULEMENT. Ni les Pièces/Bâtiments, reléguer un GROUPE entier parce
   // que ses murs sortent du cadre dirait autre chose que ce qu'on veut dire, ni les Tracés, qui
   // ont déjà leur propre bloc. Décidé avec l'utilisateur ; à rouvrir à l'usage, pas avant.
-  const freeElements = list.filter(p => !p.pieceId && !estUneLumiere3D(p));
+  const freeElements = list.filter(p => !p.pieceId && !p.groupId && !estUneLumiere3D(p));
   // UNE SEULE passe : deux `filter` appelleraient la décision deux fois par Élément, donc
   // projetteraient chacun deux fois. Deux calculs de la même chose, c'est déjà un de trop.
   //

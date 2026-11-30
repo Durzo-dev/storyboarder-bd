@@ -674,6 +674,22 @@ export function drawContent(c, page, scale, withSelection, exportBadges){
       c.restore();
     }
   }
+  // A group of objects selected as a whole (S.selectedGroupId, object-group.js): a dashed frame per member.
+  if (withSelection && S.selectedGroupId) {
+    const members = page.objects.filter(o => o.groupId === S.selectedGroupId);
+    c.save();
+    c.strokeStyle = SIGNAL_SELECTION; c.lineWidth = 1.5; c.setLineDash([4, 3]);
+    members.forEach(m => {
+      const mOwner = findOwningPanel(m, page);
+      if (!mOwner || typeof THREE === 'undefined') return;
+      const proj = projectElementCenterToCanvas3D(m, mOwner, page);
+      const ext  = getElementProjectedHalfExtents3D(m, mOwner, page);
+      if (!proj || !ext) return;
+      c.strokeRect(proj.x - ext.halfW - 3, proj.y - ext.halfH - 3, ext.halfW * 2 + 6, ext.halfH * 2 + 6);
+    });
+    c.setLineDash([]);
+    c.restore();
+  }
   // Highlight of the WHOLE Room when it's selected as a group (S.selectedRoomId):
   // dashed frames per wall (original behavior) + 4 corner handles on the XZ bbox
   // for resizing (no extra quadrilateral, a single visual selector).

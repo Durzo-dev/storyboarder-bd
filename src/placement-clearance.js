@@ -87,6 +87,7 @@ function nearestSegment(p, pts) {
 }
 
 /** Whether `p` clears every obstacle by `r` (a hair's tolerance). */
+export function standsClear(p, r, obstacles) { return clears(p, r, obstacles); }
 function clears(p, r, { rings, lines }) {
   return rings.every(ring => !pushOut(p, r - 1e-6, ring, null)) && lines.every(line => !pushOut(p, r - 1e-6, null, line));
 }

@@ -40,7 +40,9 @@ inconnu y est gardé à la lecture.
 dessine comme un objet inconnu, sans perdre le champ.
 
 **Éléments** : `pieceId`, `pieceLabel`, `altPieceId`, `pieceFloorType`, `objType`, `caseNumber`,
-`batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`.
+`batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`, `groupId`,
+`groupLabel` (un groupe d'objets manié en bloc, `src/object-group.js` : l'identifiant commence par le genre
+du groupe, `terrace:` ou `set:` ; le nom est répété sur chaque membre).
 
 **Coordonnées monde** : `wxFloor`, `wyFloor`, `wzFloor`, `realHeightFloor`, `realLenFloor`.
 `realHeightFloor` est la taille enregistrée ; le pourcentage du curseur « Taille réelle » n'est

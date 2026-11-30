@@ -39,7 +39,9 @@ field is kept on reading.
 it as an unknown object, without losing the field.
 
 **Elements**: `pieceId`, `pieceLabel`, `altPieceId`, `pieceFloorType`, `objType`, `caseNumber`,
-`batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`.
+`batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`, `groupId`,
+`groupLabel` (a group of objects handled as one, `src/object-group.js`: the id starts with the group's kind,
+`terrace:` or `set:`; the name is repeated on every member).
 
 **World coordinates**: `wxFloor`, `wyFloor`, `wzFloor`, `realHeightFloor`, `realLenFloor`.
 `realHeightFloor` is the saved size; the percentage on the "Actual size" slider is stored nowhere, it

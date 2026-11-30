@@ -2797,7 +2797,7 @@ const CHAMPS_CAMERA_APERCU_3D = ['camRotX', 'camRotY', 'camDist', 'camWx', 'camW
 export function rendreSceneVueLibre3D(panel, page, cam, scale = 0.5){
   if (typeof THREE === 'undefined' || !panel || !page || !cam) return null;
   const avant = CHAMPS_CAMERA_APERCU_3D.map(k => [k, Object.prototype.hasOwnProperty.call(panel, k), panel[k]]);
-  const sel = S.selectedId, selPiece = S.selectedRoomId;
+  const sel = S.selectedId, selPiece = S.selectedRoomId, selGroup = S.selectedGroupId;
   Object.assign(panel, {
     camRotX: cam.rotX, camRotY: cam.rotY, camDist: cam.dist, camWx: cam.x, camWy: cam.y, camWz: cam.z,
     camRotXTarget: cam.rotX, camRotYTarget: cam.rotY, camDistTarget: cam.dist, camWxTarget: cam.x, camWyTarget: cam.y, camWzTarget: cam.z,
@@ -2810,7 +2810,8 @@ export function rendreSceneVueLibre3D(panel, page, cam, scale = 0.5){
     return r && r.canvas ? r.canvas : null;
   } finally {
     for (const [k, avait, v] of avant) { if (avait) panel[k] = v; else delete panel[k]; }
-    S.selectedId = sel; S.selectedRoomId = selPiece;
+    // The group last: setting the selected id drops it (state.js).
+    S.selectedId = sel; S.selectedRoomId = selPiece; S.selectedGroupId = selGroup;
   }
 }
 

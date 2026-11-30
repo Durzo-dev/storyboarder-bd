@@ -24,6 +24,8 @@ Building a Scene from OpenStreetMap: buildings, roads, paths, walls, rivers, gro
 | `src/hedge-reading.js` | PURE. The hedges no one mapped, read on the LiDAR's heights: ridges of the MNH (`ridgeMask`), where the LiDAR's classes allow (`hedgeMayStand`, `hedgeCells`), followed as lines (`readHedges`). The request: `realplace:lidarClasses`. |
 | `src/parcel-fences.js` | PURE. The walls, fences and hedges of the gardens, along the cadastre's parcels, by rules; the walls the LiDAR confirms at their height (`builtParcels`, `parcelFences`). The parcels come with `realplace:extras`. |
 | `src/bdtopo-extras.js` | PURE. What else the BD TOPO surveys (France): hedges as lines, sports grounds, cemeteries and their graves, water surfaces (`addExtras`). The request: `realplace:extras`. |
+| `src/terraces.js` | PURE. The café terraces: the facade, the tables, chairs and parasols, what they keep clear of (`layTerraces`). |
+| `src/object-group.js` | PURE. A group of objects handled as one (a terrace): members, moves, turns, taking apart. |
 | `src/real-place-import.js` | PURE. The translation and the altitudes turned into a Scene's content (`sceneContentOf`: Path and Zone objects, relief, credits). |
 | `src/real-place-ui.js` | The new Scene's window: the choice, then search, map (OpenStreetMap tiles), zone size, import with its progress. |
 | `electron/bibliotheque/real-place.js` | The network (main process): Nominatim, Overpass (with mirrors), altitudes, tiles; identified by the application's User-Agent. Every request goes through its `request`, which the driven mode can record or replay (`request-tape.js`, [testing-method.md](testing-method.md)). |
@@ -340,6 +342,46 @@ meanwhile. The same step lists the models the stores gave the objects (Realistic
 never the bank's nor a monument's): « Replace » opens the store on its use's search (`reviewQuery`), « Remove » takes
 its objects back to the built-in object at their place and turn; « Finish » lays the choices (`appliquerLaRevue`, one
 undo step, the model's credit line removed), closing changes nothing. A step with models only shows them only.
+
+## Café terraces
+
+At the « Detailed » and « Realistic » levels (`src/terraces.js`, pure; called by the import once every object
+stands clear, before the bank's models):
+
+- **Where.** `outdoor_seating=yes` (or any value but `no`) on a café, bar, pub, restaurant, fast food, ice
+  cream shop or beer garden: the point is usually inside the building. Its building is the footprint that holds
+  it (else the nearest outline within 3 m); the terrace goes in front of the facade **nearest to a street**
+  (`terraceFacade`: edges of 2.5 m or more that look outside, a wall shared with a neighbour is left out; with
+  no street within 30 m, a large square, the facade nearest to the café's own point), centred on the door OSM
+  maps on that facade (`entrance=*`), else on its middle. `leisure=outdoor_seating` (an area) is filled with
+  tables in rows along its longest side (`areaTerrace`, 40 tables at most).
+- **What.** Along 8 m of facade at most, two rows of tables for two (`facadeTerrace`): a table every 2 m, laid
+  across the facade, a chair on each side facing it; the first row 0.3 m from the wall. One parasol for two
+  tables: over a column of two, or between two neighbours of a single row. The built-in table, chair and the
+  **Parasol** object (a pole, an eight-sided cloth whose colour is the object's; « City » menu), tinted
+  (`TERRACE_COLOURS`, one cloth per terrace from `PARASOL_COLOURS`).
+- **Never in the way.** A table and its chairs are laid together or not at all: none on a carriageway, a river, a
+  wall, a fence or a hedge, in a building (`standsClear`, placement-clearance.js; footpaths and pavements are
+  no obstacle), nor within 1 m of an object already there. A row behind a missing one is not laid: a narrow
+  pavement gives one row, or no terrace.
+- **One group.** The elements of a terrace carry `group: { key, name }`; laid in the Scene they share a
+  `groupId` and a `groupLabel` (« Terrace, <café> »), see below.
+
+## A group of objects
+
+`src/object-group.js` (pure): a set of objects handled as one. Two saved fields on each member, `groupId`
+(it starts with the group's kind, `terrace:` or `set:`) and `groupLabel`; the group has no object of its
+own. It is not a Room: no window, no building computed from it.
+
+- **In the list of Elements** (`sidebar.js`): each group under its header, as a Room is. A click on the header
+  selects the whole group (`S.selectedGroupId`), the arrow folds it (remembered), a click on a row selects that
+  one object, a right click on the header opens its menu.
+- **Selected**, the group is dragged anywhere in its Panel (`moveGroup`: every member by the same ground vector,
+  from its place at the start of the drag), deleted by the Delete key, and from its menu turned by 15° a click
+  about its middle (`turnedGroup`: each member goes round the middle and turns on itself), taken apart
+  (« Ungroup »: the objects stay) or deleted. Each is one undo step.
+- **Any other selection drops it**: every assignment of `S.selectedId` clears `S.selectedGroupId`
+  (`state.js`), so selecting a group sets its Panel first, then the group.
 
 ## The place in Google Maps
 

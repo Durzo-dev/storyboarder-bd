@@ -3809,6 +3809,29 @@ export function buildPoubelleRig3D(colorHex){
 }
 
 /**
+ * A café parasol: a pole on a round base, a shallow eight-sided cloth (the colour tints it), a knob on top. 3 m
+ * across, 2.6 m high, the cloth's rim at 2.1 m (one stands under it).
+ */
+export function buildParasolRig3D(colorHex){
+  ensureSharedPropMats3D();
+  const group = new THREE.Group();
+  const cloth = ensurePropMatsByType3D('parasol', colorHex);
+  const H = 2.6, RIM = 2.1, R = 1.5;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.07, 16), DARK_CHARCOAL_MAT_3D);
+  base.position.y = 0.035;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, H - 0.05, 8), METAL_MAT_3D);
+  pole.position.y = (H - 0.05) / 2;
+  // A closed cone: its flat underside is what one sees from under it (a two-sided cloth would be one more
+  // shader program for every count of lights).
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(R, H - 0.1 - RIM, 8, 1), cloth);
+  canopy.position.y = RIM + (H - 0.1 - RIM) / 2;
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), METAL_MAT_3D);
+  knob.position.y = H - 0.05;
+  group.add(base, pole, canopy, knob);
+  return group;
+}
+
+/**
  * A bus shelter: a flat roof on four posts, a glass back and glass sides, a bench along the back. 4 m long,
  * 1.5 m deep, 2.5 m high; its open side faces +z (the street, once turned).
  */
@@ -4755,7 +4778,7 @@ const PROP_RIG_BUILDERS_3D = {
   oiseau: buildOiseauRig3D, lezard: buildLezardRig3D, loup: buildLoupRig3D, griffon: buildGriffonRig3D, singe: buildSingeRig3D,
   piscine: buildPiscineRig3D, barbecue: buildBarbecueRig3D,
   lampadaire: buildLampadaireRig3D, panneau_signalisation: buildPanneauSignalisationRig3D, banc: buildBancRig3D,
-  fontaine: buildFontaineRig3D, borne: buildBorneRig3D, poubelle: buildPoubelleRig3D, abribus: buildAbribusRig3D,
+  fontaine: buildFontaineRig3D, borne: buildBorneRig3D, poubelle: buildPoubelleRig3D, abribus: buildAbribusRig3D, parasol: buildParasolRig3D,
   croix: buildCroixRig3D, calvaire: buildCalvaireRig3D, eolienne: buildEolienneRig3D, antenne: buildAntenneRig3D, clocher: buildClocherRig3D,
   tombe: buildTombeRig3D, pierre_tombale: buildPierreTombaleRig3D, caveau: buildCaveauRig3D,
   banc_eglise: buildBancEgliseRig3D, autel: buildAutelRig3D,
