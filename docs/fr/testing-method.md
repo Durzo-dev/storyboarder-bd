@@ -82,7 +82,44 @@ ESLint couvre la grammaire (variable jamais lue ou non déclarée, clé dupliqu�
 Le hook le lance avant les tests, et le saute avec un message s'il n'est pas installé. Ce qui est
 propre au projet (HTML, CSS, Markdown, règles métier) reste dans `tests/`.
 
+## Piloter l'application
+
+Ce que Node n'atteint pas (WebGL, le câblage des événements, l'allure d'un écran) se vérifie dans la
+**vraie application, lancée sans être vue**, pendant que l'ordinateur sert à autre chose :
+
+```bash
+npm run test:app                                         # tests/app/ : l'application lancée et pilotée
+node tools/app-driver.mjs shot shot.png --project tests/fixtures/driven-project.json
+node tools/app-driver.mjs shot after.png --eval "document.querySelector('#settingsBtn').click()"
+node tools/app-driver.mjs tools                          # les outils IA (MCP) proposés
+node tools/app-driver.mjs mcp scene_preview '{"scene_id":"sc4"}' --project tests/fixtures/driven-project.json --out view.jpg
+node tools/png-diff.mjs before.png after.png --out diff.png   # pixels changés, où, et leur image
+npm run test:low                                         # la suite unitaire, priorité basse, deux à la fois
+```
+
+- **`tools/app-driver.mjs`** lance Electron par Playwright (`playwright-core`, aucun navigateur
+  téléchargé) avec **son propre dossier de données** dans le dossier temporaire : réglages, Projets et
+  connexion IA de l'utilisateur ne sont jamais touchés, et une copie qu'il a ouverte tourne à côté. Son
+  `launchApp()` donne la page (Playwright), le processus principal, `mcp(outil, args)` et `screenshot()`.
+- **Rien n'apparaît sur le bureau** : la fenêtre n'est jamais montrée (jamais de focus pris, pas de
+  souris) ; un lien, un dossier ou une boîte de dialogue native ouverts par l'application sont notés
+  (`calls()`) et répondus « annulé ».
+- **Priorité la plus basse** : le pilote et `tools/run-low.mjs` baissent leur priorité ; Electron et ses
+  processus en héritent.
+- **La connexion IA est allumée**, sur un port libre : un outil s'appelle comme une IA le ferait, sans
+  client à relancer.
+- **Linux sans écran** (un serveur) : un écran virtuel (Xvfb) est lancé, et WebGL est dessiné par le
+  processeur (SwiftShader). `--software` demande SwiftShader ailleurs aussi.
+- **`tools/png-diff.mjs`** mesure un changement visuel avec un témoin (pixels changés, rectangle
+  englobant), avec les seuls modules de Node.
+
+Les trois variables d'environnement derrière (`electron/dev-harness.js`, ignorées par une application
+installée) : `STORYBOARD_USER_DATA` (dossier de données), `STORYBOARD_HIDDEN=1` (fenêtre jamais
+montrée), `STORYBOARD_SIZE=1280x860` (taille de la fenêtre, pour des captures comparables).
+
 ## Ce qui est hors de portée
+
+Hors de portée de Node, s'entend ; l'application pilotée, plus haut, atteint le premier et le dernier.
 
 - **Ce qui construit un `THREE.WebGLRenderer`** : échoue sous Node (tout ce qui passe par
   `ensurePersonaScene3D()`, `renderPanelScene3D`, `panelDragRayOnPlane`…).

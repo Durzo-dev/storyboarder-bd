@@ -7,6 +7,11 @@ const fs = require('fs');
 // eux, sont à côté de ce fichier (__dirname).
 const RACINE = path.join(__dirname, '..');
 
+// The driven mode (dev-harness.js): a data folder of its own, a hidden window, a fixed size. Applied HERE,
+// before the first read of the data folder below; an installed application never has it.
+const harness = require('./dev-harness').harnessOptions({ packaged: app.isPackaged, env: process.env });
+if (harness && harness.userData) app.setPath('userData', harness.userData);
+
 // Géométrie de la fenêtre : la DÉCISION est dans window-state.js, testable sous Node nu, ce
 // fichier-ci n'en fait que l'entrée-sortie (cf. docs/en/architecture.md, règle n°1).
 const {
@@ -180,7 +185,10 @@ function createWindow(mode = 'app') {
     { largeur: LARGEUR_MINI, hauteur: HAUTEUR_MINI });
 
   const win = new BrowserWindow({
-    ...(restaure || { width: LARGEUR_DEFAUT, height: HAUTEUR_DEFAUT }),
+    // Driven mode: the size asked wins over the one saved, for screenshots that compare.
+    ...(restaure && !(harness && harness.size) ? restaure : (harness && harness.size) || { width: LARGEUR_DEFAUT, height: HAUTEUR_DEFAUT }),
+    // Driven mode: never shown, so no window appears and focus is never taken; the page still draws.
+    show: !(harness && harness.hidden),
     minWidth: LARGEUR_MINI,
     minHeight: HAUTEUR_MINI,
     backgroundColor: '#F2EBDD',
@@ -228,7 +236,7 @@ function createWindow(mode = 'app') {
   // AVANT loadFile, et c'est tout l'intérêt de la tâche : le renderer ne mesure sa zone de dessin
   // qu'une fois, à la taille définitive. Maximiser après le chargement rendrait la Planche deux
   // fois, ce qui était exactement la situation d'origine.
-  if (restaure && enregistre.maximized === true) win.maximize();
+  if (restaure && enregistre.maximized === true && !(harness && (harness.hidden || harness.size))) win.maximize();
 
   if (bloque) {
     // L'écran bloquant ne mène nulle part : ni navigation, ni nouvelle fenêtre.

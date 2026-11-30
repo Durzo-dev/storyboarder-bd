@@ -81,7 +81,42 @@ ESLint covers grammar (variable never read or undeclared, duplicate key, unreach
 runs it before the tests, and skips it with a message if it is not installed. What is specific to the
 project (HTML, CSS, Markdown, domain rules) stays in `tests/`.
 
+## Driving the application
+
+What Node cannot reach (WebGL, event wiring, how a screen looks) is checked in the **real application,
+started unseen**, while the computer stays in use:
+
+```bash
+npm run test:app                                         # tests/app/: the application started and driven
+node tools/app-driver.mjs shot shot.png --project tests/fixtures/driven-project.json
+node tools/app-driver.mjs shot after.png --eval "document.querySelector('#settingsBtn').click()"
+node tools/app-driver.mjs tools                          # the AI tools (MCP) offered
+node tools/app-driver.mjs mcp scene_preview '{"scene_id":"sc4"}' --project tests/fixtures/driven-project.json --out view.jpg
+node tools/png-diff.mjs before.png after.png --out diff.png   # pixels changed, where, an image of it
+npm run test:low                                         # the unit suite, lowest priority, two at a time
+```
+
+- **`tools/app-driver.mjs`** starts Electron through Playwright (`playwright-core`, no browser
+  downloaded) with a **data folder of its own** in the temp folder: settings, Projects and the AI
+  connection of the user are never touched, and a copy the user has open keeps running beside it. Its
+  `launchApp()` gives the page (Playwright), the main process, `mcp(tool, args)` and `screenshot()`.
+- **Nothing shows on the desktop**: the window is never shown (focus never taken, no mouse used); a link,
+  a folder or a native dialog the application opens is recorded (`calls()`) and answered « cancelled ».
+- **Lowest priority**: the driver and `tools/run-low.mjs` lower their priority; Electron and its
+  processes inherit it.
+- **The AI connection is on**, on a free port: a tool is called as an AI would, with no client to restart.
+- **Linux without a display** (a server): a virtual one (Xvfb) is started, and WebGL is drawn by the
+  processor (SwiftShader). `--software` asks for SwiftShader elsewhere too.
+- **`tools/png-diff.mjs`** measures a visual change with a witness (pixels changed, bounding box), Node
+  built-ins only.
+
+The three environment variables behind it (`electron/dev-harness.js`, ignored by an installed
+application): `STORYBOARD_USER_DATA` (data folder), `STORYBOARD_HIDDEN=1` (window never shown),
+`STORYBOARD_SIZE=1280x860` (window size, for screenshots that compare).
+
 ## Out of reach
+
+Out of reach of Node, that is; the driven application above reaches the first and the last.
 
 - **Anything that builds a `THREE.WebGLRenderer`**: fails under Node (everything going through
   `ensurePersonaScene3D()`, `renderPanelScene3D`, `panelDragRayOnPlane`…).
