@@ -9,6 +9,7 @@
 import { TRACÉ_DEFAULTS } from './constants.js';
 import { PROFONDEUR_RIVIERE, reliefDepuisAltitudes } from './terrain-relief.js';
 import { LARGEUR_PAR_DEFAUT_M } from './terrain-plan.js';
+import { railBedWidth } from './rails.js';
 import { poidsLisible } from './store-texts.js';
 
 /**
@@ -28,6 +29,14 @@ export function pathObject(p, { panelId, newId, nameOf = (k) => k }){
   if (p.wallThickness > 0 && def.wallHeight !== undefined) o.wallThickness = p.wallThickness;
   if (p.kind === 'riviere') o.profondeur = PROFONDEUR_RIVIERE;
   if (p.marking === false) o.marquage = false;
+  // A track's style (rails.js); its name says railway or tramway.
+  if (p.kind === 'rails') {
+    o.railStyle = p.railStyle;
+    if (!p.name) o.name = nameOf(p.kind, p.railStyle);
+    // Its bed's width (the style's), the plan's stroke in proportion.
+    o.world.width = railBedWidth(p.railStyle);
+    if (def.width) o.width = def.width * o.world.width / LARGEUR_PAR_DEFAUT_M.rails;
+  }
   if (typeof p.traceTexture === 'string') o.traceTexture = p.traceTexture;
   return o;
 }

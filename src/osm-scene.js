@@ -562,7 +562,21 @@ export function roadWidthOf(tags){
   return lanes > 0 ? Math.max(byType, Math.min(LANES_WIDTH_MAX, lanes * LANE_WIDTH)) : byType;
 }
 
-/** The `kind` and width of a way that is a path (road, dirt path, wall, river), or null. */
+/**
+ * A track from OpenStreetMap (its style, rails.js): `railway=rail` is a railway on ballast; `tram` and
+ * `light_rail` are embedded in the street, or on grass when OSM says so (`surface=grass`, `grass_paver`, or
+ * `landcover=grass`). Null for anything else, and for a tunnel (not seen from the street).
+ */
+export function railStyleOfTags(tags = {}){
+  if (tags.tunnel && tags.tunnel !== 'no') return null;
+  if (tags.railway === 'rail') return 'ballast';
+  if (tags.railway === 'tram' || tags.railway === 'light_rail') {
+    return ['grass', 'grass_paver'].includes(tags.surface) || tags.landcover === 'grass' ? 'gazon' : 'noye';
+  }
+  return null;
+}
+
+/** The `kind` and width of a way that is a path (road, dirt path, wall, river, track), or null. */
 export function pathKindOf(tags){
   if (tags.tunnel && tags.tunnel !== 'no') return null;   // under the ground: not drawn
   const width = parseFloat(tags.width);
@@ -571,6 +585,8 @@ export function pathKindOf(tags){
     if (tags.highway === 'footway' && tags.footway === 'sidewalk') return { kind: 'trottoir', width: width > 0 ? width : SIDEWALK_WIDTH };
     if (DIRT_PATHS[tags.highway]) return { kind: 'chemin', width: width > 0 ? width : DIRT_PATHS[tags.highway] };
   }
+  // A railway or tramway track (rails.js): one OSM way, one Path; its style from its tags.
+  if (railStyleOfTags(tags)) return { kind: 'rails', railStyle: railStyleOfTags(tags) };
   if (BARRIERS[tags.barrier]) return { kind: BARRIERS[tags.barrier] };
   if (WATERWAYS[tags.waterway]) return { kind: 'riviere', width: width > 0 ? width : WATERWAYS[tags.waterway] };
   return null;
@@ -696,6 +712,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       const path = { kind: kind.kind, world, osmId: w.id };
       if (w.tags.name) path.name = w.tags.name;
       if (kind.marking === false) path.marking = false;
+      if (kind.railStyle) path.railStyle = kind.railStyle;
       const texture = detailed && pathTextureOf(kind.kind, w.tags);
       if (texture) path.traceTexture = texture;
       out.paths.push(path);

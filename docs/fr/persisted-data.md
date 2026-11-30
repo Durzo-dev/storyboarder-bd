@@ -41,7 +41,7 @@ dessine comme un objet inconnu, sans perdre le champ.
 
 **Éléments** : `pieceId`, `pieceLabel`, `altPieceId`, `pieceFloorType`, `objType`, `caseNumber`,
 `batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`, `groupId`,
-`groupLabel` (un groupe d'objets manié en bloc, `src/object-group.js` : l'identifiant commence par le genre
+`railStyle` (le style d'une voie, `src/rails.js`), `groupLabel` (un groupe d'objets manié en bloc, `src/object-group.js` : l'identifiant commence par le genre
 du groupe, `terrace:` ou `set:` ; le nom est répété sur chaque membre).
 
 **Coordonnées monde** : `wxFloor`, `wyFloor`, `wzFloor`, `realHeightFloor`, `realLenFloor`.
@@ -130,7 +130,8 @@ Les chaînes qui reconnaissent la nature d'un objet sont aussi figées que les n
 ```
 type      : 'perso' | 'objet3d' | 'panel' | 'tracé' | 'terrain' | 'bulle'
 objType   : 'mur' | 'mur_coin' | 'dalle' | 'fenetre_ouverte' | 'porte_ouverte' | 'modele' | 'batiment' | …
-tracéType : 'muret' | 'cloture' | 'haie' | 'barriere' | 'route' | 'chemin' | 'terrain' | 'riviere'
+tracéType : 'muret' | 'cloture' | 'haie' | 'barriere' | 'route' | 'chemin' | 'terrain' | 'riviere' | 'rails'
+railStyle : 'ballast' | 'noye' | 'gazon'
 wallSide  : 'avant' | 'arriere'
 état porte/fenêtre : 'gauche' | 'droite' | 'fermee'
 ```

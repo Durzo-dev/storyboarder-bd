@@ -429,6 +429,8 @@ export const TRACÉ_DEFAULTS = {
   barriere: { color: '#A8A8A8', width: 5,  wallHeight: 0.55 },
   // #462d : la rivière, un Tracé qui creuse son lit et se remplit d'eau (largeur et profondeur en mètres).
   riviere:  { color: '#2E6E9E', width: 8 },
+  // A railway or tramway track (rails.js): its style (`railStyle`) sets its bed and its width.
+  rails:    { color: '#70757a', width: 9 },
 };
 
 /** The height of a pavement's kerb, metres: its top stands this high above the street. */

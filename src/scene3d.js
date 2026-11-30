@@ -26,6 +26,7 @@ import { niveauxTries } from './batiment-niveaux.js';
 import { formesDesPieces } from './batiment-pieces.js';
 import { sondeDebut, sondeFin, sondeCompter, sondeActive, sondeValeur } from './perf-probe.js';
 import { materiauDeTrace3D, grainDeTracePret3D, libererMateriauDeTrace3D } from './trace-textures-3d.js';
+import { railStyleOf, railStyle, sleeperLayout, sleepersGeometry, railLines, SLEEPER, RAIL_HEAD_M, RAIL_COLOUR, SLEEPER_COLOUR } from './rails.js';
 import { poserCiel3D, retirerCiel3D, abaissementDeLHorizon3D } from './sky-3d.js';
 import {
   BUILD_WALL_DEFAULT_HEIGHT, BUILD_WALL_THICKNESS_RATIO_3D, CAM_SMOOTH_EPS, CAM_SMOOTH_FACTOR, CAM_SMOOTH_FACTOR_PAN, PANEL_CAM_DEFAULT_DIST_3D, PANEL_CAM_REF_DIST_3D, PERSONA_REAL_HEIGHT_M,
@@ -1871,6 +1872,61 @@ export function buildMuretGroup3D(o, holes){
   return group.children.length ? group : null;
 }
 
+/**
+ * A TRACK (rails.js decides: the style, where the sleepers and the rails go). Built flat at the Ground's height,
+ * then laid on the relief with the other Paths (draperSurLeRelief3D):
+ *   - the bed: a slab of ballast (its style's height), or a flat strip (paved, or grass) drawn on the ground;
+ *   - the sleepers, ALL IN ONE MESH (a track of 100 m has 167);
+ *   - the two rails, at the gauge, on the sleepers or flush in the strip.
+ * The Path's colour, when it is not the kind's default, tints the bed. Returns a Group, or null.
+ */
+export function buildRailsGroup3D(o, w, onRelief = false){
+  const id = railStyleOf(o), st = railStyle(id);
+  // Smoothed once, here: the rails are offset from the SAME curve, so the gauge holds in the bends.
+  const centre = smoothTracéPath3D(w.pts, 8);
+  if (!centre || centre.length < 2) return null;
+  const group = new THREE.Group();
+  const y = GROUND_Y_DEFAULT_3D;
+  const bedColour = o.color && o.color !== TRACÉ_DEFAULTS.rails.color ? o.color : st.colour;
+  if (st.bed > 0) {
+    const geo = buildTracéWallGeometry3D(centre, st.bed, st.width, y);
+    if (geo) group.add(new THREE.Mesh(geo, materiauDeTrace3D('chemin', bedColour, { couleurAplat: bedColour, plaquage: 'trace', roughness: 1, metalness: 0, side: THREE.DoubleSide })));
+  } else {
+    // On a relief the strip gets points every 50 cm across (with its two edges only, the ground between them
+    // came through it: seen), and it lies a little above the Zones and the roads it crosses.
+    const geo = buildTracéRouteGeometry3D(centre, st.width, y + (onRelief ? 0.03 : 0.012), onRelief ? Math.ceil(st.width / 0.5) : 1);
+    if (geo) {
+      const bed = new THREE.Mesh(geo, id === 'noye'
+        ? materiauDeTrace3D('route', bedColour, { couleurAplat: bedColour, roughness: 0.9, metalness: 0, side: THREE.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+        : new THREE.MeshStandardMaterial({ color: new THREE.Color(bedColour), roughness: 1, metalness: 0, side: THREE.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+      // Drawn on the ground: it casts no shadow (marquerProjectionDOmbre3D).
+      bed.userData.dessinAuSol = true;
+      group.add(bed);
+    }
+  }
+  // The sleepers sit 4 cm into the ballast.
+  const sleeperBase = y + 0.005 + st.bed - 0.04;
+  if (st.sleepers) {
+    const s = sleepersGeometry(sleeperLayout(centre), sleeperBase);
+    if (s.count) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(s.positions, 3));
+      geo.setIndex(new THREE.BufferAttribute(s.indices, 1));
+      geo.computeVertexNormals();
+      group.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(SLEEPER_COLOUR), roughness: 0.95, metalness: 0 })));
+    }
+  }
+  const railBase = st.sleepers ? sleeperBase + SLEEPER.height - 0.005 : y + (onRelief ? 0.026 : 0.008);
+  const steel = new THREE.MeshStandardMaterial({ color: new THREE.Color(RAIL_COLOUR), roughness: 0.4, metalness: 0.6, side: THREE.DoubleSide });
+  for (const line of railLines(centre)) {
+    const geo = buildTracéWallGeometry3D(line, st.rail, RAIL_HEAD_M, railBase);
+    if (geo) group.add(new THREE.Mesh(geo, steel));
+  }
+  return group.children.length ? group : null;
+}
+
 export function buildTracéWallGeometry3D(worldPts, wallH, wallT, yBase, holes) {
   const smoothed = smoothTracéPath3D(worldPts, 4);
   const n = smoothed ? smoothed.length : 0;
@@ -2205,7 +2261,7 @@ function computePanelSceneSignature3D(panel, page, styleKey){
   // and would needlessly invalidate the cache on every camera rotation.
   const tracéPart = JSON.stringify(
     page.objects.filter(o => o.type === 'tracé' && o.panelId === panel.id)
-      .map(o => ({ tt: o.tracéType, c: o.color, tt2: o.terrainType, tc: o.terrainColor || null, mq: o.marquage !== false, w: o.width, world: o.world, tx: o.traceTexture || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),
+      .map(o => ({ tt: o.tracéType, c: o.color, tt2: o.terrainType, tc: o.terrainColor || null, mq: o.marquage !== false, w: o.width, world: o.world, tx: o.traceTexture || null, rs: o.railStyle || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),
         v: o.vines ? [o.vines, barkSettled('Vigne')] : null, or: o.orchard ? [o.orchard, barkSettled(o.orchard.essence)] : null, cr: o.crop || null }))
   );
   return camPart + '||' + parts.join('|') + '||t:' + tracéPart + '||m:' + modelPart + '||l:' + lumierePart;
@@ -3410,7 +3466,7 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
           .map(c => ({ f: c.wallAlongFrac, y: c.wallYFrac, w: c.w, h: c.h }))
       : null;
     // #437 : l'arrivée du grain refait la Trace, qui passe de l'aplat à sa texture.
-    const sigKey = JSON.stringify({ tt: o.tracéType, c: o.color, tt2: o.terrainType, tc: o.terrainColor || null, mq: o.marquage !== false, wh: o.wallHeight, wt: o.wallThickness, world: o.world, holes: _tmHoleSig, tx: o.traceTexture || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),
+    const sigKey = JSON.stringify({ tt: o.tracéType, c: o.color, tt2: o.terrainType, tc: o.terrainColor || null, mq: o.marquage !== false, wh: o.wallHeight, wt: o.wallThickness, world: o.world, holes: _tmHoleSig, tx: o.traceTexture || null, rs: o.railStyle || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),
       relief: signatureDuRelief(_relief), eau: [o.niveauEau, o.profondeur, o.hauteurZone, o.penteZone, o.sensPente],
       zones: o.world && o.world.masque ? _cleZones : null,
       vines: o.vines ? [o.vines, barkSettled('Vigne'), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,
@@ -3519,6 +3575,11 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         if (!geo) return;
         group.add(new THREE.Mesh(geo, materiauDeTrace3D('trottoir', o.color, { texture: o.traceTexture,
           couleurAplat: o.color || '#B4B0A8', roughness: 0.92, metalness: 0, side: THREE.DoubleSide })));
+      } else if (o.tracéType === 'rails') {
+        // ── A railway or tramway track (rails.js): its bed, its sleepers as one mesh, its two rails.
+        const rails = buildRailsGroup3D(o, w, !reliefPlat(_relief));
+        if (!rails) return;
+        rails.children.slice().forEach(ch => group.add(ch));
       } else if (o.tracéType === 'muret') {
         // ── Low Wall: vertical concrete ribbon (configurable height) ───────────────
         // #462c-2 : la ligne redécoupée (w), sans quoi le muret ne suit pas le relief entre ses points.

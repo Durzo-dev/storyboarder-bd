@@ -33,6 +33,7 @@ import {
   PERSONA_PREVIEW_MAX_PX,
   TRAVERSANT_TYPES, WALL_PX_PER_UNIT_3D, WALL_TYPES,
 } from './constants.js';
+import { railStyleOf } from './rails.js';
 import { USAGE_DU_TRACE } from './textures-utilisateur.js';
 import { carreDeTexture } from './textures-store-ui.js';
 import {
@@ -1803,6 +1804,7 @@ export function openTracéModal(obj){
     route: tr('Road', 'Route'), chemin: tr('Dirt path', 'Chemin de terre'), trottoir: tr('Pavement', 'Trottoir'), riviere: tr('River', 'Rivière'),
     muret: tr('Low wall', 'Muret'), cloture: tr('Fence', 'Clôture'),
     haie: tr('Hedge', 'Haie végétale'), barriere: tr('Road barrier', 'Barrière de route'),
+    rails: railStyleOf(obj) === 'ballast' ? tr('Railway', 'Voie ferrée') : tr('Tramway', 'Tramway'),
   };
   document.getElementById('tracéModalTitle').textContent = _tracéTitles[obj.tracéType] || tr('Path', 'Tracé');
   document.getElementById('tracéNameInput').value  = obj.name  || '';
@@ -1821,6 +1823,9 @@ export function openTracéModal(obj){
   const _largeur = (obj.tracéType === 'route' || obj.tracéType === 'chemin' || obj.tracéType === 'trottoir') && obj.world && obj.world.width > 0;
   document.getElementById('tracéWidthField').style.display = _largeur ? '' : 'none';
   if (_largeur) document.getElementById('tracéWidthInput').value = Math.round(obj.world.width * 100) / 100;
+  // A track (rails.js): a « Style » list in the width's place (the style sets the bed and its width).
+  document.getElementById('tracéRailStyleField').style.display = obj.tracéType === 'rails' ? '' : 'none';
+  if (obj.tracéType === 'rails') document.getElementById('tracéRailStyleInput').value = railStyleOf(obj);
   // Height field: only for types with a vertical volume
   const _hasHeight = ['muret', 'cloture', 'haie', 'barriere'].includes(obj.tracéType);
   document.getElementById('tracéHeightField').style.display = _hasHeight ? '' : 'none';

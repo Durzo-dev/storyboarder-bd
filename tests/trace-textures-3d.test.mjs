@@ -27,7 +27,8 @@ const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 describe('Traces : le registre des textures', () => {
   test('⚠️ CHAQUE TRACE A SA TEXTURE, SAUF LE TERRAIN QUI EMPRUNTE CELLES DU SOL, ET LA RIVIÈRE (DE L\'EAU)', () => {
     // #462d : la rivière n'a pas de texture, c'est la matière d'eau qui la dessine.
-    const attendus = Object.keys(TRACÉ_DEFAULTS).filter(t => t !== 'terrain' && t !== 'riviere').sort();
+    // Une voie (rails.js) non plus : son lit emprunte le grain du chemin ou de la route, selon son style.
+    const attendus = Object.keys(TRACÉ_DEFAULTS).filter(t => t !== 'terrain' && t !== 'riviere' && t !== 'rails').sort();
     assert.deepEqual(Object.keys(TRACÉ_TEXTURES).sort(), attendus);
     assert.equal(couleurDeTrace3D('terrain', '#123456'), null);
   });
@@ -149,7 +150,7 @@ describe('Traces : le plaquage le long du tracé, pour les murs', () => {
 
   test('les murs, la haie et la barrière demandent ce plaquage, pas la route', () => {
     const scene = readFileSync(join(RACINE, 'src', 'scene3d.js'), 'utf8');
-    assert.equal(scene.split("plaquage: 'trace'").length - 1, 5, 'muret, deux couches de haie, deux de barrière');
+    assert.equal(scene.split("plaquage: 'trace'").length - 1, 6, 'muret, deux couches de haie, deux de barrière, le lit de ballast des voies');
     _viderGrains3D(); _viderTexturesDesTraces3D();
     _setGrain3D('muret.couleur', { width: 4, height: 4 });
     const m = materiauDeTrace3D('muret', '#606060', { plaquage: 'trace' });
@@ -175,8 +176,8 @@ describe('Traces : chaque Trace est branchée', () => {
     // #446d : la texture choisie entre aussi dans la signature, et c'est SON grain qu'on attend.
     // #462c-2 : la signature du relief la suit (le drapé).
     // #481b : et la vigne d'une Zone, son écorce arrivée.
-    assert.ok(scene.includes('holes: _tmHoleSig, tx: o.traceTexture || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),\n      relief: signatureDuRelief(_relief), eau: [o.niveauEau, o.profondeur, o.hauteurZone, o.penteZone, o.sensPente],\n      zones: o.world && o.world.masque ? _cleZones : null,\n      vines: o.vines ? [o.vines, barkSettled(\'Vigne\'), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,\n      orchard: o.orchard ? [o.orchard, barkSettled(o.orchard.essence), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,\n      crop: o.crop ? [o.crop, _vineObstaclesSig3D(panelTracés3D, panel, page)] : null });'));
-    assert.ok(scene.includes('world: o.world, tx: o.traceTexture || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),\n        v: o.vines ? [o.vines, barkSettled(\'Vigne\')] : null, or: o.orchard ? [o.orchard, barkSettled(o.orchard.essence)] : null, cr: o.crop || null }))'));
+    assert.ok(scene.includes('holes: _tmHoleSig, tx: o.traceTexture || null, rs: o.railStyle || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),\n      relief: signatureDuRelief(_relief), eau: [o.niveauEau, o.profondeur, o.hauteurZone, o.penteZone, o.sensPente],\n      zones: o.world && o.world.masque ? _cleZones : null,\n      vines: o.vines ? [o.vines, barkSettled(\'Vigne\'), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,\n      orchard: o.orchard ? [o.orchard, barkSettled(o.orchard.essence), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,\n      crop: o.crop ? [o.crop, _vineObstaclesSig3D(panelTracés3D, panel, page)] : null });'));
+    assert.ok(scene.includes('world: o.world, tx: o.traceTexture || null, rs: o.railStyle || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),\n        v: o.vines ? [o.vines, barkSettled(\'Vigne\')] : null, or: o.orchard ? [o.orchard, barkSettled(o.orchard.essence)] : null, cr: o.crop || null }))'));
     const events = readFileSync(join(RACINE, 'src', 'events.js'), 'utf8');
     assert.ok(events.includes('...grainsDesTraces3D()'), 'les grains des Traces ne sont pas préchargés');
   });

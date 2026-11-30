@@ -23,7 +23,7 @@ function keep(name, bytes) {
 
 /**
  * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 82 buildings, 79
- * paths, 5 zones, 32 objects; the Comédie 37 buildings, 50 paths, 7 zones, 125 objects (its café terraces). A source that stopped
+ * paths, 5 zones, 32 objects; the Comédie 37 buildings, 52 paths, 7 zones, 125 objects (its café terraces). A source that stopped
  * being read (the survey, the cadastre, the trees) or an extract cut short falls well under.
  */
 const EXPECTED = {
@@ -61,6 +61,16 @@ for (const id of Object.keys(PLACES)) {
         // Real values: 4 parts (nave, aisle, tower, porch); 3 monuments listed, each once.
         assert.ok(r.parts >= 2, `${r.parts} parts`);
         assert.deepEqual(r.listed, ['Chapelle Saint-Léon IX', 'Château Saint-Léon Pfalz', 'Église Saints-Pierre-et-Paul']);
+      });
+    }
+
+    if (id === 'comedie') {
+      test('the tramway is imported: two tracks embedded in the square', async () => {
+        const tracks = await driven.page.evaluate(async () => {
+          const { currentPage } = await import('./state.js');
+          return currentPage().objects.filter(o => o.tracéType === 'rails').map(o => [o.name, o.railStyle, o.world.width]);
+        });
+        assert.deepEqual(tracks, [['Tramway', 'noye', 2.6], ['Tramway', 'noye', 2.6]]);
       });
     }
 

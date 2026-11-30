@@ -118,6 +118,9 @@ export const ICONES = {
   clocher: '<path d="M12 2 8 9h8zM12 1v1M8 9h8v12H8zM11 13h2v3h-2zM5 21h14"/>',
   autel: '<path d="M12 2v8M9 5h6M4 13h16M6 13v8M18 13v8"/>',
   chemin_terre: '<path d="M7 21c0-5 10-6 10-11S13 4 12 3" stroke-dasharray="2 3"/>',
+  // A track: two rails and their sleepers; a tramway: the same under its overhead wire's bow.
+  rails: '<path d="M8 21 10 3M16 21 14 3M6 18h12M7 13h10M8 8h8"/>',
+  tramway: '<path d="M6 8h12v9H6zM6 13h12M9 17l-2 4M15 17l2 4M12 8V5M9 3h6"/>',
   muret: '<path d="M3 13h18v6H3zM3 16h18M8 13v3M14 16v3M18 13v3"/>',
   cloture: '<path d="M5 21V6l2-2 2 2v15M15 21V6l2-2 2 2v15M2 10h20M2 16h20"/>',
   haie: '<path d="M3 18v-5a3 3 0 0 1 4-3 3 3 0 0 1 5-1 3 3 0 0 1 5 1 3 3 0 0 1 4 3v5z"/><path d="M2 21h20"/>',
@@ -166,7 +169,7 @@ export const ICONE_TYPE_OBJET = {
 /** L'icône de chaque type de Tracé. */
 export const ICONE_TRACÉ = {
   route: 'tracer', chemin: 'chemin_terre', trottoir: 'ville', terrain: 'zone',
-  muret: 'muret', cloture: 'cloture', haie: 'haie', barriere: 'barriere', riviere: 'piscine',
+  muret: 'muret', cloture: 'cloture', haie: 'haie', barriere: 'barriere', riviere: 'piscine', rails: 'rails',
 };
 
 /** Le visage de chaque émotion d'un Personnage (sa ligne dans la liste des Éléments). */

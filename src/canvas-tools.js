@@ -23,6 +23,7 @@
  */
 
 import { TRACÉ_DEFAULTS } from './constants.js';
+import { RAIL_STYLE_DEFAULT, railBedWidth } from './rails.js';
 import { S, currentPage, newId, tr } from './state.js';
 import { tracéBBox } from './utils.js';
 import { computeTracéWorld3D } from './scene3d.js';
@@ -51,19 +52,23 @@ function setCanvasCursor(valeur){
 // the user and stored in the project file.
 const TRACÉ_NAMES = {
   route: 'Route', chemin: 'Chemin de terre', trottoir: 'Trottoir', muret: 'Muret',
-  cloture: 'Clôture', haie: 'Haie végétale', barriere: 'Barrière de route', riviere: 'Rivière',
+  cloture: 'Clôture', haie: 'Haie végétale', barriere: 'Barrière de route', riviere: 'Rivière', rails: 'Voie ferrée',
 };
+/** A track's name says what it is: a tramway when its rails are in the street or the grass (rails.js). */
+const nomDesRails = (railStyle) => (railStyle && railStyle !== 'ballast' ? 'Tramway' : TRACÉ_NAMES.rails);
 /** Le nom donné à un Tracé neuf (aussi par l'éditeur de terrain, #462b). */
-export const nomDuTrace = (type) => (type === 'terrain' ? 'Terrain' : TRACÉ_NAMES[type] || 'Tracé');
+export const nomDuTrace = (type, railStyle = null) => (type === 'terrain' ? 'Terrain' : type === 'rails' ? nomDesRails(railStyle) : TRACÉ_NAMES[type] || 'Tracé');
 
 /** Activates the Tracé tool of the given type on `panel`. Any tracé in progress is dropped. */
-export function startTraceTool(panel, type){
+export function startTraceTool(panel, type, { railStyle = null } = {}){
   stopTraceTool(false);
   const def = TRACÉ_DEFAULTS[type] || {};
   if (type === 'terrain') {
     S.traceTool = { type, panelId: panel.id, startX: 0, startY: 0, endX: 0, endY: 0, drawing: false, terrainType: 'herbe' };
   } else {
     S.traceTool = { type, panelId: panel.id, pts: [], preview: null, color: def.color, width: def.width };
+    // A track's style (rails.js), chosen by the menu's entry: « Railway » or « Tramway ».
+    if (type === 'rails') S.traceTool.railStyle = railStyle || RAIL_STYLE_DEFAULT;
   }
   setCanvasCursor('crosshair');
 }
@@ -98,12 +103,17 @@ export function stopTraceTool(save){
         const bb = tracéBBox(S.traceTool.pts);
         const obj = { id: newId(), type: 'tracé',
           tracéType: S.traceTool.type,
-          name: TRACÉ_NAMES[S.traceTool.type] || 'Tracé',
+          name: nomDuTrace(S.traceTool.type, S.traceTool.railStyle),
           panelId: panel.id, pts: S.traceTool.pts.slice(),
           color: S.traceTool.color, width: S.traceTool.width,
           x: bb.x, y: bb.y, w: bb.w, h: bb.h };
         page.objects.push(obj);
         computeTracéWorld3D(obj, panel, page); // store the world XZ coords
+        // A track: its style, and the width of that style's bed (not the stroke's).
+        if (obj.tracéType === 'rails') {
+          obj.railStyle = S.traceTool.railStyle;
+          if (obj.world) obj.world.width = railBedWidth(obj.railStyle);
+        }
         S.selectedId = obj.id;
       }
     }

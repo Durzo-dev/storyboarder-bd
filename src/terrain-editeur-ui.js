@@ -28,6 +28,7 @@ import { peindreLeMasque, mondeDuMasque, casesDuMasque, PAS_DE_ZONE } from './te
 import { hauteurDuRelief, peindreLeRelief, reliefValide, reliefPlat, signatureDuRelief, MODES_DU_PINCEAU,
   PROFONDEUR_RIVIERE, NIVEAU_EAU_PAR_DEFAUT } from './terrain-relief.js';
 import { TRACÉ_DEFAULTS } from './constants.js';
+import { railBedWidth } from './rails.js';
 import { getElementDepth, vitesseRotation3D, vitesseDeplacement3D, facteurDeZoom3D, deltaMolette3D } from './utils.js';
 import { niveauxTries } from './batiment-niveaux.js';
 import { formesDesPieces } from './batiment-pieces.js';
@@ -275,7 +276,13 @@ function clavier(e){
 
 // ── Les outils (#462b) ────────────────────────────────────────────────────────────────────────
 
-const SORTES_DE_TRACE = ['route', 'chemin', 'trottoir', 'riviere', 'muret', 'cloture', 'haie', 'barriere'];
+const SORTES_DE_TRACE = ['route', 'chemin', 'trottoir', 'voie_ferree', 'tramway', 'riviere', 'muret', 'cloture', 'haie', 'barriere'];
+/**
+ * A track (rails.js) is ONE kind of Path with a style: the tool offers it as two entries, « Railway » (on
+ * ballast) and « Tramway » (embedded in the street). `typeDeSorte`: the Path's kind for a tool entry.
+ */
+const SORTES_DE_RAILS = Object.freeze({ voie_ferree: 'ballast', tramway: 'noye' });
+const typeDeSorte = (sorte) => (sorte in SORTES_DE_RAILS ? 'rails' : sorte);
 // Une Zone se trace en rectangle ou au pinceau (demandé) ; l'eau est une texture de Zone (« Régler »).
 const SORTES_DE_ZONE = ['rectangle', 'pinceau'];
 const OUTILS = [['terrainOutilSelection', 'selection'], ['terrainOutilZone', 'zone'], ['terrainOutilTrace', 'trace'], ['terrainOutilRelief', 'relief']];
@@ -299,6 +306,7 @@ function arreterLeCoup(){
 function nomDeSorte(sorte){
   return ({ route: tr('Road', 'Route'), chemin: tr('Dirt path', 'Chemin'), trottoir: tr('Pavement', 'Trottoir'), muret: tr('Low wall', 'Muret'),
     cloture: tr('Fence', 'Clôture'), haie: tr('Hedge', 'Haie'), barriere: tr('Barrier', 'Barrière'), riviere: tr('River', 'Rivière'),
+    voie_ferree: tr('Railway', 'Voie ferrée'), tramway: tr('Tramway', 'Tramway'),
     rectangle: tr('Rectangle', 'Rectangle'), pinceau: tr('Brush', 'Pinceau') })[sorte] || sorte;
 }
 
@@ -332,10 +340,12 @@ function poser(sorte, world){
   const sc = laScene();
   if (!sc || !world) return;
   retenirPourAnnuler();
-  const def = TRACÉ_DEFAULTS[sorte] || {};
+  const type = typeDeSorte(sorte), def = TRACÉ_DEFAULTS[type] || {};
   const obj = sorte === 'terrain'
     ? { id: newId(), type: 'tracé', tracéType: 'terrain', name: nomDuTrace('terrain'), panelId: sc.panel.id, terrainType: 'herbe', label: '', world }
-    : { id: newId(), type: 'tracé', tracéType: sorte, name: nomDuTrace(sorte), panelId: sc.panel.id, color: def.color, width: def.width, world };
+    : { id: newId(), type: 'tracé', tracéType: type, name: nomDuTrace(type, SORTES_DE_RAILS[sorte]), panelId: sc.panel.id, color: def.color, width: def.width, world };
+  // A track: its style, and that style's bed as its width.
+  if (type === 'rails') { obj.railStyle = SORTES_DE_RAILS[sorte]; obj.world = { ...world, width: railBedWidth(obj.railStyle) }; }
   // #462d : une rivière avec sa profondeur.
   if (sorte === 'riviere') obj.profondeur = PROFONDEUR_RIVIERE;
   if (def.wallHeight !== undefined) obj.wallHeight = def.wallHeight;
@@ -394,7 +404,7 @@ const MURETS = ['muret', 'cloture', 'haie', 'barriere'];
 function reglagesDuGenre(sorte){ return (T_TRACES[sorte] = T_TRACES[sorte] || {}); }
 function largeurDuGenre(sorte){ const r = reglagesDuGenre(sorte); return r.largeur || LARGEUR_PAR_DEFAUT_M[sorte] || 0.2; }
 function appliquerReglagesDuGenre(obj, sorte){
-  const r = reglagesDuGenre(sorte), def = TRACÉ_DEFAULTS[sorte] || {};
+  const r = reglagesDuGenre(sorte), def = TRACÉ_DEFAULTS[typeDeSorte(sorte)] || {};
   if (r.couleur) obj.color = r.couleur;
   if (r.texture) obj.traceTexture = r.texture;
   if (r.marquage === false) obj.marquage = false;
@@ -411,7 +421,7 @@ function appliquerReglagesDuGenre(obj, sorte){
 
 /** La section des réglages du genre à poser, construite une fois par genre (et par texture). */
 function reglagesDuTraceAPoser(){
-  const sorte = T.sorteTrace, r = reglagesDuGenre(sorte), def = TRACÉ_DEFAULTS[sorte] || {};
+  const sorte = T.sorteTrace, r = reglagesDuGenre(sorte), def = TRACÉ_DEFAULTS[typeDeSorte(sorte)] || {};
   const boite = $('terrainTraceReglages');
   $('terrainSectionTraceReglages').textContent = nomDeSorte(sorte);
   const cle = sorte + ':' + (r.texture || '');
@@ -490,8 +500,9 @@ function ajouterUnPoint(m){
  */
 const ID_APERCU_TRACE = '__apercu-trace__';
 function aspectDuGenre(sorte){
-  const r = reglagesDuGenre(sorte), def = TRACÉ_DEFAULTS[sorte] || {};
+  const r = reglagesDuGenre(sorte), def = TRACÉ_DEFAULTS[typeDeSorte(sorte)] || {};
   const largeur = AVEC_LARGEUR.includes(sorte) ? largeurDuGenre(sorte)
+    : sorte in SORTES_DE_RAILS ? railBedWidth(SORTES_DE_RAILS[sorte])
     : MURETS.includes(sorte) ? (r.epaisseur || tracéWallThickness3D({ tracéType: sorte, wallHeight: r.hauteur || def.wallHeight })) : 0.2;
   const couleur = sorte === 'riviere' ? '#2E6E9E' : (r.couleur || def.color || '#888888');
   return { largeur, couleur };
@@ -502,10 +513,12 @@ function majApercuDuTrace(){
   const objets = sc.page.objects, i = objets.findIndex(o => o.id === ID_APERCU_TRACE);
   if (i >= 0) objets.splice(i, 1);
   const pts = T.outil === 'trace' && T.chaine ? (T.fantome ? [...T.chaine, T.fantome] : T.chaine) : null;
-  const world = pts && traceDePoints(T.sorteTrace, pts);
+  const type = typeDeSorte(T.sorteTrace);
+  const world = pts && traceDePoints(type, pts);
   if (!world) return;
-  const def = TRACÉ_DEFAULTS[T.sorteTrace] || {};
-  const o = { id: ID_APERCU_TRACE, type: 'tracé', tracéType: T.sorteTrace, name: '', panelId: sc.panel.id, color: def.color, width: def.width, world };
+  const def = TRACÉ_DEFAULTS[type] || {};
+  const o = { id: ID_APERCU_TRACE, type: 'tracé', tracéType: type, name: '', panelId: sc.panel.id, color: def.color, width: def.width, world };
+  if (type === 'rails') { o.railStyle = SORTES_DE_RAILS[T.sorteTrace]; o.world = { ...world, width: railBedWidth(o.railStyle) }; }
   if (def.wallHeight !== undefined) o.wallHeight = def.wallHeight;
   if (T.sorteTrace === 'riviere') o.profondeur = PROFONDEUR_RIVIERE;
   appliquerReglagesDuGenre(o, T.sorteTrace);
@@ -516,7 +529,7 @@ function finirLaLigne(){
   if (!T || !T.chaine) return;
   const pts = T.chaine; T.chaine = null; T.fantome = null;
   majApercuDuTrace();   // l'aperçu provisoire est retiré
-  poser(T.sorteTrace, traceDePoints(T.sorteTrace, pts));
+  poser(T.sorteTrace, traceDePoints(typeDeSorte(T.sorteTrace), pts));
   redessiner();
 }
 
@@ -1338,7 +1351,7 @@ export function initEditeurDeTerrain(){
       // Demandé : outil Tracés, la molette règle la LARGEUR (route, chemin, rivière ; muret, haie : leur
       // largeur en cm), à défaut la HAUTEUR (clôture, barrière) ; sans rien de tel seulement, le zoom.
       if (T.outil === 'trace') {
-        const s0 = T.sorteTrace, r = reglagesDuGenre(s0), def = TRACÉ_DEFAULTS[s0] || {};
+        const s0 = T.sorteTrace, r = reglagesDuGenre(s0), def = TRACÉ_DEFAULTS[typeDeSorte(s0)] || {};
         if (AVEC_LARGEUR.includes(s0)) r.largeur = Math.max(0.5, Math.min(30, largeurDuGenre(s0) + sens * 0.5));
         else if (TRACÉS_A_EPAISSEUR.includes(s0)) {
           const actuelle = r.epaisseur || tracéWallThickness3D({ tracéType: s0, wallHeight: r.hauteur || def.wallHeight });

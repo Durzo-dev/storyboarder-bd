@@ -35,6 +35,20 @@ Added fields: an old file reads as it is.
   a room's floor, and its relief when it has one.
 - **`riviere` path**: `world.pts`, `world.width`, `profondeur`.
 - **`trottoir` path**: `world.pts`, `world.width` (2 m by default); drawn as a slab `TROTTOIR_BORDURE_M` (0.14 m) high, its kerb on both sides, in the Ground's concrete grain, lighter.
+- **`rails` path** (a railway or tramway track, `src/rails.js`, pure): `world.pts`, `railStyle`, and
+  `world.width`, which is its style's bed (not a setting). One track per Path, at the standard gauge
+  (`RAIL_GAUGE_M`, 1.435 m, fixed). Three styles (`railStyle(id)` throws on an unknown one; `railStyleOf(o)`
+  falls back to ballast): `ballast`, a 3 m bed 25 cm high, a sleeper every 60 cm at most (`sleeperLayout`: a
+  whole number, the same half gap at both ends), the rails standing on them; `noye`, the rails nearly flush in a
+  2.6 m paved strip; `gazon`, the same in a strip of grass. Drawn by `buildRailsGroup3D` (scene3d.js): the
+  centre line is smoothed once and the two rails offset from that same curve (`railLines`), all the sleepers
+  are ONE mesh (`sleepersGeometry`: a kilometre is 1 667 sleepers, 20 004 triangles, built in a few
+  milliseconds), then the whole is laid on the relief like any Path; on a relief the flat strip gets points every
+  50 cm across and lies 3 cm up, so the ground does not come through it. The Path's colour, when it is not the
+  kind's default, tints the bed. Made from « Draw > Path > Railway / Tramway » in a Scene seen from above
+  (`startTraceTool(panel, 'rails', { railStyle })`) or from the terrain editor's Paths tool (two entries,
+  `SORTES_DE_RAILS`, one kind of Path); its window has a « Style » list in the width's place. Not drawn:
+  overhead lines, platforms, points, level-crossing gates, narrow gauge.
 
 ## The rules that matter
 

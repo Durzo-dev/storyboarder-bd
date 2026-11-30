@@ -35,6 +35,21 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   (`repetitionDuSol3D` : `repeat` tuiles sur `GROUND_PLANE_SIZE_3D`), comme le sol d'une pièce, et son relief s'il en a un.
 - **Tracé `riviere`** : `world.pts`, `world.width`, `profondeur`.
 - **Tracé `trottoir`** : `world.pts`, `world.width` (2 m par défaut) ; dessiné en dalle de `TROTTOIR_BORDURE_M` (0,14 m) de haut, sa bordure des deux côtés, dans le grain béton du Sol, plus clair.
+- **Tracé `rails`** (une voie de train ou de tramway, `src/rails.js`, pur) : `world.pts`, `railStyle`, et
+  `world.width`, qui est le lit de son style (pas un réglage). Une voie par Tracé, à l'écartement standard
+  (`RAIL_GAUGE_M`, 1,435 m, fixe). Trois styles (`railStyle(id)` lève sur un style inconnu ; `railStyleOf(o)`
+  retombe sur le ballast) : `ballast`, un lit de 3 m haut de 25 cm, une traverse tous les 60 cm au plus
+  (`sleeperLayout` : un nombre entier, le même demi-espace aux deux bouts), les rails posés dessus ; `noye`,
+  les rails presque à fleur d'une bande revêtue de 2,6 m ; `gazon`, pareil dans une bande d'herbe. Dessiné par
+  `buildRailsGroup3D` (scene3d.js) : la ligne d'axe est lissée une fois et les deux rails décalés de cette même
+  courbe (`railLines`), toutes les traverses forment UN SEUL maillage (`sleepersGeometry` : un kilomètre fait
+  1 667 traverses, 20 004 triangles, construits en quelques millisecondes), puis l'ensemble est posé sur le
+  relief comme tout Tracé ; sur un relief, la bande à plat reçoit des points tous les 50 cm en travers et se
+  tient 3 cm plus haut, pour que le sol ne la traverse pas. La couleur du Tracé, quand ce n'est pas celle par
+  défaut du genre, teinte le lit. Créé par « Tracer > Chemin > Voie ferrée / Tramway » dans une Scène vue de
+  dessus (`startTraceTool(panel, 'rails', { railStyle })`) ou par l'outil Tracés de l'éditeur de terrain (deux
+  entrées, `SORTES_DE_RAILS`, un seul genre de Tracé) ; sa fenêtre a une liste « Style » à la place de la
+  largeur. Non dessinés : caténaires, quais, aiguillages, barrières de passage à niveau, voie étroite.
 
 ## Les règles qui comptent
 

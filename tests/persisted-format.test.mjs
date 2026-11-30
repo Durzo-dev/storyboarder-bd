@@ -52,7 +52,7 @@ const DOC = readFileSync(join(RACINE, 'docs', 'en', 'persisted-data.md'), 'utf8'
 const CHAMPS = {
   'niveau Projet': ['projectName', 'tomes', 'scenes', 'currentTomeIndex', 'currentPageIndex', 'poses'],
   'Éléments': ['pieceId', 'pieceLabel', 'altPieceId', 'pieceFloorType', 'objType', 'caseNumber',
-    'batimentNames', 'batimentRotY', 'wallSide', 'modelFile', 'afficherMaillagesEgares', 'groupId', 'groupLabel'],
+    'batimentNames', 'batimentRotY', 'wallSide', 'modelFile', 'afficherMaillagesEgares', 'groupId', 'groupLabel', 'railStyle'],
   'coordonnées monde': ['wxFloor', 'wyFloor', 'wzFloor', 'realHeightFloor', 'realLenFloor'],
   'ouvertures sur support': ['wallYFrac', 'wallAlongFrac', 'magnetWallId', 'wallHeight'],
   'caméra de Case': ['camWx', 'camWy', 'camWz', 'camDist', 'camRotX', 'camRotY'],
@@ -64,7 +64,9 @@ const CHAMPS = {
 const VALEURS = {
   type: ['perso', 'objet3d', 'panel', 'tracé', 'terrain', 'bulle'],
   objType: ['mur', 'mur_coin', 'dalle', 'modele'],
-  'tracéType': ['muret', 'cloture', 'haie', 'barriere', 'route', 'chemin', 'terrain'],
+  'tracéType': ['muret', 'cloture', 'haie', 'barriere', 'route', 'chemin', 'terrain', 'rails'],
+  // A track's style (src/rails.js).
+  railStyle: ['ballast', 'noye', 'gazon'],
   wallSide: ['avant', 'arriere'],
   'état porte/fenêtre': ['gauche', 'droite', 'fermee'],
 };
@@ -102,7 +104,7 @@ describe('Format de fichier : le vocabulaire est figé', () => {
     // possible, déjà constaté deux fois dans ce dépôt.
     assert.ok(SOURCES.length > 100000, `sources trop courtes : ${SOURCES.length} caractères`);
     assert.ok(DOC.length > 2000, 'docs/en/persisted-data.md semble vide');
-    assert.equal(Object.values(CHAMPS).flat().length, 34);
+    assert.equal(Object.values(CHAMPS).flat().length, 35);
   });
 });
 
@@ -147,6 +149,11 @@ function projetComplet() {
     // A group of objects handled as one (src/object-group.js: a café terrace): its id and its name.
     groupId: 'terrace:e7', groupLabel: 'Terrasse, Café de la Gare',
   };
+  // A track (src/rails.js): the only carrier of `railStyle`.
+  const voie = {
+    id: 'e8', type: 'tracé', tracéType: 'rails', railStyle: 'gazon', panelId: 'c1', color: '#70757a',
+    world: { pts: [{ x: 0, z: 0 }, { x: 9, z: 2 }], width: 2.6 }, pts: [{ x: 0, y: 0 }],
+  };
   const bulle = { id: 'e5', type: 'bulle', x: 1, y: 2, w: 50, h: 30, text: 'Bonjour' };
   const terrain = { id: 'e6', type: 'terrain', x: 0, y: 0, w: 20, h: 20, terrainType: 'herbe' };
   const panel = {
@@ -162,7 +169,7 @@ function projetComplet() {
     currentPageIndex: 0,
     tomes: [{
       id: 't1', name: 'Tome 1', format: 'A4', w: 210, h: 297, scale: 3,
-      pages: [{ id: 'p_1', objects: [panel, persona, mur, porte, tracé, bulle, terrain, modele] }],
+      pages: [{ id: 'p_1', objects: [panel, persona, mur, porte, tracé, voie, bulle, terrain, modele] }],
     }],
     scenes: [],
     poses: [{ id: 'debout', name: 'Debout', skeleton: 'humain', joints: { brasG: 0 } }],
@@ -226,7 +233,7 @@ describe('Format de fichier : l\'aller-retour ne perd rien', () => {
     // Éléments de ce projet en ont une : aucun ne doit être emporté.
     applyProjectData(structuredClone(projetComplet()));
     const ids = S.tomes[0].pages[0].objects.map(o => o.id).sort();
-    assert.deepEqual(ids, ['c1', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7']);
+    assert.deepEqual(ids, ['c1', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8']);
   });
 });
 

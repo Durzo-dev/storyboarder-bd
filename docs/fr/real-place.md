@@ -58,7 +58,7 @@ et lampadaires. « Nouvelle scène » ouvre un choix : « Création manuelle » 
   axes : autoroute à tertiaire et leurs bretelles ; ses tirets sont ajustés à chaque Tracé, `road-marking.js`, pour que
   les Tracés en lesquels OSM découpe une rue se rejoignent sur un espace entier), trottoirs cartographiés (`footway=sidewalk`) → `trottoir`, et les balises `sidewalk` d'une route
   (`sidewalkSides`) donnent un `trottoir` à côté d'elle de chaque côté (`offsetPolyline`, 1,8 m sauf
-  `sidewalk:width`) ; autres sentiers, pistes, escaliers → `chemin` ;
+  `sidewalk:width`) ; `railway=rail` → un Tracé `rails` sur ballast, `tram` et `light_rail` → noyé dans la chaussée, ou sur gazon si OSM le dit (`railStyleOfTags` ; une voie OSM, un Tracé ; à tous les niveaux) ; autres sentiers, pistes, escaliers → `chemin` ;
   `barrier` → `muret`, `cloture`, `haie`, `barriere` ; `waterway` → `riviere`. Une balise `width` l'emporte ; sans elle, les voies (`lanes`) élargissent une route (`roadWidthOf` : 3,25 m par voie, 40 m au plus), jamais sous la largeur de son type.
   Les tunnels sont écartés. Découpés à la zone (`clipPolyline`). `world` est celui d'un Tracé (`pts`,
   `width`). Aux niveaux « Détaillé » et « Réaliste » : une texture livrée d'une autre sorte quand OSM le dit

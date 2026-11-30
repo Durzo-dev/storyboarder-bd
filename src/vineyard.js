@@ -24,7 +24,7 @@ export function vineRowAngle(ring) {
 }
 
 /** The Traces no vine stands on (asked by Durzo on 17 Nov. 2026: rows across a path, seen), their width when they have none (m). */
-export const VINE_OBSTACLES = Object.freeze({ route: 5, chemin: 1.5, trottoir: 2, riviere: 4, muret: 0.5, haie: 1, cloture: 0.1, barriere: 0.1 });
+export const VINE_OBSTACLES = Object.freeze({ route: 5, chemin: 1.5, trottoir: 2, riviere: 4, rails: 3, muret: 0.5, haie: 1, cloture: 0.1, barriere: 0.1 });
 
 /**
  * A test for the stocks: is (x, z) on one of these Traces (`traces`: { tracéType, world: { pts, width } }), within

@@ -105,6 +105,7 @@ import {
   CHILD_DESIGN_SIZE_3D, PERSONA_SKELETON_3D, PERSONA_EDITOR_MODEL_ID,
   ARCHETYPES_3D, GROUND_TYPE_DEFS, teinteDuSol3D, largeurDeTrace3D,
 } from './constants.js';
+import { RAIL_STYLES, railBedWidth } from './rails.js';
 import { champsApparenceBulle } from './bubble-style.js';
 import { FORME_DEFAUT, formeDeLaBulle } from './bubble-shape.js';
 import { queueDeLaBulle, longueurMinimaleDeLaQueue3D } from './bubble-tail.js';
@@ -5777,6 +5778,14 @@ document.getElementById('ctxTracerChemin').onclick = () => {
   hideContextMenu();
   if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'chemin');
 };
+// A track (rails.js): « Railway » on ballast, « Tramway » embedded in the street; the style is changed in its window.
+[['ctxTracerVoieFerree', 'ballast'], ['ctxTracerTramway', 'noye']].forEach(([btnId, railStyle]) => {
+  document.getElementById(btnId).onclick = () => {
+    const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
+    hideContextMenu();
+    if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'rails', { railStyle });
+  };
+});
 [['ctxTracerMuret', 'muret'], ['ctxTracerCloture', 'cloture'],
  ['ctxTracerHaie', 'haie'], ['ctxTracerBarriere', 'barriere'],
 ].forEach(([btnId, type]) => {
@@ -7718,6 +7727,16 @@ document.getElementById('tracéModalSave').addEventListener('click', () => {
   if (document.getElementById('tracéWidthField').style.display !== 'none') {
     const _l = largeurDeTrace3D(S.tracéModalTarget, document.getElementById('tracéWidthInput').value);
     if (_l) { S.tracéModalTarget.world.width = _l.world; S.tracéModalTarget.width = _l.width; }
+  }
+  // A track's style (rails.js): the bed's width follows it, and the plan's stroke keeps its proportion.
+  if (S.tracéModalTarget.tracéType === 'rails') {
+    const _t = S.tracéModalTarget, _style = document.getElementById('tracéRailStyleInput').value;
+    if (RAIL_STYLES.includes(_style) && _t.world) {
+      const _l = largeurDeTrace3D({ ..._t, world: { ..._t.world, width: _t.world.width > 0 ? _t.world.width : railBedWidth(_style) } }, railBedWidth(_style));
+      _t.railStyle = _style;
+      _t.world.width = railBedWidth(_style);
+      if (_l) _t.width = _l.width;
+    }
   }
   // #446d : la texture choisie, ou celle d'origine (le champ disparaît alors du fichier).
   if (document.getElementById('tracéTextureField').style.display !== 'none') {

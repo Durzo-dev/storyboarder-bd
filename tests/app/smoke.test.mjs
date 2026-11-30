@@ -1,7 +1,7 @@
 // Covers the real application, started unseen by tools/app-driver.mjs: it opens a Project, draws, never
 // shows its window, answers the AI connection (MCP) and sends nothing out to the desktop.
-// Excludes: what a populated 3D Scene looks like (the fixture's Scene is empty; place.test.mjs imports a
-// real place offline). Not part of `npm test` (Electron starts here: ~20 s); run with `npm run test:app`.
+// Excludes: what a populated 3D Scene looks like (the fixture's Scene holds three fictitious tracks and a
+// bench; place.test.mjs imports a real place offline). Not part of `npm test` (Electron starts here: ~20 s); run with `npm run test:app`.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,6 +79,17 @@ test('the AI connection lists its tools and draws a Scene', async () => {
   assert.equal(img.mimeType, 'image/jpeg');
   assert.ok(Buffer.from(img.data, 'base64').length > 1000);
   await keep('4-scene-preview.jpg', Buffer.from(img.data, 'base64'));
+});
+
+test('the fixture\'s three tracks (ballast, embedded, grass) are drawn in 3D', async () => {
+  const read = await driven.mcp('read_scene', { scene_id: 'sc4' });
+  assert.match(read.content.find(p => p.type === 'text').text, /3 paths/);
+  const r = await driven.mcp('scene_preview', { scene_id: 'sc4', view: { distance: 26, pitch: 30, facing: 20 } });
+  const bytes = Buffer.from(r.content.find(p => p.type === 'image').data, 'base64');
+  await keep('5-tracks.jpg', bytes);
+  // Real value: 160 KB (the grass, the three beds, the sleepers). A Scene that draws nothing: 9 KB (seen while
+  // the fixture held Paths only: a Scene without any Element is not drawn in 3D).
+  assert.ok(bytes.length > 50000, `the preview weighs ${bytes.length} bytes`);
 });
 
 test('a screenshot sees a change: opening Settings changes pixels, closing it gives the screen back', async () => {
