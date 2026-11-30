@@ -87,9 +87,10 @@ test('the fixture\'s three tracks (ballast, embedded, grass) are drawn in 3D', a
   const r = await driven.mcp('scene_preview', { scene_id: 'sc4', view: { distance: 26, pitch: 30, facing: 20 } });
   const bytes = Buffer.from(r.content.find(p => p.type === 'image').data, 'base64');
   await keep('5-tracks.jpg', bytes);
-  // Real value: 160 KB (the grass, the three beds, the sleepers). A Scene that draws nothing: 9 KB (seen while
-  // the fixture held Paths only: a Scene without any Element is not drawn in 3D).
-  assert.ok(bytes.length > 50000, `the preview weighs ${bytes.length} bytes`);
+  // Real values: 160 KB with a graphics card, 49 KB on the Windows CI machine (drawn by the processor, plainer
+  // grounds). A Scene that draws nothing: 9 KB (seen while the fixture held Paths only: a Scene without any
+  // Element is not drawn in 3D).
+  assert.ok(bytes.length > 25000, `the preview weighs ${bytes.length} bytes`);
 });
 
 test('a screenshot sees a change: opening Settings changes pixels, closing it gives the screen back', async () => {
