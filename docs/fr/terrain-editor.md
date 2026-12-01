@@ -30,7 +30,9 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   changement ; ce qui la dessine ou demande si un point est dedans lit son contour (`outlineOfZone` : 48
   points). Le geste (`roundZone`) : un clic pour le centre, on écarte la souris (le cercle et son rayon sont
   dessinés en direct), un second clic pour la poser, Échap pour l'abandonner ; dans l'outil Zone de l'éditeur
-  (« Ronde », entre « Rectangle » et « Pinceau ») et dans une Scène vue de dessus (« Zone > Zone ronde »).
+  (« Ronde », entre « Rectangle » et « Pinceau »). ⚠️ Le menu du clic droit d'une Scène ne montre plus « Tracer »
+  ni « Zone » (masqués : les Zones et les Tracés se font dans cet éditeur) : son entrée « Zone > Zone ronde » et
+  le geste qu'elle lance ne sont pas atteignables.
   Choisie dans l'éditeur, une Zone non peinte a deux curseurs, largeur et longueur (`resizeZone`) : un cercle
   devient un ovale. En 3D (`sheetOfZone3D`, scene3d.js), c'est la grille du rectangle resserrée dans l'ellipse
   (au moins 16 bandes dans chaque sens : 64 segments au bord), drapée sur le relief comme un rectangle ; une
@@ -79,9 +81,10 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   parcourue à PAS ÉGAUX (`evenLine` : 50 cm sur un relief, 1 m à plat ; chaque rail est lissé de nouveau là où
   il est construit, et des pas inégaux le faisaient dévier de côté). La bande à plat reçoit des points tous les 50 cm en travers et se tient 3 cm
   plus haut, pour que le sol ne la traverse pas. La couleur du Tracé, quand ce n'est pas celle par
-  défaut du genre, teinte le lit. Créé par « Tracer > Chemin > Voie ferrée / Tramway » dans une Scène vue de
-  dessus (`startTraceTool(panel, 'rails', { railStyle })`) ou par l'outil Tracés de l'éditeur de terrain (deux
-  entrées, `SORTES_DE_RAILS`, un seul genre de Tracé) ; sa fenêtre a une liste « Style » à la place de la
+  défaut du genre, teinte le lit. Créé par l'outil Tracés de l'éditeur de terrain (deux entrées, « Voie ferrée » et
+  « Tramway », `SORTES_DE_RAILS`, un seul genre de Tracé ; un clic par virage, puis clic maintenu, Entrée ou clic
+  droit). ⚠️ Les entrées « Tracer > Chemin > Voie ferrée / Tramway » du clic droit d'une Scène
+  (`startTraceTool(panel, 'rails', { railStyle })`) ne sont pas atteignables : ce menu ne montre plus « Tracer » ; sa fenêtre a une liste « Style » à la place de la
   largeur. Non dessinés : caténaires, quais, aiguillages, barrières de passage à niveau, voie étroite.
 
 ## Les règles qui comptent

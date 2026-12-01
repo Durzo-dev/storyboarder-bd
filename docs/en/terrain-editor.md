@@ -29,8 +29,9 @@ Added fields: an old file reads as it is.
   `shape: 'round'`, so whatever moves, turns or frames a rectangular Zone handles it unchanged; what draws it
   or asks whether a point is in it reads its outline (`outlineOfZone`: 48 points). The gesture (`roundZone`): a
   click for the centre, the mouse moved away (the circle and its radius are drawn as it goes), a second click
-  to lay it, Esc to drop it; in the editor's Zone tool (« Round », between « Rectangle » and « Brush ») and in a
-  Scene seen from above (« Zone > Round zone »). Selected in the editor, a Zone that is not painted has two
+  to lay it, Esc to drop it; in the editor's Zone tool (« Round », between « Rectangle » and « Brush »). ⚠️ A
+  Scene's right-click menu no longer shows « Draw » nor « Zone » (they are hidden: Zones and Paths are made in
+  this editor), so its « Zone > Round zone » entry and the gesture behind it cannot be reached. Selected in the editor, a Zone that is not painted has two
   sliders, width and length (`resizeZone`): a circle becomes an oval. In 3D (`sheetOfZone3D`, scene3d.js) it is
   the rectangle's grid squeezed into the ellipse (at least 16 strips each way: 64 segments on the rim), draped
   on the relief like a rectangle; a raised or dug round Zone lifts its disc, not its box.
@@ -74,9 +75,10 @@ Added fields: an old file reads as it is.
   loop, where the plain spline knotted the rails), then walked in EQUAL steps (`evenLine`: 50 cm on a relief, 1 m
   on the flat; each rail is smoothed again where it is built, and uneven steps made it jog sideways). The flat
   strip gets points every 50 cm across and lies 3 cm up, so the ground does not come through it. The Path's colour, when it is not the
-  kind's default, tints the bed. Made from « Draw > Path > Railway / Tramway » in a Scene seen from above
-  (`startTraceTool(panel, 'rails', { railStyle })`) or from the terrain editor's Paths tool (two entries,
-  `SORTES_DE_RAILS`, one kind of Path); its window has a « Style » list in the width's place. Not drawn:
+  kind's default, tints the bed. Made from the terrain editor's Paths tool (two entries, « Railway » and « Tramway »,
+  `SORTES_DE_RAILS`, one kind of Path; a click per bend, then a held click, Enter or a right-click). ⚠️ The
+  entries « Draw > Path > Railway / Tramway » of a Scene's right-click menu
+  (`startTraceTool(panel, 'rails', { railStyle })`) cannot be reached: that menu no longer shows « Draw »; its window has a « Style » list in the width's place. Not drawn:
   overhead lines, platforms, points, level-crossing gates, narrow gauge.
 
 ## The rules that matter
