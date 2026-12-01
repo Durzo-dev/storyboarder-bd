@@ -14,6 +14,7 @@ import { box3FromObjectSkinAware3D } from './skinned-box-3d.js';
 import { intervalleDe } from './batiment-ouvertures.js';
 import { outsideOf } from './opening-trim.js';
 import { balconiesOf, balconyBoxes, boxesGeometry } from './balconies.js';
+import { timberOf, timberBoxes, orientedBoxesGeometry } from './timber-framing.js';
 import { formesDesPieces, dansLaFace, pointDansPolygone } from './batiment-pieces.js';
 import { formeDeLEscalier, tremieDeLEscalier } from './batiment-escaliers.js';
 import { niveauxTries, hauteurDesMursDuNiveau, epaisseurDuDessus, niveauDessous } from './batiment-niveaux.js';
@@ -175,6 +176,23 @@ function construireMenuiserie(T, mur, o, mats, exterieur = 1){
     if (o.type === 'porte') quincaillerie(boite, o, interieur, hi, epPanneau, mats);
   }
   return g;
+}
+
+/**
+ * THE TIMBER FRAMING of a building that carries `timber` (timber-framing.js, a trial): every beam of every
+ * facade in ONE mesh, in the wood's colour.
+ */
+function construireColombages(T, b, mats, niveaux, groupe){
+  const boites = timberBoxes(b, niveaux);
+  if (!boites.length) return;
+  const t = timberOf(b);
+  const g = orientedBoxesGeometry(boites), geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(g.positions, 3));
+  geo.setIndex(new T.BufferAttribute(g.indices, 1));
+  geo.computeVertexNormals();
+  const m = new T.Mesh(geo, mats.revetement ? mats.revetement({ texture: null, couleur: t.colour }, 'mur-ext') : mats.bois);
+  m.userData.colombages = boites.length;
+  groupe.add(m);
 }
 
 /**
@@ -433,6 +451,7 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
   });
   col.maillages().forEach(m => groupe.add(m));
   construireBalcons(T, b, mats, new Set(visibles.map(n => n.id)), groupe);
+  construireColombages(T, b, mats, new Set(visibles.map(n => n.id)), groupe);
   // #454g, LE SOL PERCÉ (dans les Cases et les Scènes) : sur l'emprise des sous-sols, au ras du Sol,
   // un MASQUE invisible qui marque le tampon de pochoir ; le Sol (rig3d.js) ne se dessine pas là où
   // il est marqué. Dessiné avant le Sol (renderOrder), sans couleur ni profondeur, ni ombre, ni

@@ -28,6 +28,7 @@ renderer only draw and relay gestures.
 | `src/batiment-ouvertures.js` | Doors, windows, bay windows, passages: placement and edits. |
 | `src/opening-trim.js` | PURE. An opening's trim: surround, shutters (none, open, closed), « Apply » to a level or the building. |
 | `src/balconies.js` | PURE. Balconies: single or running, where they run and join, their boxes; never on the ground floor. |
+| `src/timber-framing.js` | PURE, A TRIAL. Timber framing on the facades of a building that carries `timber`; nothing sets it yet. |
 | `src/batiment-escaliers.js` | Straight, L and U stairs: steps, stairwell, validity, snapping. |
 | `src/batiment-toits.js` | Roofs per level: covered shape, slopes, edges. |
 | `src/batiment-squelette.js` | The weighted straight skeleton, for roofs over L, T, U shapes. |
@@ -98,6 +99,18 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   THE WHOLE BUILDING (`boxesGeometry`): measured on a block of 4 levels with a balcony round each upper one,
   15 570 triangles more (19 510 against 3 940) and 5 ms more to build. Not drawn: loggias; a Character does not
   snap onto a balcony.
+- **Timber framing, ⚠️ A TRIAL** (`src/timber-framing.js`, pure): made to measure what half-timbered facades
+  cost before going on; NOTHING IN THE APPLICATION SETS IT (neither the editor nor an import, and `timber` is
+  not in the persisted format yet). A building that carries `timber` (`{ colour?, pattern?, groundFloor? }`;
+  patterns `'posts'`, `'braces'` by default, `'cross'`; the ground floor left bare unless asked) has each
+  facade of each level framed (`timberBoxes`): a sill and a plate, a post at each end and beside each opening,
+  a lintel over each opening and a rail under each window, posts so that no bay is wider than 1.5 m, and the
+  pattern in each solid bay of 60 cm or more. The beams are boxes 16 cm wide, 3.5 cm proud of the wall (their
+  back sunk 1.5 cm in: two sheets in one plane speckle), ⚠️ ONE MESH for the whole building
+  (`orientedBoxesGeometry`, wound outwards whichever way a wall turns; `construireColombages`). Measured on
+  Eguisheim replayed (82 buildings, all framed above the ground floor): 348 310 triangles bare, 487 414 with
+  posts (+40 %), 530 998 with braces (+52 %), 574 582 with crosses (+65 %); building them all takes 2 to 9 %
+  longer (about 400 ms bare, the measure moving by 15 % from one run to the next). Not treated: the gables.
 - **Rooms**: only the name, the `repere` (an inside point) and the finishes are kept; the shape is
   recomputed. `vide: true` makes a courtyard.
 - **Roofs**: one per level (`niveau.toit`, absent = flat): `{ type, pente, debord, sens, bordure,

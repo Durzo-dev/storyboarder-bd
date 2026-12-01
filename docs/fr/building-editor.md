@@ -28,6 +28,7 @@ que dessiner et relayer les gestes.
 | `src/batiment-ouvertures.js` | Portes, fenêtres, baies, passages : placement et retouches. |
 | `src/opening-trim.js` | PUR. L'habillage d'une ouverture : encadrement, volets (aucun, ouverts, fermés), « Appliquer » à un étage ou au bâtiment. |
 | `src/balconies.js` | PUR. Les balcons : individuel ou filant, où ils courent et se raccordent, leurs boîtes ; jamais au rez-de-chaussée. |
+| `src/timber-framing.js` | PUR, UN ESSAI. Les colombages sur les façades d'un bâtiment qui porte `timber` ; rien ne le pose encore. |
 | `src/batiment-escaliers.js` | Escaliers droits, en L, en U : marches, trémie, validité, aimantation. |
 | `src/batiment-toits.js` | Les toits par niveau : forme couverte, pans, bordures. |
 | `src/batiment-squelette.js` | Le squelette droit pondéré, pour les toits des formes en L, T, U. |
@@ -101,6 +102,20 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
   (`boxesGeometry`) : mesuré sur un immeuble de 4 niveaux avec un balcon autour de chaque étage, 15 570
   triangles de plus (19 510 contre 3 940) et 5 ms de plus à construire. Non dessinés : les loggias ; un
   Personnage ne s'aimante pas sur un balcon.
+- **Les colombages, ⚠️ UN ESSAI** (`src/timber-framing.js`, pur) : fait pour mesurer ce que coûtent des façades
+  à pans de bois avant d'aller plus loin ; RIEN DANS L'APPLICATION NE LES POSE (ni l'éditeur ni un import, et
+  `timber` n'est pas encore dans le format persisté). Un bâtiment qui porte `timber`
+  (`{ colour?, pattern?, groundFloor? }` ; motifs `'posts'`, `'braces'` par défaut, `'cross'` ; le
+  rez-de-chaussée laissé nu sauf demande) a chaque façade de chaque niveau charpentée (`timberBoxes`) : une
+  sablière basse et une haute, un poteau à chaque bout et de chaque côté de chaque ouverture, un linteau sur
+  chaque ouverture et une traverse sous chaque fenêtre, des poteaux pour qu'aucune travée ne dépasse 1,5 m, et
+  le motif dans chaque travée pleine de 60 cm ou plus. Les poutres sont des boîtes larges de 16 cm, en saillie
+  de 3,5 cm sur le mur (leur dos enfoncé de 1,5 cm : deux feuilles dans un même plan mouchettent), ⚠️ UN SEUL
+  MAILLAGE pour tout le bâtiment (`orientedBoxesGeometry`, enroulé vers l'extérieur quel que soit le sens du
+  mur ; `construireColombages`). Mesuré sur Eguisheim rejoué (82 bâtiments, tous charpentés au-dessus du
+  rez-de-chaussée) : 348 310 triangles nus, 487 414 avec poteaux (+40 %), 530 998 avec écharpes (+52 %),
+  574 582 avec croix (+65 %) ; les construire tous prend 2 à 9 % de plus (environ 400 ms nus, la mesure
+  bougeant de 15 % d'une passe à l'autre). Non traités : les pignons.
 - **Pièces** : seuls le nom, le `repere` (un point intérieur) et les revêtements sont gardés ; la forme
   se recalcule. `vide: true` fait une cour.
 - **Toits** : un par niveau (`niveau.toit`, absent = plat) : `{ type, pente, debord, sens, bordure,
