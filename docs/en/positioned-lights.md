@@ -59,6 +59,12 @@ and sphere enter it without extra code.
 A light's sheet shows a "Brightness" section (colour, intensity, range, shadow, sphere) and hides what
 means nothing for it (`dispositionFicheLumiere3D`, `CHAMPS_FICHE_LUMIERE`).
 
+The same `color` field is the TINT of a built-in object whose rig uses it (a car, a table, a parasol):
+its sheet shows a "Colour" field under the type list, drawn at once in the preview and written at
+"Save". `src/object-tint.js` (pure) lists those types; a test reads `src/rig3d.js` and keeps the list
+equal to what the rigs do. Walls and their openings use the colour too but get no field: their building
+dresses them.
+
 ## Cost
 
 Per frame, a source without a shadow costs almost nothing. The cost is at the **first encounter** of a

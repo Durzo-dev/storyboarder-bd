@@ -1,4 +1,5 @@
 import { sectionDuManuel } from './help-content.js';
+import { isTintedObjectType, tintOf } from './object-tint.js';
 import { morceauxSurlignes } from './manuel-recherche.js';
 /**
  * @file modals.js
@@ -138,6 +139,8 @@ const objectLightShadowCheckbox = document.getElementById('objectLightShadowChec
 // La visibilité de la sphère d'une Lumière, dans la section Aperçu 3D (#421c).
 const objectSphereVisibleCheckbox = document.getElementById('objectSphereVisibleCheckbox');
 const objectHeightField = document.getElementById('objectHeightField');
+const objectTintField = document.getElementById('objectTintField');
+const objectTintInput = document.getElementById('objectTintInput');
 const personaHeightField = document.getElementById('personaHeightField');
 const personaHeightInput = document.getElementById('personaHeightInput');
 const objectHeightInput = document.getElementById('objectHeightInput');
@@ -462,6 +465,22 @@ export function remplirChampHauteur3D(o, champ, input, pourcentage){
     ? o.realHeightFloor
     : hauteurDepuisPourcentage3D(pourcentage(o), baseRealH);
   input.value = arrondiCm3D(h);
+}
+
+/**
+ * The « Colour » field of the object window: shown for a type that takes a tint (the type list of the
+ * window decides, it can change while the window is open), filled with the object's tint at opening.
+ */
+export function showObjectTintField(){
+  objectTintField.style.display = isTintedObjectType(objectTypeSelect.value) ? '' : 'none';
+}
+export function fillObjectTintField(obj){
+  objectTintInput.value = tintOf(obj);
+  showObjectTintField();
+}
+/** The tint of the draft, when the field is shown; else null. */
+export function draftObjectTint(){
+  return objectTintField.style.display === 'none' ? null : objectTintInput.value;
 }
 
 export function updateObjectHeightField(o){
@@ -1409,6 +1428,7 @@ export function openObjectModal(obj, isNew){
   buildSkeletonPoseFieldUI(obj);
   buildStrayMeshFieldUI(obj);
   remplirSectionLuminosite3D(obj);
+  fillObjectTintField(obj);
   // ⚠️ EN DERNIER, APRÈS TOUTES LES BASCULES PAR TYPE. Voir la note de la fonction : appliquer la
   // disposition plus haut la ferait contredire par `remplirChampHauteur3D` ou `buildFigureFieldUI`,
   // en silence, selon l'ordre d'écriture de cette fonction.
@@ -1479,7 +1499,7 @@ export function refreshObjectPreview(){
     // doit la montrer AVANT d'enregistrer, comme il montre déjà la pose du brouillon. Lire
     // `S.modalTarget.color` revenait à peindre avec la valeur d'avant le réglage, et l'aperçu
     // paraissait mort. Signalé à l'usage.
-    color: estUneLumiere3D(S.modalTarget) ? objectLightColorInput.value : S.modalTarget.color,
+    color: estUneLumiere3D(S.modalTarget) ? objectLightColorInput.value : (draftObjectTint() || S.modalTarget.color),
     // Et son intensité, qui commande l'opacité du halo (#421f). Le brouillon là aussi : les deux
     // réglages visibles de la sphère doivent bouger ensemble sous le curseur.
     intensite: estUneLumiere3D(S.modalTarget)

@@ -62,6 +62,7 @@ import { placerMenuFlottant3D } from './ui-scale.js';
 import { delaiFermetureSousMenu3D, sousMenusAFermer3D } from './menu-timing.js';
 import { clicDeselectionne3D } from './deselection.js';
 import { champsLumierePosee3D, estUneLumiere3D, OBJ_TYPE_LUMIERE } from './light-source-3d.js';
+import { tintToSave } from './object-tint.js';
 import { setModelCacheCallbacks, clearModelCache, getLoadedModel, preloadModels } from './model-cache.js';
 import { setImageCacheCallbacks, preloadImagesFor, clearImageCache, getLoadedImage } from './image-cache.js';
 import {
@@ -213,7 +214,7 @@ import {
   updateLightIntensityDisplay3D,
   sliderDegToRotY, openPersonaModal, closeDescModal, refreshPersonaPreview,
   openObjectModal,
-  closeObjectModal, refreshObjectPreview, typeGouvernantLaFiche3D,
+  closeObjectModal, refreshObjectPreview, typeGouvernantLaFiche3D, showObjectTintField, draftObjectTint,
   updateWallFaceFieldForSelectedWall, openRoomModal, openBuildingModal, openTracéModal, openTerrainModal, teinteDuCarreDeTracé,
   setModalsCallbacks, applyRoomScaleFixed, moveJunctionToWorld,
   recomputeBuildWallBox2D, storeRoomGeometry, ecrireChoixEgares,
@@ -6894,6 +6895,7 @@ window.addEventListener('keydown', (e) => {
 // L'exception des Animaux tenait à une seule raison, écrite ici même : « pas de second écran ». Ils
 // en ont un depuis #401b. La raison a disparu, l'exception aussi.
 objectTypeSelect.addEventListener('change', () => {
+  showObjectTintField();
   objectModalTitle.textContent = libelleTypeObjet3D(objectTypeSelect.value, tr) || tr('Object', 'Objet');
   objectDoorField.style.display = (objectTypeSelect.value === 'porte_ouverte') ? '' : 'none';
   objectWindowField.style.display = (objectTypeSelect.value === 'fenetre_ouverte') ? '' : 'none';
@@ -7035,6 +7037,10 @@ objectModalSave.onclick = () => {
     // ⚠️ ET L'INTENSITÉ REVIENT D'UN POURCENTAGE : 100 % vaut 1,0, l'échelle du soleil, pour que les
     // deux réglages se comparent. La portée est en mètres, 0 signifiant « sans limite » au sens de
     // Three.js — pas « éteinte », cf. la mesure de #420f.
+    {
+      const tint = tintToSave(S.modalTarget, S.modalTarget.objType, draftObjectTint());
+      if (tint) S.modalTarget.color = tint;
+    }
     if (estUneLumiere3D(S.modalTarget)) {
       S.modalTarget.color = objectLightColorInput.value;
       S.modalTarget.intensite = Number(objectLightIntensityRange.value) / 100;
@@ -7235,7 +7241,7 @@ objectModal.addEventListener('input', (e) => {
   }
   // La couleur d'une Lumière se voit dans l'aperçu : il doit suivre le brouillon, pas l'Élément
   // enregistré (#421e, signalé à l'usage).
-  if (e.target.id === 'objectLightColorInput') refreshObjectPreview();
+  if (e.target.id === 'objectLightColorInput' || e.target.id === 'objectTintInput') refreshObjectPreview();
 });
 window.addEventListener('keydown', (e) => {
   if (!objectModal.classList.contains('hidden')) {

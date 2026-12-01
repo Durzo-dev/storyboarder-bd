@@ -2459,6 +2459,12 @@
           <option value="banc_eglise">Banc d'église</option>
           <option value="autel">Autel</option>
         </select>
+        <!-- The tint of a built-in object that takes one (src/object-tint.js). The label stays the
+             PREVIOUS sibling of the input: the translation finds it that way (src/i18n.js). -->
+        <div id="objectTintField" style="display:none">
+          <label class="modal-field-label">Couleur</label>
+          <input type="color" id="objectTintInput" value="#3E5FA8">
+        </div>
         <div id="objectMagnetWallField" style="display:none;">
           <label class="modal-field-label">Mur lié</label>
           <select id="objectMagnetWallSelect"></select>

@@ -814,6 +814,7 @@ export const I18N_PREV_LABEL = [
   ['objectNameInput', 'Name', 'Nom'],
   // Les trois réglages de la section « Luminosité » d'une Lumière (#421b).
   ['objectLightColorInput', 'Colour', 'Couleur'],
+  ['objectTintInput', 'Colour', 'Couleur'],
   ['objectLightIntensityRange', 'Intensity', 'Intensité'],
   // ⚠️ L'UNITÉ FAIT PARTIE DU LIBELLÉ, comme pour « Hauteur (m) » et « Diamètre de la sphère (m) ».
   // Sans elle, « 8,1 » ne dit pas s'il s'agit de mètres, de centimètres ou d'unités de scène — et

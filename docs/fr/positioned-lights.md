@@ -60,6 +60,12 @@ sphère d'une lumière y entrent sans code de plus.
 La fiche d'une lumière montre une section « Luminosité » (couleur, intensité, portée, ombre, sphère) et
 masque ce qui n'a pas de sens pour elle (`dispositionFicheLumiere3D`, `CHAMPS_FICHE_LUMIERE`).
 
+Le même champ `color` est la TEINTE d'un objet intégré dont le rig s'en sert (une voiture, une table, un
+parasol) : sa fiche montre un champ « Couleur » sous la liste des types, dessiné aussitôt dans l'aperçu et
+écrit à « Enregistrer ». `src/object-tint.js` (pur) liste ces types ; un test lit `src/rig3d.js` et tient
+la liste égale à ce que font les rigs. Les murs et leurs ouvertures se servent aussi de la couleur mais
+n'ont pas de champ : leur bâtiment les habille.
+
 ## Coût
 
 Par image, une source sans ombre ne coûte presque rien. Le coût est à la **première rencontre** d'un

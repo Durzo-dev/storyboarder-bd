@@ -315,6 +315,7 @@ export const CHAMPS_FICHE_LUMIERE = {
   objectWindowAngleField: false,
   objectEssenceField: false,       // l'essence d'un arbre (EZ-Tree) : une source n'en a pas
   objectVarianteField: false,
+  objectTintField: false,          // the tint of a built-in object: a light has its own colour, in « Luminosité »
   objectSizeField: true,           // l'enveloppe reste : elle porte la hauteur, ci-dessous
   objectHeightField: true,         // → « Diamètre de la sphère (m) »
   objectSizePercentField: false,   // le pourcentage, doublon de la hauteur : cf. ci-dessus
