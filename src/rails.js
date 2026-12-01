@@ -51,6 +51,58 @@ export function railStyleOf(o){
 /** The width of a track's bed (m): the Path's 3D width (what stands clear of it, its stroke on the plan). */
 export const railBedWidth = (styleId) => railStyle(styleId).width;
 
+/**
+ * A track's line SMOOTHED through its points (a centripetal Catmull-Rom spline: each span weighs by the square
+ * root of its length). The plain spline takes every point as one step: with points a metre or two apart between
+ * long legs (an OSM way has some, at a crossing) it swung into a loop there, knots in the rails (seen). This one
+ * never loops nor cusps within a span. `reach`: a point every `reach` metres at most. Two points: the line itself.
+ */
+export function smoothRailLine(pts, reach = 1){
+  if (!Array.isArray(pts)) return [];
+  const line = pts.filter((q, k) => k === 0 || Math.hypot(q.x - pts[k - 1].x, q.z - pts[k - 1].z) > 1e-6);
+  if (line.length < 3) return line;
+  const n = line.length;
+  const ext = [{ x: 2 * line[0].x - line[1].x, z: 2 * line[0].z - line[1].z }, ...line, { x: 2 * line[n - 1].x - line[n - 2].x, z: 2 * line[n - 1].z - line[n - 2].z }];
+  const knot = (a, b) => Math.sqrt(Math.hypot(b.x - a.x, b.z - a.z));
+  const mix = (a, b, ta, tb, t) => ({ x: (a.x * (tb - t) + b.x * (t - ta)) / (tb - ta), z: (a.z * (tb - t) + b.z * (t - ta)) / (tb - ta) });
+  const out = [];
+  for (let k = 1; k + 2 < ext.length; k++) {
+    const [p0, p1, p2, p3] = [ext[k - 1], ext[k], ext[k + 1], ext[k + 2]];
+    const t0 = 0, t1 = t0 + knot(p0, p1), t2 = t1 + knot(p1, p2), t3 = t2 + knot(p2, p3);
+    const steps = Math.max(1, Math.ceil(Math.hypot(p2.x - p1.x, p2.z - p1.z) / reach));
+    for (let s = 0; s < steps; s++) {
+      const t = t1 + (t2 - t1) * s / steps;
+      const a1 = mix(p0, p1, t0, t1, t), a2 = mix(p1, p2, t1, t2, t), a3 = mix(p2, p3, t2, t3, t);
+      const b1 = mix(a1, a2, t0, t2, t), b2 = mix(a2, a3, t1, t3, t);
+      out.push(s === 0 ? p1 : mix(b1, b2, t1, t2, t));
+    }
+  }
+  out.push(line[n - 1]);
+  return out;
+}
+
+/**
+ * A line walked again in EQUAL steps of `step` metres at most (its two ends kept). A line cut by adding points
+ * every `step` keeps a short leftover before each of its own points; smoothed again (each rail is), those uneven
+ * steps made the rails jog sideways (seen).
+ */
+export function evenLine(pts, step){
+  if (!Array.isArray(pts) || pts.length < 2 || !(step > 0)) return pts;
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  const total = at[at.length - 1];
+  if (total < 1e-9) return [pts[0], pts[pts.length - 1]];
+  const n = Math.max(1, Math.ceil(total / step - 1e-9)), out = [];
+  let k = 1;
+  for (let j = 0; j <= n; j++) {
+    const d = total * j / n;
+    while (k < pts.length - 1 && at[k] < d) k++;
+    const span = at[k] - at[k - 1], t = span > 0 ? (d - at[k - 1]) / span : 0;
+    out.push({ x: pts[k - 1].x + (pts[k].x - pts[k - 1].x) * t, z: pts[k - 1].z + (pts[k].z - pts[k - 1].z) * t });
+  }
+  return out;
+}
+
 /** The two rails' centre lines, from the track's centre line: [left, right] polylines. */
 export function railLines(pts){
   const d = (RAIL_GAUGE_M + RAIL_HEAD_M) / 2;

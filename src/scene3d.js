@@ -19,7 +19,7 @@ import { mursDevantMasques, mursDeDevant, versLaCameraDansLeBatiment, retenirMur
 import { estUnBatimentPlace } from './batiment-element.js';
 import { MARQUE_SOL_PERCE } from './batiment-3d.js';
 import { reliefPlat, signatureDuRelief, hauteurDuRelief, densifierLaLigne, aplanirSousLesEmprises, cutUnderRoads,
-  creuserLesRivieres, releverLesZones, profilFranchissant, hauteurSousLesRoutes, hauteurSousLeTronc, hauteurDeLaZone, PROFONDEUR_RIVIERE, EAU_SOUS_LA_BERGE, NIVEAU_EAU_PAR_DEFAUT } from './terrain-relief.js';
+  creuserLesRivieres, releverLesZones, profilFranchissant, hauteurSousLesRoutes, hauteurSurLesRoutes, hauteurSousLeTronc, hauteurDeLaZone, PROFONDEUR_RIVIERE, EAU_SOUS_LA_BERGE, NIVEAU_EAU_PAR_DEFAUT } from './terrain-relief.js';
 import { installerEau3D } from './ground-water-3d.js';
 import { trianglesDuMasque, trianglesDesZones, dansLeMasque, caseLaPlusProche } from './terrain-zone-pinceau.js';
 import { isRoundZone, outlineOfZone } from './terrain-plan.js';
@@ -28,7 +28,7 @@ import { niveauxTries } from './batiment-niveaux.js';
 import { formesDesPieces } from './batiment-pieces.js';
 import { sondeDebut, sondeFin, sondeCompter, sondeActive, sondeValeur } from './perf-probe.js';
 import { materiauDeTrace3D, grainDeTracePret3D, libererMateriauDeTrace3D } from './trace-textures-3d.js';
-import { railStyleOf, railStyle, sleeperLayout, sleepersGeometry, railLines, SLEEPER, RAIL_HEAD_M, RAIL_COLOUR, SLEEPER_COLOUR } from './rails.js';
+import { railStyleOf, railStyle, sleeperLayout, sleepersGeometry, railLines, smoothRailLine, evenLine, SLEEPER, RAIL_HEAD_M, RAIL_COLOUR, SLEEPER_COLOUR } from './rails.js';
 import { poserCiel3D, retirerCiel3D, abaissementDeLHorizon3D } from './sky-3d.js';
 import {
   BUILD_WALL_DEFAULT_HEIGHT, BUILD_WALL_THICKNESS_RATIO_3D, CAM_SMOOTH_EPS, CAM_SMOOTH_FACTOR, CAM_SMOOTH_FACTOR_PAN, PANEL_CAM_DEFAULT_DIST_3D, PANEL_CAM_REF_DIST_3D, PERSONA_REAL_HEIGHT_M,
@@ -1880,12 +1880,17 @@ export function buildMuretGroup3D(o, holes){
 /**
  * A track's centre line, smoothed once (the rails are offset from the SAME curve). On a relief `w` comes cut every
  * 50 cm (to follow the ground): smoothing THAT line rounds nothing, the bends stayed sharp (seen on a tram line);
- * the line as drawn is smoothed first, then cut. Null under two points.
+ * the line as drawn is smoothed first, then cut, in EQUAL steps (evenLine). Null under two points.
  */
 export function railCentreLine3D(o, w, onRelief = false){
-  const drawn = smoothTracéPath3D(onRelief && o.world && Array.isArray(o.world.pts) ? o.world.pts : w.pts, 8);
-  if (!drawn || drawn.length < 2) return null;
-  return onRelief ? densifierLaLigne(drawn, 0.5) : drawn;
+  if (!w || !Array.isArray(w.pts)) return null;
+  const asDrawn = onRelief && o.world && Array.isArray(o.world.pts) ? o.world.pts : w.pts;
+  if (asDrawn.length < 2) return null;
+  // Smoothed by the rails' own spline (smoothRailLine: no loop between close points), then walked in EQUAL
+  // steps: each rail is smoothed again where it is built, and uneven steps made it jog sideways (seen).
+  const drawn = smoothRailLine(asDrawn);
+  if (drawn.length < 2) return null;
+  return drawn.length === 2 && !onRelief ? drawn : evenLine(drawn, onRelief ? 0.5 : 1);
 }
 
 /**
@@ -2724,10 +2729,20 @@ function reliefEffectifCalcule3D(panel, page, sousLesBatiments = true){
   for (const o of lines) {
     const profile = profilFranchissant(flattened, densifierLaLigne(o.world.pts, 0.5));
     profiles.set(o.id, profile);
-    if (o.tracéType === 'route' || o.tracéType === 'rails') routes.push({ pts: o.world.pts, demi: (o.world.width || 4) / 2, profil: profile });
+    if (o.tracéType === 'route') routes.push({ pts: o.world.pts, demi: (o.world.width || 4) / 2, profil: profile });
     // The cut walks the line's own points: the profile, densified, gives the height (a walk over the
     // densified points visited every cell a dozen times).
     roads.push({ pts: o.world.pts, width: o.world.width || 4, profile });
+  }
+  // A track passes OVER the roads it crosses (hauteurSurLesRoutes), and is itself a road for the paths; the relief
+  // is cut under it at that same height.
+  const streets = routes.slice();
+  for (const o of lines) {
+    if (o.tracéType !== 'rails') continue;
+    const over = hauteurSurLesRoutes(profiles.get(o.id), streets);
+    profiles.set(o.id, over);
+    roads.find(r => r.pts === o.world.pts).profile = over;
+    routes.push({ pts: o.world.pts, demi: (o.world.width || 4) / 2, profil: over });
   }
   const cut = cutUnderRoads(flattened, roads);
   // A path passes UNDER the roads it crosses or runs along (hauteurSousLesRoutes): the road's edge cuts it.

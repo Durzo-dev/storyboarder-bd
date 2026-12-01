@@ -502,6 +502,37 @@ export function hauteurSousLesRoutes(profil, routes, { marge = 0.5, sous = 0.08 
 }
 
 /**
+ * A TRACK PASSES OVER THE ROADS IT CROSSES: a tram line runs through a street, its rails and its strip on top.
+ * Each line reads its height on its own centre line, so where a road bridges a hollow the track crosses, the road
+ * stood above it and cut it (seen on an imported tram line). Within a road's footprint (its half width, plus
+ * `marge`) the track is never lower than the road, and it comes back to its own height over `rampe` metres beyond. `routes`: [{ pts, demi, profil }]. Returns (x, z) → height. PURE.
+ */
+export function hauteurSurLesRoutes(profil, routes, { marge = 0.5, rampe = 4 } = {}){
+  if (!Array.isArray(routes) || !routes.length) return profil;
+  const loin = (r, x, z) => {
+    let d = Infinity;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2)) : 0;
+      d = Math.min(d, Math.hypot(x - (a.x + t * dx), z - (a.z + t * dz)));
+    }
+    return d;
+  };
+  return (x, z) => {
+    let h = profil(x, z);
+    const own = h;
+    for (const r of routes) {
+      // Full within the road, then eased back to its own height over `rampe` metres: no step at the road's edge.
+      const d = loin(r, x, z) - r.demi - marge;
+      if (d >= rampe) continue;
+      const t = d <= 0 ? 1 : 1 - d / rampe;
+      h = Math.max(h, own + (r.profil(x, z) - own) * t);
+    }
+    return h;
+  };
+}
+
+/**
  * Demandé (3 novembre 2026) : la PENTE d'une Zone. Sa hauteur en un point : `hauteur` (au centre), plus
  * la pente `penteDeg` (degrés) le long du sens `sensDeg` (degrés : 0 vers la droite du plan, 90 vers le
  * bas), tourné avec la Zone (`rotY`). Le centre garde sa hauteur ; un côté monte, l'autre descend. PUR.

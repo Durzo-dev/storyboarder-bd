@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { sourceSansCommentaires } from './helpers/source.mjs';
 import { RAIL_GAUGE_M, RAIL_HEAD_M, SLEEPER, RAIL_STYLES, RAIL_STYLE_DEFAULT, railStyle, railStyleOf, railBedWidth, railLines,
-  sleeperLayout, sleepersGeometry } from '../src/rails.js';
+  sleeperLayout, sleepersGeometry, smoothRailLine, evenLine } from '../src/rails.js';
 import { railStyleOfTags, pathKindOf, translateOsm } from '../src/osm-scene.js';
 import { pathObject } from '../src/real-place-import.js';
 import { TRACÉ_DEFAULTS } from '../src/constants.js';
@@ -20,6 +20,7 @@ import { LARGEUR_PAR_DEFAUT_M } from '../src/terrain-plan.js';
 import { OBSTACLE_PATHS } from '../src/placement-clearance.js';
 
 const { buildRailsGroup3D, railCentreLine3D } = await import('../src/scene3d.js');
+const { hauteurSurLesRoutes } = await import('../src/terrain-relief.js');
 const { nomDuTrace } = await import('../src/canvas-tools.js');
 const source = (f) => sourceSansCommentaires(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
 const straight = (len) => [{ x: 0, z: 0 }, { x: len, z: 0 }];
@@ -221,10 +222,54 @@ describe('menus and window', () => {
     assert.ok(line.every((q, i) => i === 0 || Math.hypot(q.x - line[i - 1].x, q.z - line[i - 1].z) <= 0.5 + 1e-6));
     assert.equal(railCentreLine3D(o, { pts: [{ x: 0, z: 0 }] }), null);
   });
+  test('points a metre apart do not knot the rails: a spline that weighs each span by its length', () => {
+    // An OSM tram way at a crossing: long legs, and three points within two metres of each other.
+    const pts = [{ x: 0, z: 0 }, { x: 0, z: 19 }, { x: 0.2, z: 20 }, { x: 0.6, z: 22 }, { x: 2, z: 40 }];
+    // The smoothed line passes through every point given, and two points stay a straight line.
+    const smooth = smoothRailLine(pts);
+    for (const q of pts) assert.ok(smooth.some(r => Math.hypot(r.x - q.x, r.z - q.z) < 1e-9), JSON.stringify(q));
+    assert.deepEqual(smoothRailLine(pts.slice(0, 2)), pts.slice(0, 2));
+    assert.deepEqual(smoothRailLine([pts[0], pts[0], pts[1]]), pts.slice(0, 2), 'a doubled point is one');
+    // The rails never run backwards: every step of the centre line goes on along z.
+    const o = { id: 't', tracéType: 'rails', railStyle: 'noye', world: { pts, width: railBedWidth('noye') } };
+    for (const onRelief of [false, true]) {
+      const line = railCentreLine3D(o, o.world, onRelief);
+      const back = line.filter((q, i) => i > 0 && q.z < line[i - 1].z - 1e-9).length;
+      assert.equal(back, 0, `${back} steps backwards (relief: ${onRelief})`);
+      for (const rail of railLines(line)) assert.equal(rail.filter((q, i) => i > 0 && q.z < rail[i - 1].z - 1e-9).length, 0, 'nor its rails');
+    }
+  });
+  test('a line walked again in equal steps: its ends kept, no short leftover', () => {
+    const line = evenLine([{ x: 0, z: 0 }, { x: 3.2, z: 0 }, { x: 3.2, z: 4.1 }], 0.5);
+    assert.deepEqual([line[0], line[line.length - 1]], [{ x: 0, z: 0 }, { x: 3.2, z: 4.1 }]);
+    const steps = line.slice(1).map((q, i) => Math.hypot(q.x - line[i].x, q.z - line[i].z));
+    // 7.3 m in 15 steps: each 0.487 m along the line (a little less across the corner).
+    assert.equal(line.length, 16);
+    assert.ok(Math.max(...steps) <= 0.5 + 1e-9 && Math.min(...steps) > 0.3, `steps from ${Math.min(...steps).toFixed(3)} to ${Math.max(...steps).toFixed(3)}`);
+    assert.deepEqual(evenLine([{ x: 0, z: 0 }], 0.5), [{ x: 0, z: 0 }]);
+  });
+  test('a track passes OVER the roads it crosses, with no step at their edge', () => {
+    // The track runs along x at height 0; a road 6 m wide crosses it at x = 20, bridging at height 1.
+    const own = () => 0, road = { pts: [{ x: 20, z: -30 }, { x: 20, z: 30 }], demi: 3, profil: () => 1 };
+    const h = hauteurSurLesRoutes(own, [road]);
+    assert.equal(h(20, 0), 1, 'on the road: the road\'s height');
+    assert.equal(h(23.4, 0), 1, 'to its edge and the margin');
+    assert.equal(h(40, 0), 0, 'far from it: its own');
+    const mid = h(25.5, 0);
+    assert.ok(mid > 0.3 && mid < 0.7, `eased between the two: ${mid}`);
+    let step = 0;
+    for (let x = 0; x < 40; x += 0.5) step = Math.max(step, Math.abs(h(x + 0.5, 0) - h(x, 0)));
+    assert.ok(step <= 0.13, `no step along the track: ${step.toFixed(3)} m in 50 cm`);
+    // A road LOWER than the track leaves it alone; without a road, the profile itself.
+    assert.equal(hauteurSurLesRoutes(() => 2, [road])(20, 0), 2);
+    assert.equal(hauteurSurLesRoutes(own, []), own);
+  });
   test('a track counts as a road for the relief and the crossings: cut under it, bridging, a path stops at its edge', () => {
     const scene = source('src/scene3d.js');
     assert.match(scene, /const lines = page\.objects\.filter\(o => o\.type === 'tracé' && o\.panelId === panel\.id && \(o\.tracéType === 'route' \|\| o\.tracéType === 'chemin' \|\| o\.tracéType === 'rails'\)/);
-    assert.match(scene, /if \(o\.tracéType === 'route' \|\| o\.tracéType === 'rails'\) routes\.push\(/);
+    // Over the streets it crosses, at a height the relief is cut to as well; then a road itself, for the paths.
+    assert.match(scene, /const over = hauteurSurLesRoutes\(profiles\.get\(o\.id\), streets\);\n\s*profiles\.set\(o\.id, over\);\n\s*roads\.find\(r => r\.pts === o\.world\.pts\)\.profile = over;\n\s*routes\.push\(\{ pts: o\.world\.pts, demi: \(o\.world\.width \|\| 4\) \/ 2, profil: over \}\);/);
+    assert.ok(scene.indexOf('const over = hauteurSurLesRoutes(') < scene.indexOf('const cut = cutUnderRoads(flattened, roads);'), 'before the relief is cut');
     // Draped with the same profile as the relief was cut with (else a path, bridging a hollow, lay over the rails).
     assert.match(scene, /else if \(o\.tracéType === 'route' \|\| o\.tracéType === 'chemin' \|\| o\.tracéType === 'rails'\) \{\n\s*const _profiles = _roadProfiles3D\.get\(_relief\);/);
   });
