@@ -10,6 +10,17 @@
 
 /** A step's rise when nothing gives their number (metres): a comfortable outdoor step. */
 export const STEP_RISE_M = 0.17;
+/**
+ * The highest a step may be (metres): steps are for people. A known number of steps that would make them higher
+ * (an OSM `step_count` of 5 for 2 m to climb) gives way: more steps are made.
+ */
+export const STEP_RISE_MAX_M = 0.18;
+/**
+ * The shortest going of a comfortable step (metres). With steps no higher than STEP_RISE_MAX_M, a flight steeper
+ * than about 35° has shorter ones: its line is too short for the height it climbs, and nothing but a longer line
+ * mends it. It is drawn all the same, and said (stairsProfile, `tooSteep`).
+ */
+export const STEP_GOING_MIN_M = 0.25;
 /** The width of a flight drawn or imported without one (metres). */
 export const STAIRS_WIDTH_M = 1.5;
 /** The most steps of one flight (a `step_count` beyond is a slip of the keyboard; a kilometre of slope is not a flight). */
@@ -30,6 +41,18 @@ const GROUND_MARGIN = 0.2;
 export function stepCountOf(value){
   const n = Number(value);
   return Number.isInteger(n) && n >= 1 && n <= STEPS_MAX ? n : null;
+}
+
+/**
+ * The number of steps of a flight that climbs `rise` metres: its known number, else one every STEP_RISE_M, and
+ * in both cases enough of them for none to be higher than STEP_RISE_MAX_M.
+ */
+export function stepsFor(rise, count = null){
+  const h = Math.abs(Number(rise)) || 0;
+  const wanted = stepCountOf(count) || Math.max(1, Math.round(h / STEP_RISE_M));
+  // (A hair under the quotient: 0.9 m in steps of 18 cm is 5 steps, not 6 for a rounding error.)
+  const needed = Math.ceil(h / STEP_RISE_MAX_M - 1e-9);
+  return Math.max(1, Math.min(STEPS_MAX, Math.max(wanted, needed)));
 }
 
 /** The line walked in equal steps of SAMPLE at most: [{ x, z, s, tx, tz }] (arc length, direction). */
@@ -71,7 +94,7 @@ export function stairTreads(pts, heightAt, { width = STAIRS_WIDTH_M, count = nul
   // Climbed from its low end: the treads are made going up, then given back in the line's order.
   const up = last >= first;
   const rise = Math.abs(last - first);
-  const n = stepCountOf(count) || Math.max(1, Math.min(STEPS_MAX, Math.round(rise / STEP_RISE_M)));
+  const n = stepsFor(rise, count);
   const treads = [];
   let before = -Infinity;
   for (let i = 0; i < n; i++) {
@@ -87,6 +110,22 @@ export function stairTreads(pts, heightAt, { width = STAIRS_WIDTH_M, count = nul
     treads.push({ from, to, y, low });
   }
   return up ? treads : treads.reverse();
+}
+
+/**
+ * WHAT A FLIGHT IS LIKE: `{ steps, rise, length, stepRise, going, tooSteep }` (metres): the height it climbs
+ * between its two ends, its length, the height and the going of one step. `tooSteep`: its steps are shorter
+ * than STEP_GOING_MIN_M (the line is too short for the height: to be drawn longer, or across the slope). A flight
+ * of one step (a flat ground) is never too steep. Null under two points.
+ */
+export function stairsProfile(pts, heightAt, { width = STAIRS_WIDTH_M, count = null } = {}){
+  const treads = stairTreads(pts, heightAt, { width, count });
+  if (!treads.length) return null;
+  const length = Math.max(...treads.map(t => t.to)) - Math.min(...treads.map(t => t.from));
+  const ys = treads.map(t => t.y);
+  const rise = Math.max(...ys) - Math.min(...ys), steps = treads.length;
+  const going = length / steps, stepRise = steps > 1 ? rise / (steps - 1) : 0;
+  return { steps, rise, length, stepRise, going, tooSteep: steps > 1 && going < STEP_GOING_MIN_M - 1e-9 };
 }
 
 /**

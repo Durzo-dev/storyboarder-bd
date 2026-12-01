@@ -131,6 +131,39 @@ test('the Paths tool offers « Escalier »: two clicks and Enter lay a flight of
   assert.deepEqual(flights, [['Escalier', 1.5, 2]]);
 });
 
+test('a flight of steps too steep to be walked is said under « Sélection »; one on the flat ground is not', async () => {
+  const hint = () => page.evaluate(() => { const h = document.querySelector('[data-role="stairsTooSteep"]'); return h && h.getBoundingClientRect().height > 0 ? h.textContent : null; });
+  // The flight laid above, on the flat ground: selected, nothing is said.
+  await page.locator('#terrainOutilSelection').click();
+  await page.mouse.click(...at(0.2, 0.61));
+  await settle(page, 400);
+  assert.equal(await hint(), null);
+  // A hill, with the Relief tool held in place, and a flight from the flat ground up its side.
+  await page.locator('#terrainOutilRelief').click();
+  await settle(page, 300);
+  for (let k = 0; k < 6; k++) await page.mouse.wheel(0, -100);
+  await page.mouse.move(...at(0.75, 0.9));
+  await page.mouse.down();
+  await settle(page, 3000);
+  await page.mouse.up();
+  await settle(page, 400);
+  await page.locator('#terrainOutilTrace').click();
+  await page.locator('#terrainSortesTrace button[data-valeur="escalier"]').click();
+  await page.mouse.click(...at(0.6, 0.9));
+  await settle(page, 200);
+  await page.mouse.click(...at(0.74, 0.9));
+  await settle(page, 200);
+  await page.keyboard.press('Enter');
+  await settle(page, 500);
+  await page.locator('#terrainOutilSelection').click();
+  await page.mouse.click(...at(0.67, 0.9));
+  await settle(page, 500);
+  const said = await hint();
+  assert.match(said || '', /^Pente trop forte pour un escalier \(\d+°, marches de \d+ cm de profondeur\) : allongez-le ou tracez-le en biais\.$/);
+  const degrees = Number(said.match(/\((\d+)°/)[1]);
+  assert.ok(degrees > 36 && degrees < 90, said);
+});
+
 test('nothing was thrown in the page', () => {
   assert.deepEqual(driven.errors, []);
 });

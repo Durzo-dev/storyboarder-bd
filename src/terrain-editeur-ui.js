@@ -25,6 +25,7 @@ import { rendreSceneVueLibre3D, figerLesTraces3D, ensureElementWorldPos3D, point
   tracéUpdateScreenPts } from './scene3d.js';
 import { nomDuTrace } from './canvas-tools.js';
 import { peindreLeMasque, mondeDuMasque, casesDuMasque, PAS_DE_ZONE } from './terrain-zone-pinceau.js';
+import { stairsProfile } from './stairs.js';
 import { hauteurDuRelief, peindreLeRelief, reliefValide, reliefPlat, signatureDuRelief, MODES_DU_PINCEAU,
   PROFONDEUR_RIVIERE, NIVEAU_EAU_PAR_DEFAUT } from './terrain-relief.js';
 import { TRACÉ_DEFAULTS } from './constants.js';
@@ -770,13 +771,40 @@ function reglagesDuChoisi(obj){
       return [l, c];
     }));
     boite.dataset.cle = cle;
+    boite._steep = null;   // gone with the children replaced
   }
+  // A flight of steps too steep to be walked (stairs.js, stairsProfile): said here, under its width. Its line is
+  // too short for the height it climbs: only drawing it longer, or across the slope, mends it.
+  const steep = tooSteepStairs(obj);
+  if (steep) {
+    const hint = document.createElement('p');
+    hint.className = 'empty-hint';
+    hint.dataset.role = 'stairsTooSteep';
+    hint.textContent = tr(`Too steep for steps (${steep.degrees}°, steps ${steep.goingCm} cm deep): draw it longer, or across the slope.`,
+      `Pente trop forte pour un escalier (${steep.degrees}°, marches de ${steep.goingCm} cm de profondeur) : allongez-le ou tracez-le en biais.`);
+    if (boite._steep) boite._steep.replaceWith(hint); else boite.appendChild(hint);
+    boite._steep = hint;
+  } else if (boite._steep) { boite._steep.remove(); boite._steep = null; }
   for (const c of boite.children || []) {
     if (!c._lire || document.activeElement === c) continue;
     if (c._afficher) { c._afficher(c._lire()); continue; }
     c.value = String(c._lire());
     c._valeur.textContent = String(c._lire()).replace('.', ',');
   }
+}
+
+/**
+ * A flight of steps too steep to be walked, on the Scene's relief: `{ degrees, goingCm }`, or null (another
+ * kind of Path, a flight that can be walked, a flat ground).
+ */
+function tooSteepStairs(obj){
+  const sc = T && laScene();
+  if (!sc || !obj || obj.tracéType !== 'escalier' || !obj.world || !Array.isArray(obj.world.pts)) return null;
+  const r = sc.panel.relief;
+  if (reliefPlat(r)) return null;
+  const p = stairsProfile(obj.world.pts, (x, z) => hauteurDuRelief(r, x, z), { width: obj.world.width, count: obj.stepCount });
+  if (!p || !p.tooSteep) return null;
+  return { degrees: Math.round(Math.atan2(p.rise, p.length) * 180 / Math.PI), goingCm: Math.round(p.going * 100) };
 }
 
 const normaliserDeg = (d) => ((Math.round(d) % 360) + 360) % 360;

@@ -9,7 +9,7 @@ import './helpers/render-stub.mjs';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stairTreads, stairsGeometry, stepCountOf, STEP_RISE_M, STAIRS_WIDTH_M, STEPS_MAX } from '../src/stairs.js';
+import { stairTreads, stairsGeometry, stairsProfile, stepsFor, stepCountOf, STEP_RISE_M, STEP_RISE_MAX_M, STEP_GOING_MIN_M, STAIRS_WIDTH_M, STEPS_MAX } from '../src/stairs.js';
 import { pathKindOf, translateOsm } from '../src/osm-scene.js';
 import { pathObject } from '../src/real-place-import.js';
 import { TRACÉ_DEFAULTS } from '../src/constants.js';
@@ -20,8 +20,9 @@ const { buildStairsMesh3D } = await import('../src/scene3d.js');
 const source = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 
-// A slope along x: 1 m up every 2 m (26.6°), flat across.
+// A slope along x: 1 m up every 2 m (26.6°), flat across; and a gentle one, 1 m up over the 6 m of the line.
 const slope = (x) => x / 2;
+const gentle = (x) => x / 6;
 const line = [{ x: 0, z: 0 }, { x: 6, z: 0 }];
 
 describe('the number of steps', () => {
@@ -36,8 +37,9 @@ describe('the number of steps', () => {
   test('without one, the rise gives it: a step every 17 cm of height', () => {
     // 3 m to climb: 18 steps (3 / 0.17 = 17.6).
     assert.equal(stairTreads(line, slope).length, 18);
-    // A known number wins.
-    assert.equal(stairTreads(line, slope, { count: 5 }).length, 5);
+    // A known number wins, as long as its steps are no higher than 18 cm: 1 m in 6 steps, yes.
+    assert.equal(stairTreads(line, gentle, { count: 6 }).length, 6);
+    assert.equal(stairTreads(line, gentle, { count: 20 }).length, 20, 'more steps than needed: kept');
     // Nothing to climb: one slab.
     assert.equal(stairTreads(line, () => 0).length, 1);
     assert.deepEqual(stairTreads([], slope), []);
@@ -45,8 +47,79 @@ describe('the number of steps', () => {
   });
 });
 
+describe('steps are for people: none higher than 18 cm', () => {
+  test('a known number that would make them higher gives way: more steps are made', () => {
+    assert.equal(STEP_RISE_MAX_M, 0.18);
+    // 2 m to climb: OSM says 5 steps (40 cm each): 12 are made (2 / 0.18 = 11.1).
+    assert.equal(stepsFor(2, 5), 12);
+    assert.equal(stepsFor(2, 12), 12);
+    assert.equal(stepsFor(2, 30), 30, 'more than needed: the known number');
+    // Without a number: one every 17 cm, which is under the limit already.
+    assert.equal(stepsFor(2), 12);
+    // Steps of 18 cm exactly: 1.08 m is 6 of them and 0.54 m is 3, not one more for a rounding error
+    // (1.08 / 0.18 is 6.000000000000001 in floating point).
+    assert.equal(stepsFor(1.08, 6), 6);
+    assert.equal(stepsFor(0.54, 3), 3);
+    assert.equal(stepsFor(0), 1);
+    assert.equal(stepsFor(-2, 5), 12, 'going down: the same');
+    assert.equal(stepsFor(1000), STEPS_MAX);
+    assert.equal(stepsFor(NaN), 1);
+  });
+
+  test('on the ground: whatever the number given, no step of the flight is higher than 18 cm', () => {
+    for (const count of [null, 1, 3, 5, 40]) {
+      const treads = stairTreads(line, slope, { count });   // 3 m to climb
+      const rises = treads.slice(1).map((t, i) => t.y - treads[i].y);
+      assert.ok(Math.max(...rises) <= STEP_RISE_MAX_M + 1e-6, `count ${count}: a step of ${Math.max(...rises).toFixed(3)} m`);
+    }
+    assert.equal(stairTreads(line, slope, { count: 5 }).length, 17, '3 m: 17 steps, not the 5 asked');
+  });
+});
+
+describe('a flight too steep to be walked is said', () => {
+  test('its profile: its steps, the height it climbs, its length, the height and the going of one step', () => {
+    const p = stairsProfile(line, slope);   // 3 m over 6 m: 26.6°
+    assert.equal(p.steps, 18);
+    assert.ok(near(p.length, 6));
+    assert.ok(near(p.going, 6 / 18));
+    assert.ok(Math.abs(p.rise - 3 * 17 / 18) < 0.15, `between its first and last tread: ${p.rise}`);
+    assert.ok(p.stepRise > 0.15 && p.stepRise <= STEP_RISE_MAX_M);
+    assert.equal(p.tooSteep, false, '33 cm of going: walked');
+    assert.equal(stairsProfile([], slope), null);
+  });
+
+  test('steeper than about 35°, its steps are shorter than 25 cm: too steep; a flat ground never is', () => {
+    assert.equal(STEP_GOING_MIN_M, 0.25);
+    const at = (deg) => stairsProfile(line, (x) => x * Math.tan(deg * Math.PI / 180));
+    assert.equal(at(30).tooSteep, false);
+    assert.equal(at(33).tooSteep, false, `33°: ${at(33).going.toFixed(3)} m of going`);
+    assert.equal(at(38).tooSteep, true, `38°: ${at(38).going.toFixed(3)} m of going`);
+    assert.equal(at(63).tooSteep, true, 'the hill of the first screenshots: 9 cm of going');
+    assert.ok(at(63).going < 0.1);
+    assert.equal(stairsProfile(line, () => 0).tooSteep, false);
+    // A slab 20 cm long on a flat ground: one step, shorter than 25 cm, and still nothing to climb.
+    assert.equal(stairsProfile([{ x: 0, z: 0 }, { x: 0.2, z: 0 }], () => 0).tooSteep, false);
+    // A number of steps given does not hide it: the steps needed for 18 cm are made, and counted.
+    assert.equal(stairsProfile(line, (x) => x * 2, { count: 3 }).tooSteep, true);
+  });
+
+  test('the terrain editor says so under « Sélection », for a flight of steps on a relief, and only then', () => {
+    const ui = source('src/terrain-editeur-ui.js');
+    const has = (text) => assert.ok(ui.includes(text), text);
+    has("if (!sc || !obj || obj.tracéType !== 'escalier' || !obj.world || !Array.isArray(obj.world.pts)) return null;");
+    has('if (reliefPlat(r)) return null;');
+    has('if (!p || !p.tooSteep) return null;');
+    has('Pente trop forte pour un escalier (${steep.degrees}°, marches de ${steep.goingCm} cm de profondeur) : allongez-le ou tracez-le en biais.');
+    has('Too steep for steps (${steep.degrees}°, steps ${steep.goingCm} cm deep): draw it longer, or across the slope.');
+    // Taken off when it no longer holds, and not kept across the settings rebuilt.
+    has('} else if (boite._steep) { boite._steep.remove(); boite._steep = null; }');
+    has('boite.dataset.cle = cle;\n    boite._steep = null;');
+  });
+});
+
 describe('the treads', () => {
   test('equal goings all along the line, each tread flat and above all the ground under it', () => {
+    const slope = gentle;   // 6 steps of 1 m: 17 cm each
     const treads = stairTreads(line, slope, { count: 6 });
     assert.deepEqual(treads.map(t => [Math.round(t.from * 1000) / 1000, Math.round(t.to * 1000) / 1000]), [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]]);
     treads.forEach((t, i) => {
@@ -58,7 +131,7 @@ describe('the treads', () => {
   });
 
   test('drawn downhill, the same flight: its treads go down, and the line\'s order is kept', () => {
-    const up = stairTreads(line, slope, { count: 6 }), down = stairTreads([line[1], line[0]], slope, { count: 6 });
+    const up = stairTreads(line, gentle, { count: 6 }), down = stairTreads([line[1], line[0]], gentle, { count: 6 });
     assert.deepEqual(down.map(t => Math.round(t.y * 1000)), up.map(t => Math.round(t.y * 1000)).reverse());
     assert.ok(down.every((t, i) => !i || t.from >= down[i - 1].to - 1e-9), 'in the order of the line');
   });
@@ -66,7 +139,7 @@ describe('the treads', () => {
   test('a hollow on the way does not make a step go back down', () => {
     // Up 1 m, down 40 cm, up again.
     const bumpy = (x) => (x < 2 ? x / 2 : x < 3 ? 1 - (x - 2) * 0.4 : 0.6 + (x - 3) * 0.8);
-    const treads = stairTreads(line, bumpy, { count: 12 });
+    const treads = stairTreads(line, bumpy, { count: 20 });
     assert.ok(treads.every((t, i) => !i || t.y >= treads[i - 1].y), JSON.stringify(treads.map(t => +t.y.toFixed(2))));
   });
 
@@ -80,6 +153,7 @@ describe('the treads', () => {
 
 describe('the triangles', () => {
   test('each tread is a block as wide as the flight: its top flat at the tread\'s height, its sides under its lowest ground', () => {
+    const slope = (x) => x / 12;   // 50 cm to climb: 3 steps of 17 cm
     const { positions, treads } = stairsGeometry(line, slope, { width: 2, count: 3 });
     assert.equal(treads, 3);
     // Each tread 2 m long: 8 cuts of 25 cm, each a top and two sides (3 quads), and two risers: 26 quads, 52 triangles.

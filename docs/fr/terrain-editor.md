@@ -64,13 +64,17 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   (`repetitionDuSol3D` : `repeat` tuiles sur `GROUND_PLANE_SIZE_3D`), comme le sol d'une pièce, et son relief s'il en a un.
 - **Tracé `escalier`** (une volée de marches, `src/stairs.js`, pur) : `world.pts`, `world.width` (1,5 m sauf réglage),
   `stepCount` quand son nombre de marches est connu (un import). Dessiné en MARCHES À PLAT qui montent le relief
-  sous sa ligne (`stairTreads`) : la hauteur à gravir donne le nombre de marches (une tous les `STEP_RISE_M`,
-  17 cm) sauf si `stepCount` le donne, les marches se partagent la ligne en girons égaux, et chacune se tient
+  sous sa ligne (`stairTreads`) : la hauteur à gravir donne le nombre de marches (`stepsFor` : une tous les `STEP_RISE_M`,
+  17 cm, ou `stepCount`, et dans les deux cas assez pour qu'aucune ne dépasse `STEP_RISE_MAX_M`, 18 cm : un
+  escalier est fait pour des gens), les marches se partagent la ligne en girons égaux, et chacune se tient
   au sol le plus haut sous elle, lu sur toute la largeur de la volée et un peu au-delà de ses bouts, pour que
   le sol ne perce jamais une marche ; une marche n'est jamais plus basse que la précédente. Un seul maillage
   (`stairsGeometry`, `buildStairsMesh3D` dans scene3d.js), de la couleur du Tracé, construit aux hauteurs du
   relief et JAMAIS drapé (drapées, ses marches pencheraient). Sur un sol plat il n'y a rien à gravir : la volée
-  est une dalle. Créé par l'outil Tracés de l'éditeur (« Escalier », entre « Trottoir » et « Voie ferrée »),
+  est une dalle. Une volée plus raide que 35° environ a des marches plus courtes que `STEP_GOING_MIN_M` (25 cm) :
+  sa ligne est trop courte pour la hauteur à gravir. Elle est dessinée quand même, et l'éditeur le dit dans
+  « Sélection » (`stairsProfile`, `tooSteep` : « Pente trop forte pour un escalier… allongez-le ou tracez-le en
+  biais »). Créé par l'outil Tracés de l'éditeur (« Escalier », entre « Trottoir » et « Voie ferrée »),
   avec une largeur.
 - **Tracé `riviere`** : `world.pts`, `world.width`, `profondeur`.
 - **Tracé `trottoir`** : `world.pts`, `world.width` (2 m par défaut) ; dessiné en dalle de `TROTTOIR_BORDURE_M` (0,14 m) de haut, sa bordure des deux côtés, dans le grain béton du Sol, plus clair.

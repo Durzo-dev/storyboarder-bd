@@ -61,12 +61,16 @@ Added fields: an old file reads as it is.
   a room's floor, and its relief when it has one.
 - **`escalier` path** (a flight of steps, `src/stairs.js`, pure): `world.pts`, `world.width` (1.5 m unless set),
   `stepCount` when its number of steps is known (an import). Drawn as FLAT TREADS going up the relief under its
-  line (`stairTreads`): the height to climb gives the number of steps (one every `STEP_RISE_M`, 17 cm) unless
-  `stepCount` does, the steps share the line in equal goings, and each tread stands at the highest ground under
+  line (`stairTreads`): the height to climb gives the number of steps (`stepsFor`: one every `STEP_RISE_M`, 17 cm, or
+  `stepCount`, and in both cases enough of them for none to be higher than `STEP_RISE_MAX_M`, 18 cm: steps are for
+  people), the steps share the line in equal goings, and each tread stands at the highest ground under
   it, read all across the flight and a little beyond its ends, so the ground never comes through a step; a tread
   never stands lower than the one before. One mesh (`stairsGeometry`, `buildStairsMesh3D` in scene3d.js), in
   the Path's colour, built at the relief's heights and NEVER draped (draped, its treads would slope). On a flat
-  ground there is nothing to climb: the flight is one slab. Made from the editor's Paths tool (« Steps »,
+  ground there is nothing to climb: the flight is one slab. A flight steeper than about 35° has steps shorter than
+  `STEP_GOING_MIN_M` (25 cm): its line is too short for the height it climbs. It is drawn all the same, and the
+  editor says so under « Selection » (`stairsProfile`, `tooSteep`: « Too steep for steps… draw it longer, or across
+  the slope »). Made from the editor's Paths tool (« Steps »,
   between « Pavement » and « Railway »), with a width.
 - **`riviere` path**: `world.pts`, `world.width`, `profondeur`.
 - **`trottoir` path**: `world.pts`, `world.width` (2 m by default); drawn as a slab `TROTTOIR_BORDURE_M` (0.14 m) high, its kerb on both sides, in the Ground's concrete grain, lighter.
