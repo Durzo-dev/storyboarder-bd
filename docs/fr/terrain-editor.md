@@ -69,8 +69,12 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   `buildRailsGroup3D` (scene3d.js) : la ligne d'axe est lissée une fois et les deux rails décalés de cette même
   courbe (`railLines`), toutes les traverses forment UN SEUL maillage (`sleepersGeometry` : un kilomètre fait
   1 667 traverses, 20 004 triangles, construits en quelques millisecondes), puis l'ensemble est posé sur le
-  relief comme tout Tracé ; sur un relief, la bande à plat reçoit des points tous les 50 cm en travers et se
-  tient 3 cm plus haut, pour que le sol ne la traverse pas. La couleur du Tracé, quand ce n'est pas celle par
+  relief COMME UNE ROUTE : le relief est taillé dessous, elle franchit les creux avec le même profil, et un
+  chemin qui la croise s'arrête à son bord (posée comme un Tracé ordinaire, un chemin franchissant un creux
+  passait par-dessus les rails et les coupait). Sur un relief, la ligne telle que tracée est lissée d'abord et
+  découpée tous les 50 cm ensuite (`railCentreLine3D` : lisser la ligne découpée n'arrondissait rien, les
+  virages restaient anguleux), et la bande à plat reçoit des points tous les 50 cm en travers et se tient 3 cm
+  plus haut, pour que le sol ne la traverse pas. La couleur du Tracé, quand ce n'est pas celle par
   défaut du genre, teinte le lit. Créé par « Tracer > Chemin > Voie ferrée / Tramway » dans une Scène vue de
   dessus (`startTraceTool(panel, 'rails', { railStyle })`) ou par l'outil Tracés de l'éditeur de terrain (deux
   entrées, `SORTES_DE_RAILS`, un seul genre de Tracé) ; sa fenêtre a une liste « Style » à la place de la

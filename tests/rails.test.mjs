@@ -19,7 +19,7 @@ import { TRACÉ_DEFAULTS } from '../src/constants.js';
 import { LARGEUR_PAR_DEFAUT_M } from '../src/terrain-plan.js';
 import { OBSTACLE_PATHS } from '../src/placement-clearance.js';
 
-const { buildRailsGroup3D } = await import('../src/scene3d.js');
+const { buildRailsGroup3D, railCentreLine3D } = await import('../src/scene3d.js');
 const { nomDuTrace } = await import('../src/canvas-tools.js');
 const source = (f) => sourceSansCommentaires(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
 const straight = (len) => [{ x: 0, z: 0 }, { x: len, z: 0 }];
@@ -202,6 +202,31 @@ describe('menus and window', () => {
     assert.ok(modals.includes("document.getElementById('tracéRailStyleField').style.display = obj.tracéType === 'rails' ? '' : 'none';"));
     assert.match(modals, /const _largeur = \(obj\.tracéType === 'route' \|\| obj\.tracéType === 'chemin' \|\| obj\.tracéType === 'trottoir'\)/, 'no width field for a track');
     assert.ok(events.includes('_t.railStyle = _style;') && events.includes('_t.world.width = railBedWidth(_style);'));
+  });
+  test('on a relief a bend stays round: the line as drawn is smoothed, THEN cut every 50 cm', () => {
+    // A right angle. On a relief the caller hands the line cut every 50 cm: smoothing that one rounds nothing.
+    const pts = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }];
+    const cut = [];
+    for (let x = 0; x <= 10; x += 0.5) cut.push({ x, z: 0 });
+    for (let z = 0.5; z <= 10; z += 0.5) cut.push({ x: 10, z });
+    // How far the centre line leaves the two straight legs (a smoothed bend swings off them; a line smoothed
+    // AFTER being cut every 50 cm hugs them, its corner sharp).
+    const off = (line) => Math.max(...line.map(q => Math.min(Math.hypot(q.x - Math.max(0, Math.min(10, q.x)), q.z), Math.hypot(q.x - 10, q.z - Math.max(0, Math.min(10, q.z))))));
+    const o = { id: 't', tracéType: 'rails', railStyle: 'noye', world: { pts, width: railBedWidth('noye') } };
+    const flat = off(railCentreLine3D(o, o.world)), relief = off(railCentreLine3D(o, { ...o.world, pts: cut }, true));
+    assert.ok(flat > 0.3, `a smoothed bend leaves its legs: ${flat.toFixed(2)} m`);
+    assert.ok(Math.abs(relief - flat) < 0.05, `the same bend on a relief (${relief.toFixed(2)} m) as on the flat (${flat.toFixed(2)} m)`);
+    // And it is cut for the ground: no segment over 50 cm.
+    const line = railCentreLine3D(o, { ...o.world, pts: cut }, true);
+    assert.ok(line.every((q, i) => i === 0 || Math.hypot(q.x - line[i - 1].x, q.z - line[i - 1].z) <= 0.5 + 1e-6));
+    assert.equal(railCentreLine3D(o, { pts: [{ x: 0, z: 0 }] }), null);
+  });
+  test('a track counts as a road for the relief and the crossings: cut under it, bridging, a path stops at its edge', () => {
+    const scene = source('src/scene3d.js');
+    assert.match(scene, /const lines = page\.objects\.filter\(o => o\.type === 'tracé' && o\.panelId === panel\.id && \(o\.tracéType === 'route' \|\| o\.tracéType === 'chemin' \|\| o\.tracéType === 'rails'\)/);
+    assert.match(scene, /if \(o\.tracéType === 'route' \|\| o\.tracéType === 'rails'\) routes\.push\(/);
+    // Draped with the same profile as the relief was cut with (else a path, bridging a hollow, lay over the rails).
+    assert.match(scene, /else if \(o\.tracéType === 'route' \|\| o\.tracéType === 'chemin' \|\| o\.tracéType === 'rails'\) \{\n\s*const _profiles = _roadProfiles3D\.get\(_relief\);/);
   });
   test('the style is part of what redraws a track', () => {
     assert.equal(source('src/scene3d.js').match(/rs: o\.railStyle \|\| null/g).length, 2, 'the Path\'s mesh and the Panel\'s picture');

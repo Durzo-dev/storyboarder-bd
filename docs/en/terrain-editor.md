@@ -65,8 +65,11 @@ Added fields: an old file reads as it is.
   2.6 m paved strip; `gazon`, the same in a strip of grass. Drawn by `buildRailsGroup3D` (scene3d.js): the
   centre line is smoothed once and the two rails offset from that same curve (`railLines`), all the sleepers
   are ONE mesh (`sleepersGeometry`: a kilometre is 1 667 sleepers, 20 004 triangles, built in a few
-  milliseconds), then the whole is laid on the relief like any Path; on a relief the flat strip gets points every
-  50 cm across and lies 3 cm up, so the ground does not come through it. The Path's colour, when it is not the
+  milliseconds), then the whole is laid on the relief AS A ROAD IS: the relief is cut under it, it bridges the
+  hollows with the same profile, and a path that crosses it stops at its edge (laid like a plain Path, a path
+  bridging a hollow lay over the rails and cut them). On a relief the line as drawn is smoothed first and cut
+  every 50 cm after (`railCentreLine3D`: smoothing the cut line rounded nothing, the bends stayed sharp), and the
+  flat strip gets points every 50 cm across and lies 3 cm up, so the ground does not come through it. The Path's colour, when it is not the
   kind's default, tints the bed. Made from « Draw > Path > Railway / Tramway » in a Scene seen from above
   (`startTraceTool(panel, 'rails', { railStyle })`) or from the terrain editor's Paths tool (two entries,
   `SORTES_DE_RAILS`, one kind of Path); its window has a « Style » list in the width's place. Not drawn:

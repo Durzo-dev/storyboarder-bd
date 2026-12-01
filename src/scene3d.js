@@ -1878,6 +1878,17 @@ export function buildMuretGroup3D(o, holes){
 }
 
 /**
+ * A track's centre line, smoothed once (the rails are offset from the SAME curve). On a relief `w` comes cut every
+ * 50 cm (to follow the ground): smoothing THAT line rounds nothing, the bends stayed sharp (seen on a tram line);
+ * the line as drawn is smoothed first, then cut. Null under two points.
+ */
+export function railCentreLine3D(o, w, onRelief = false){
+  const drawn = smoothTracéPath3D(onRelief && o.world && Array.isArray(o.world.pts) ? o.world.pts : w.pts, 8);
+  if (!drawn || drawn.length < 2) return null;
+  return onRelief ? densifierLaLigne(drawn, 0.5) : drawn;
+}
+
+/**
  * A TRACK (rails.js decides: the style, where the sleepers and the rails go). Built flat at the Ground's height,
  * then laid on the relief with the other Paths (draperSurLeRelief3D):
  *   - the bed: a slab of ballast (its style's height), or a flat strip (paved, or grass) drawn on the ground;
@@ -1888,8 +1899,8 @@ export function buildMuretGroup3D(o, holes){
 export function buildRailsGroup3D(o, w, onRelief = false){
   const id = railStyleOf(o), st = railStyle(id);
   // Smoothed once, here: the rails are offset from the SAME curve, so the gauge holds in the bends.
-  const centre = smoothTracéPath3D(w.pts, 8);
-  if (!centre || centre.length < 2) return null;
+  const centre = railCentreLine3D(o, w, onRelief);
+  if (!centre) return null;
   const group = new THREE.Group();
   const y = GROUND_Y_DEFAULT_3D;
   const bedColour = o.color && o.color !== TRACÉ_DEFAULTS.rails.color ? o.color : st.colour;
@@ -2702,7 +2713,9 @@ function reliefEffectifCalcule3D(panel, page, sousLesBatiments = true){
   // the relief is cut under them (cutUnderRoads); the drape keeps that same profile (_roadProfiles3D).
   // Kept while neither the relief nor the lines change: the cut costs about 15 ms per kilometre of road,
   // and this runs on every render (every frame of a camera move).
-  const lines = page.objects.filter(o => o.type === 'tracé' && o.panelId === panel.id && (o.tracéType === 'route' || o.tracéType === 'chemin')
+  // A track (rails) counts as a road here: the relief is cut under it, it bridges the hollows, and a path that
+  // crosses it stops at its edge (drawn over it, a path cut the rails: seen on a tram line).
+  const lines = page.objects.filter(o => o.type === 'tracé' && o.panelId === panel.id && (o.tracéType === 'route' || o.tracéType === 'chemin' || o.tracéType === 'rails')
     && o.world && Array.isArray(o.world.pts) && o.world.pts.length >= 2);
   const key = `${signatureDuRelief(flattened)}|${JSON.stringify(lines.map(o => [o.id, o.world.width, o.world.pts]))}`;
   const kept = _cutReliefs3D.get(panel.id);
@@ -2711,7 +2724,7 @@ function reliefEffectifCalcule3D(panel, page, sousLesBatiments = true){
   for (const o of lines) {
     const profile = profilFranchissant(flattened, densifierLaLigne(o.world.pts, 0.5));
     profiles.set(o.id, profile);
-    if (o.tracéType === 'route') routes.push({ pts: o.world.pts, demi: (o.world.width || 4) / 2, profil: profile });
+    if (o.tracéType === 'route' || o.tracéType === 'rails') routes.push({ pts: o.world.pts, demi: (o.world.width || 4) / 2, profil: profile });
     // The cut walks the line's own points: the profile, densified, gives the height (a walk over the
     // densified points visited every cell a dozen times).
     roads.push({ pts: o.world.pts, width: o.world.width || 4, profile });
@@ -3776,7 +3789,7 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
       // relief d'AVANT son lit (sinon elle coulerait au fond, sous la berge).
       if (o.tracéType === 'riviere') { draperSurLeRelief3D(group, panel.relief); group.position.y = -EAU_SOUS_LA_BERGE; }
       // Une route ou un chemin franchit les creux au lieu de s'y enfoncer (demandé) : son profil est rempli.
-      else if (o.tracéType === 'route' || o.tracéType === 'chemin') {
+      else if (o.tracéType === 'route' || o.tracéType === 'chemin' || o.tracéType === 'rails') {
         const _profiles = _roadProfiles3D.get(_relief);
         draperSurLeRelief3D(group, _relief, reliefPlat(_relief) ? null : ((_profiles && _profiles.get(o.id)) || profilFranchissant(_relief, w.pts)));
       }
