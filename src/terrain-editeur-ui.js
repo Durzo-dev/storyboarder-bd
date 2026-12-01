@@ -20,7 +20,7 @@
  */
 import { S, tr, newId } from './state.js';
 import { contenuDuPlan, cadrageDuPlan, versLePlan, zoomerLePlan, pasDeLaGrille, versLeMonde,
-  zoneEntre, traceDePoints, deplacerLeMonde, sousLePoint, tournerLaZone, LARGEUR_PAR_DEFAUT_M, roundZone, resizeZone } from './terrain-plan.js';
+  zoneEntre, traceDePoints, deplacerLeMonde, sousLePoint, tournerLaZone, LARGEUR_PAR_DEFAUT_M, roundZone, resizeZone, scaleZone, isRoundZone } from './terrain-plan.js';
 import { rendreSceneVueLibre3D, figerLesTraces3D, ensureElementWorldPos3D, pointDuBatimentPlace3D, panelCamBasis3D, getCamOrbitWorld,
   tracéUpdateScreenPts } from './scene3d.js';
 import { nomDuTrace } from './canvas-tools.js';
@@ -109,7 +109,9 @@ export function ouvrirEditeurDeTerrain(sceneId, { choisi = null } = {}){
     // #462c : le pinceau du relief (réglages gardés pendant la session), le coup en cours, le survol.
     pinceau: { ...T_PINCEAU }, coup: null, survol: null,
     // L'état de départ (remis si l'on quitte sans valider), l'historique de l'éditeur.
-    origine: null, historique: [], refaire: [] };
+    origine: null, historique: [], refaire: [],
+    // The last notch of the wheel on a round Zone (its id, its time): one undo step for a whole turn.
+    molette: { id: null, t: 0 } };
   const sc = laScene();
   if (!sc) { T = null; return false; }
   T.origine = etatDuTerrain(sc);
@@ -320,6 +322,14 @@ function choisirOutil(outil){
   $('terrainPlan').classList.toggle('outil-mur', outil !== 'selection');
   majContenu();
   redessiner();
+}
+
+/** A pause longer than this (ms) between two notches of the wheel makes two gestures: two undo steps. */
+const WHEEL_GESTURE_MS = 600;
+/** The ROUND Zone selected (the wheel changes its size), or null. */
+function rondeChoisie(){
+  const o = terrainChoisi();
+  return o && o.tracéType === 'terrain' && isRoundZone(o.world) ? o : null;
 }
 
 /** L'objet de la Scène (Zone ou Tracé) choisi, ou null. */
@@ -570,7 +580,7 @@ export function rafraichirEditeurDeTerrain(){
 // ── Le menu ───────────────────────────────────────────────────────────────────────────────────
 
 /** Les commandes, selon l'outil (une action par ligne). */
-export function commandesDuTerrain(trad = tr, outil = 'selection', choisi = false){
+export function commandesDuTerrain(trad = tr, outil = 'selection', choisi = false, ronde = false){
   const l = [];
   if (outil === 'zone') {
     l.push(trad('Rectangle: drag to draw a zone. Brush: drag to paint one (a selected painted zone grows; Shift: erase).',
@@ -590,6 +600,7 @@ export function commandesDuTerrain(trad = tr, outil = 'selection', choisi = fals
     l.push(trad('Click a zone or path: select it; drag: move it; Del: delete it.', 'Clic sur une Zone ou un Tracé : le choisir ; glisser : le déplacer ; Suppr : le supprimer.'));
     l.push(trad('Elements are only pointed out here.', 'Les Éléments ne sont que désignés ici.'));
   }
+  if (ronde) l.push(trad('Round zone selected: wheel = its size, Ctrl + wheel = zoom.', 'Zone ronde choisie : molette = sa taille, Ctrl + molette = zoom.'));
   if (choisi) l.push(trad('Esc or a click on empty ground: back to the scene menu.', 'Échap ou un clic dans le vide : retour au menu de la Scène.'));
   l.push(trad('V selection · Z zone · T paths · R relief.', 'V sélection · Z zone · T tracés · R relief.'));
   l.push(trad('Wheel: zoom · right drag: move the view.', 'Molette : zoomer · glisser droit : déplacer la vue.'));
@@ -841,7 +852,7 @@ function majContenu(){
   if (!sc) return;
   T.formes = contenuDuPlan(sc.page, sc.panel, outilsDuPlan(sc.panel)).filter(f => f.id !== ID_APERCU_TRACE);
   if (T.choisi && !T.formes.some(f => f.id === T.choisi)) T.choisi = null;   // annulé, supprimé
-  $('terrainAide').textContent = commandesDuTerrain(tr, T.outil, !!terrainChoisi()).join('\n');
+  $('terrainAide').textContent = commandesDuTerrain(tr, T.outil, !!terrainChoisi(), T.outil === 'selection' && !!rondeChoisie()).join('\n');
   // Le Tracé à poser (outil Tracés).
   $('terrainSecTrace').hidden = T.outil !== 'trace';
   if (T.outil === 'trace') {
@@ -1383,6 +1394,18 @@ export function initEditeurDeTerrain(){
           r.epaisseur = Math.max(0.02, Math.min(2, Math.round((actuelle + sens * 0.02) * 100) / 100));
         } else if (MURETS.includes(s0)) r.hauteur = Math.max(0.2, Math.min(5, Math.round(((r.hauteur || def.wallHeight || 0.5) + sens * 0.05) * 100) / 100));
         if (AVEC_LARGEUR.includes(s0) || MURETS.includes(s0)) { majContenu(); redessiner(); return; }
+      }
+      // Asked: a ROUND Zone selected, the wheel changes its size (a circle stays a circle); Ctrl + wheel zooms.
+      // One undo step for a whole turn of the wheel (its notches less than WHEEL_GESTURE_MS apart).
+      const ronde = T.outil === 'selection' ? rondeChoisie() : null;
+      if (ronde) {
+        if (T.molette.id !== ronde.id || Date.now() - T.molette.t > WHEEL_GESTURE_MS) retenirPourAnnuler();
+        ronde.world = scaleZone(ronde.world, sens);
+        apresModification(ronde);
+        // Timed AFTER the redraw: the pause between two notches is what counts, not the time the plan and its
+        // 3D preview took to follow (on a slow machine every notch was its own step).
+        T.molette = { id: ronde.id, t: Date.now() };
+        return;
       }
       if (T.outil === 'zone' && T.sorteZone === 'pinceau') {
         T.pinceauZone = T_PINCEAU_ZONE.rayon = Math.max(0.5, Math.min(20, T.pinceauZone + sens * 0.5));

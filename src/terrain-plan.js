@@ -169,6 +169,24 @@ export function resizeZone(w, width, length){
   return { ...w, w: nw, h: nh, corners: cornersOfBox(w.cx, w.cz, nw, nh, w.rotY || 0) };
 }
 
+/** One notch of the wheel on a round Zone: a tenth more, or less. */
+export const ZONE_WHEEL_STEP = 1.1;
+/** The largest side the wheel gives a Zone (metres): the sliders' own limit. */
+export const COTE_MAX_DE_ZONE = 400;
+
+/**
+ * A Zone's `world` GROWN OR SHRUNK by the wheel (`notches`: +1 a notch larger, −1 smaller), its width and length
+ * together: a circle stays a circle, an oval keeps its proportions. Between COTE_MIN_DE_ZONE and COTE_MAX_DE_ZONE
+ * on its longer side; a painted Zone is left as it is.
+ */
+export function scaleZone(w, notches){
+  if (!w || !fini(notches) || !notches || !(w.w > 0) || !(w.h > 0)) return w;
+  const long = Math.max(w.w, w.h), short = Math.min(w.w, w.h);
+  // The factor is held where a side would pass a limit, so that the proportions never change.
+  const f = Math.max(COTE_MIN_DE_ZONE / short, Math.min(COTE_MAX_DE_ZONE / long, Math.pow(ZONE_WHEEL_STEP, notches)));
+  return resizeZone(w, w.w * f, w.h * f);
+}
+
 /**
  * The outline of a Zone that is not painted: a round Zone's ellipse as `n` points, a rectangle's four corners.
  */

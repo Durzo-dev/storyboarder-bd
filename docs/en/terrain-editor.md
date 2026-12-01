@@ -32,7 +32,10 @@ Added fields: an old file reads as it is.
   to lay it, Esc to drop it; in the editor's Zone tool (« Round », between « Rectangle » and « Brush »). ⚠️ A
   Scene's right-click menu no longer shows « Draw » nor « Zone » (they are hidden: Zones and Paths are made in
   this editor), so its « Zone > Round zone » entry and the gesture behind it cannot be reached. Selected in the editor, a Zone that is not painted has two
-  sliders, width and length (`resizeZone`): a circle becomes an oval. In 3D (`sheetOfZone3D`, scene3d.js) it is
+  sliders, width and length (`resizeZone`): a circle becomes an oval. On a ROUND Zone selected, the wheel changes
+  its size, a tenth a notch, width and length together (`scaleZone`: a circle stays one, an oval keeps its
+  proportions, held between the smallest and the largest side), and Ctrl + wheel zooms the plan; the notches of
+  one turn of the wheel (no pause over `WHEEL_GESTURE_MS` between two, timed after the redraw) are one undo step. In 3D (`sheetOfZone3D`, scene3d.js) it is
   the rectangle's grid squeezed into the ellipse (at least 16 strips each way: 64 segments on the rim), draped
   on the relief like a rectangle; a raised or dug round Zone lifts its disc, not its box.
 - **An imported Zone's exact outline** (`src/zone-outline.js`, pure): `world.outline` (`[[x, z]…]`, metres,

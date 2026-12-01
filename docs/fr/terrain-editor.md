@@ -34,7 +34,10 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   ni « Zone » (masqués : les Zones et les Tracés se font dans cet éditeur) : son entrée « Zone > Zone ronde » et
   le geste qu'elle lance ne sont pas atteignables.
   Choisie dans l'éditeur, une Zone non peinte a deux curseurs, largeur et longueur (`resizeZone`) : un cercle
-  devient un ovale. En 3D (`sheetOfZone3D`, scene3d.js), c'est la grille du rectangle resserrée dans l'ellipse
+  devient un ovale. Sur une Zone RONDE choisie, la molette change sa taille, d'un dixième par cran, largeur et
+  longueur ensemble (`scaleZone` : un cercle reste un cercle, un ovale garde ses proportions, tenu entre le plus
+  petit et le plus grand côté), et Ctrl + molette zoome le plan ; les crans d'un même tour de molette (pas de
+  pause de plus de `WHEEL_GESTURE_MS` entre deux, mesurée après le redessin) font une seule étape d'annulation. En 3D (`sheetOfZone3D`, scene3d.js), c'est la grille du rectangle resserrée dans l'ellipse
   (au moins 16 bandes dans chaque sens : 64 segments au bord), drapée sur le relief comme un rectangle ; une
   Zone ronde relevée ou creusée soulève son disque, pas sa boîte.
 - **Le contour exact d'une Zone importée** (`src/zone-outline.js`, pur) : `world.outline` (`[[x, z]…]`, en

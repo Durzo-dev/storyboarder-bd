@@ -11,7 +11,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sourceSansCommentaires } from './helpers/source.mjs';
-import { roundZone, resizeZone, outlineOfZone, isRoundZone, roundRing, contenuDuPlan, sousLePoint, tournerLaZone, deplacerLeMonde,
+import { roundZone, resizeZone, scaleZone, ZONE_WHEEL_STEP, COTE_MAX_DE_ZONE, outlineOfZone, isRoundZone, roundRing, contenuDuPlan, sousLePoint, tournerLaZone, deplacerLeMonde,
   ZONE_SHAPE_ROUND, ROUND_OUTLINE_POINTS, ROUND_RING_TOLERANCE, ROUND_RING_MIN_POINTS, COTE_MIN_DE_ZONE } from '../src/terrain-plan.js';
 import { translateOsm } from '../src/osm-scene.js';
 import { S } from '../src/state.js';
@@ -37,6 +37,45 @@ describe('a round Zone: a centre and two radii, no grid', () => {
     assert.equal(roundZone({ x: 0, z: 0 }, { x: COTE_MIN_DE_ZONE / 2 - 0.01, z: 0 }), null);
     assert.ok(roundZone({ x: 0, z: 0 }, { x: COTE_MIN_DE_ZONE / 2, z: 0 }));
     assert.equal(roundZone({ x: NaN, z: 0 }, { x: 1, z: 0 }), null);
+  });
+  test('the wheel grows or shrinks it, width and length together: a circle stays one, an oval keeps its proportions', () => {
+    const w = roundZone({ x: 3, z: -2 }, { x: 8, z: -2 });   // 10 m across
+    const up = scaleZone(w, 1), down = scaleZone(w, -1);
+    assert.ok(near(up.w, 11) && near(up.h, 11), 'a notch: a tenth more');
+    assert.ok(near(down.w, 10 / 1.1) && near(down.h, 10 / 1.1), 'a notch back: a tenth less');
+    assert.deepEqual([up.cx, up.cz, up.shape], [3, -2, 'round'], 'its centre and shape are kept');
+    assert.ok(near(scaleZone(scaleZone(w, 1), -1).w, 10), 'a notch and back: the same size');
+    const xs = up.corners.map(p => p.x);
+    assert.ok(near(Math.max(...xs) - Math.min(...xs), 11), 'its box follows');
+    const oval = scaleZone(resizeZone(w, 20, 5), 1);
+    assert.ok(near(oval.w / oval.h, 4), 'an oval keeps its proportions');
+    // The limits hold the WHOLE Zone: its proportions are kept at the smallest and at the largest.
+    const tiny = scaleZone(resizeZone(w, 2, 0.5), -5);
+    assert.ok(near(tiny.h, COTE_MIN_DE_ZONE) && near(tiny.w / tiny.h, 4), JSON.stringify([tiny.w, tiny.h]));
+    const huge = scaleZone(resizeZone(w, 390, 100), 5);
+    assert.ok(near(huge.w, COTE_MAX_DE_ZONE) && near(huge.w / huge.h, 3.9), JSON.stringify([huge.w, huge.h]));
+    // Nothing to do: no notch, a painted Zone, a broken value.
+    assert.equal(scaleZone(w, 0), w);
+    const painted = { cx: 0, cz: 0, w: 4, h: 4, masque: { plein: '1' } };
+    assert.equal(scaleZone(painted, 1), painted);
+    assert.equal(scaleZone(w, NaN), w);
+    assert.equal(scaleZone(null, 1), null);
+    assert.equal(ZONE_WHEEL_STEP, 1.1);
+  });
+  test('in the editor: the wheel on a ROUND Zone selected changes its size, one undo step a turn; Ctrl + wheel zooms', () => {
+    const ui = readFileSync(new URL('../src/terrain-editeur-ui.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    // Only a round Zone, only with the Selection tool, and never with Ctrl (the zoom).
+    assert.match(ui, /return o && o\.tracéType === 'terrain' && isRoundZone\(o\.world\) \? o : null;/);
+    const wheel = ui.slice(ui.indexOf("plan.addEventListener('wheel'"), ui.indexOf("plan.addEventListener('contextmenu'"));
+    const plain = wheel.slice(wheel.indexOf('if (!e.ctrlKey && !e.metaKey) {'), wheel.indexOf('T.vue = zoomerLePlan('));
+    assert.match(plain, /const ronde = T\.outil === 'selection' \? rondeChoisie\(\) : null;\n\s*if \(ronde\) \{/);
+    assert.match(plain, /if \(T\.molette\.id !== ronde\.id \|\| Date\.now\(\) - T\.molette\.t > WHEEL_GESTURE_MS\) retenirPourAnnuler\(\);\n\s*ronde\.world = scaleZone\(ronde\.world, sens\);\n\s*apresModification\(ronde\);/);
+    // The gesture is timed after the redraw (the pause counts, not the drawing).
+    assert.ok(plain.indexOf('apresModification(ronde);') < plain.indexOf('T.molette = { id: ronde.id, t: Date.now() };'));
+    // The editor says so when one is selected, in both languages.
+    assert.match(U.commandesDuTerrain((en, fr) => fr, 'selection', true, true).join('\n'), /Zone ronde choisie : molette = sa taille, Ctrl \+ molette = zoom\./);
+    assert.match(U.commandesDuTerrain((en) => en, 'selection', true, true).join('\n'), /Round zone selected: wheel = its size, Ctrl \+ wheel = zoom\./);
+    assert.doesNotMatch(U.commandesDuTerrain((en, fr) => fr, 'selection', true, false).join('\n'), /Zone ronde choisie/);
   });
   test('resized, it becomes an oval; its centre, turn and shape are kept, its box follows', () => {
     const w = tournerLaZone(roundZone({ x: 0, z: 0 }, { x: 5, z: 0 }), Math.PI / 2);
