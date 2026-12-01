@@ -56,6 +56,7 @@ import { cadrageOriente3D, orbite3D, zoom3D, positionCamera3D, deplacement3D } f
 import { construireBatiment3D, materiauxBatiment3D } from './batiment-3d.js';
 import { carreDeTexture } from './textures-store-ui.js';
 import { normaliserRevetement, peintureDuRevetement } from './batiment-revetements.js';
+import { trimOf, trimFields, applyTrim, takesSurround, takesShutters, SHUTTER_STATES } from './opening-trim.js';
 import { sectionDroitePliee, memoriserSectionDroite } from './section-memory.js';
 import { icone } from './icones.js';
 import { ajouterMeuble, meubleSous, aimanterMeuble, tournerMeuble, echelonnerMeuble, supprimerMeuble, empreinteDuMeuble, fichiersDesMeubles,
@@ -377,11 +378,11 @@ function remplirPanneau(){
   if (E.outil === 'ouverture') formulaireOuverture($('batimentReglagesOuverture'), E.reglagesOuverture, (c) => {
     E.reglagesOuverture = c.type && c.type !== E.reglagesOuverture.type ? { ...reglagesParDefaut(c.type), sens: E.reglagesOuverture.sens, charniere: E.reglagesOuverture.charniere } : { ...E.reglagesOuverture, ...c };
     remplirPanneau(); dessinerPlan();
-  });
+  }, null, appliquerLHabillage);
   if (ouv) formulaireOuverture($('batimentFormOuverture'), ouv, (c) => retoucherOuverture(ouv.id, c), (c) => {
     const r = essayerOuverture(E.batiment, ouv.id, c);
     return r.erreur ? { erreur: refusOuverture(r.erreur) } : { ...r, note: noteDeDeplacement(r.deplacement, tr('the opening', 'l\'ouverture')) };
-  });
+  }, appliquerLHabillage);
 }
 
 // ── Les revêtements (#454d avec #446e) ───────────────────────────────────────────────────────────
@@ -1314,10 +1315,72 @@ function retoucherOuverture(id, changements){
 }
 
 /**
+ * « Apply » of an opening's trim (opening-trim.js): the trim given to every opening of the facade, on the
+ * current level or in the whole building, in ONE undo step. Nothing changed: no step taken.
+ */
+function appliquerLHabillage(trim, toutLeBatiment){
+  const niveauId = toutLeBatiment ? null : E.niveauId;
+  if (!applyTrim(JSON.parse(JSON.stringify(E.batiment)), trim, niveauId)) return;
+  modifier(b => applyTrim(b, trim, niveauId));
+}
+
+/**
+ * THE TRIM of an opening (opening-trim.js), the last sub-section of its form: a surround and its colour
+ * (windows and doors), the shutters (none, open, closed) and their colour (windows), then « Apply » to the
+ * level or to the whole building. Null for an opening that takes none (a bay, a passage).
+ */
+function sectionHabillage(v, changer, appliquer){
+  if (!takesSurround(v.type) && !takesShutters(v.type)) return null;
+  const trim = trimOf(v);
+  const ecrire = (plus) => changer(trimFields({ ...trim, ...plus }, v.type));
+  const couleur = (valeur, titre, quoi, actif) => {
+    const c = document.createElement('input');
+    c.type = 'color'; c.className = 'batiment-revetement-couleur'; c.value = valeur; c.title = titre; c.setAttribute('aria-label', titre);
+    c.disabled = !actif; c.dataset.cle = quoi;
+    // The colour is written when the picker closes: one undo step for one choice.
+    c.addEventListener('change', () => ecrire({ [quoi]: c.value }));
+    return c;
+  };
+  const contenu = [];
+  if (takesSurround(v.type)) {
+    const l = document.createElement('label'); l.className = 'modal-checkbox-line';
+    const c = document.createElement('input'); c.type = 'checkbox'; c.checked = trim.surround; c.dataset.cle = 'surround';
+    c.addEventListener('change', () => ecrire({ surround: c.checked }));
+    l.append(c, document.createTextNode(' ' + tr('Surround', 'Encadrement')));
+    contenu.push(l, couleur(trim.surroundColour, tr('Colour of the surround', 'Couleur de l\'encadrement'), 'surroundColour', trim.surround));
+  }
+  if (takesShutters(v.type)) {
+    const noms = { none: tr('None', 'Aucun'), open: tr('Open', 'Ouverts'), closed: tr('Closed', 'Fermés') };
+    const t = document.createElement('span'); t.className = 'batiment-habillage-titre'; t.textContent = tr('Shutters', 'Volets');
+    const d = document.createElement('div'); d.className = 'choix';
+    for (const etat of SHUTTER_STATES) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = noms[etat]; b.dataset.valeur = etat;
+      b.classList.toggle('actif', trim.shutters === etat);
+      b.onclick = () => ecrire({ shutters: etat });
+      d.appendChild(b);
+    }
+    contenu.push(t, d, couleur(trim.shutterColour, tr('Colour of the shutters', 'Couleur des volets'), 'shutterColour', trim.shutters !== 'none'));
+  }
+  if (appliquer) {
+    const t = document.createElement('span'); t.className = 'batiment-habillage-titre'; t.textContent = tr('Apply', 'Appliquer');
+    const d = document.createElement('div'); d.className = 'choix';
+    for (const [tout, nom, bulle] of [[false, tr('To this level', 'À cet étage'), tr('Give this trim to every window and door of this level\'s facade', 'Donner cet habillage à toutes les fenêtres et portes de la façade de cet étage')],
+      [true, tr('To the whole building', 'À tout le bâtiment'), tr('Give this trim to every window and door of the building\'s facades', 'Donner cet habillage à toutes les fenêtres et portes des façades du bâtiment')]]) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = nom; b.title = bulle; b.dataset.valeur = tout ? 'building' : 'level';
+      b.onclick = () => appliquer(trim, tout);
+      d.appendChild(b);
+    }
+    contenu.push(t, d);
+  }
+  return sousSection(tr('Trim', 'Habillage'), ...contenu);
+}
+
+/**
  * Le formulaire d'une ouverture (#454a-3c), construit dans `conteneur` : le type, les dimensions en
  * centimètres, les battants, coulissante, vitrée. `changer(partiel)` reçoit chaque modification.
+ * `appliquer(trim, wholeBuilding)`: the « Apply » of its trim (sectionHabillage).
  */
-function formulaireOuverture(conteneur, v, changer, essayer = null){
+function formulaireOuverture(conteneur, v, changer, essayer = null, appliquer = null){
   // `essayer(changements)` (une ouverture posée) : comme pour les escaliers, `{ erreur }` (éteint, la
   // raison en infobulle ; une valeur refusée revient et le dit) ou `{ changements, note }` (l'ouverture
   // glisse sur son mur à la place libre la plus proche si le choix l'exige, l'infobulle le dit).
@@ -1409,6 +1472,7 @@ function formulaireOuverture(conteneur, v, changer, essayer = null){
     sens,
     sousSection(tr('Dimensions', 'Dimensions'),
       champ(tr('Width', 'Largeur'), v.largeur, 'largeur'), champ(tr('Height', 'Hauteur'), v.hauteur, 'hauteur'), bas),
+    sectionHabillage(v, changer, appliquer),
   ].filter(Boolean));
 }
 

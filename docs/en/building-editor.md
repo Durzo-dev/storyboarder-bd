@@ -26,6 +26,7 @@ renderer only draw and relay gestures.
 | `src/batiment-geometrie.js` | Wall shapes including junctions (mitres), and their cutting at openings. |
 | `src/batiment-pieces.js` | Rooms, derived from the walls (faces of the graph), islands, courtyards. |
 | `src/batiment-ouvertures.js` | Doors, windows, bay windows, passages: placement and edits. |
+| `src/opening-trim.js` | PURE. An opening's trim: surround, shutters (none, open, closed), « Apply » to a level or the building. |
 | `src/batiment-escaliers.js` | Straight, L and U stairs: steps, stairwell, validity, snapping. |
 | `src/batiment-toits.js` | Roofs per level: covered shape, slopes, edges. |
 | `src/batiment-squelette.js` | The weighted straight skeleton, for roofs over L, T, U shapes. |
@@ -54,7 +55,7 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   niveaux:    [{ id, nom, elevation, hauteur, dalle, toit? }]
   murs:       [{ id, niveauId, a:{x,z}, b:{x,z}, epaisseur, hauteurPropre?, revetement? }]
   ouvertures: [{ id, murId, type, le, y, largeur, hauteur, battants, coulissant, vitre, sens,
-                 charniere, dessus, encadrement?, volets?, couleurVolets? }]
+                 charniere, dessus, encadrement?, volets?, voletsFermes?, couleurVolets? }]
   escaliers:  [{ id, niveauId, type, depart:{x,z}, angle, largeur, sens, contremarches, rampe }]
   pieces:     [{ id, niveauId, nom, repere, vide?, murs?, sol?, plafond? }]
   elements:   [{ id, niveauId, modelFile, nom, x, z, rotY, echelle, dims, base, colle?, y? }]
@@ -66,9 +67,18 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   stays at 0, basements have a negative elevation.
 - **Walls**: one wall per level; two walls only touch at their ends.
 - **Openings**: attached to a wall; `le` is the fraction of the wall's length where their centre falls,
-  `y` the sill height. Types: `porte`, `fenetre`, `baie`, `passage`. Optional, set by a realistic real place
-  (not in the editor yet): `encadrement` (a stone surround's colour), `volets` and `couleurVolets` (a
-  window's shutters, opened flat against the wall); drawn on the outside face, the side with no room.
+  `y` the sill height. Types: `porte`, `fenetre`, `baie`, `passage`.
+- **An opening's trim** (`src/opening-trim.js`, pure): what dresses it on the facade. A surround (windows and
+  doors): `encadrement`, `true` or its colour. Shutters (windows): `volets` (it has some), `voletsFermes`
+  (they are closed, the two leaves over the glass; else opened flat against the wall, beside the window),
+  `couleurVolets`. `trimOf(o)` reads them (`{ surround, surroundColour, shutters: 'none' | 'open' | 'closed',
+  shutterColour }`), `trimFields(trim, type)` writes them, every one, so that a trim taken off is taken off. A
+  realistic real place sets them too. Drawn on the outside face, the side with no room (`outsideOf`: the same
+  question for the drawing and for « Apply »). In the editor: the « Trim » sub-section, the last of an opening's
+  form, at both moments (the opening to lay, the opening chosen): a « Surround » box and its colour, « Shutters:
+  None / Open / Closed » and their colour, then « Apply: To this level / To the whole building »
+  (`applyTrim`): every window and door of the facades takes what its type can have (a door: the surround); a
+  door between two rooms, a bay and a passage are left; one undo step, none when nothing would change.
 - **Rooms**: only the name, the `repere` (an inside point) and the finishes are kept; the shape is
   recomputed. `vide: true` makes a courtyard.
 - **Roofs**: one per level (`niveau.toit`, absent = flat): `{ type, pente, debord, sens, bordure,

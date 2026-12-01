@@ -12,6 +12,7 @@
 import { polygonesDesMurs, morceauxDuMur } from './batiment-geometrie.js';
 import { box3FromObjectSkinAware3D } from './skinned-box-3d.js';
 import { intervalleDe } from './batiment-ouvertures.js';
+import { outsideOf } from './opening-trim.js';
 import { formesDesPieces, dansLaFace, pointDansPolygone } from './batiment-pieces.js';
 import { formeDeLEscalier, tremieDeLEscalier } from './batiment-escaliers.js';
 import { niveauxTries, hauteurDesMursDuNiveau, epaisseurDuDessus, niveauDessous } from './batiment-niveaux.js';
@@ -148,7 +149,12 @@ function construireMenuiserie(T, mur, o, mats, exterieur = 1){
   }
   if (o.volets && o.type === 'fenetre') {
     const volet = peinture(o.couleurVolets || '#5d7a8c', mats.bois);
-    for (const cote of [-1, 1]) boite(w / 2, h, 0.03, cote * (w / 2 + bord + w / 4 + 0.01), h / 2, face + exterieur * 0.03, volet);
+    // Open: each leaf flat against the wall, beside the window. Closed (`voletsFermes`): the two leaves over
+    // the glass, a thin gap between them.
+    for (const cote of [-1, 1]) {
+      if (o.voletsFermes) boite(w / 2 - 0.005, h, 0.03, cote * w / 4, h / 2, face + exterieur * 0.03, volet);
+      else boite(w / 2, h, 0.03, cote * (w / 2 + bord + w / 4 + 0.01), h / 2, face + exterieur * 0.03, volet);
+    }
   }
   boite(ep, h, prof, -w / 2 + ep / 2, h / 2, 0, mats.cadre);
   boite(ep, h, prof, w / 2 - ep / 2, h / 2, 0, mats.cadre);
@@ -379,9 +385,7 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
         }
         // Which side of the wall is outside: the one with no room in front of it (the wall's local z, see
         // construireMenuiserie, is the normal (-u.z, u.x) of its direction u).
-        const L = Math.hypot(m.b.x - m.a.x, m.b.z - m.a.z) || 1, u = { x: (m.b.x - m.a.x) / L, z: (m.b.z - m.a.z) / L };
-        const mi = { x: m.a.x + u.x * o.le * L, z: m.a.z + u.z * o.le * L };
-        const exterieur = pieceDevantLaFace(formesDuNiveau, mi, { x: -u.z, z: u.x }, m.epaisseur / 2 + 0.05) ? -1 : 1;
+        const exterieur = outsideOf(b, o, formesDuNiveau) || 1;
         const menuiserie = construireMenuiserie(T, m, o, mats, exterieur);
         menuiserie.position.y += n.elevation;
         groupe.add(menuiserie);

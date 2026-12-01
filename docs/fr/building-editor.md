@@ -26,6 +26,7 @@ que dessiner et relayer les gestes.
 | `src/batiment-geometrie.js` | La forme des murs jonctions comprises (onglets), et leur découpe aux ouvertures. |
 | `src/batiment-pieces.js` | Les pièces, déduites des murs (faces du graphe), îlots, cours. |
 | `src/batiment-ouvertures.js` | Portes, fenêtres, baies, passages : placement et retouches. |
+| `src/opening-trim.js` | PUR. L'habillage d'une ouverture : encadrement, volets (aucun, ouverts, fermés), « Appliquer » à un étage ou au bâtiment. |
 | `src/batiment-escaliers.js` | Escaliers droits, en L, en U : marches, trémie, validité, aimantation. |
 | `src/batiment-toits.js` | Les toits par niveau : forme couverte, pans, bordures. |
 | `src/batiment-squelette.js` | Le squelette droit pondéré, pour les toits des formes en L, T, U. |
@@ -54,7 +55,7 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
   niveaux:    [{ id, nom, elevation, hauteur, dalle, toit? }]
   murs:       [{ id, niveauId, a:{x,z}, b:{x,z}, epaisseur, hauteurPropre?, revetement? }]
   ouvertures: [{ id, murId, type, le, y, largeur, hauteur, battants, coulissant, vitre, sens,
-                 charniere, dessus, encadrement?, volets?, couleurVolets? }]
+                 charniere, dessus, encadrement?, volets?, voletsFermes?, couleurVolets? }]
   escaliers:  [{ id, niveauId, type, depart:{x,z}, angle, largeur, sens, contremarches, rampe }]
   pieces:     [{ id, niveauId, nom, repere, vide?, murs?, sol?, plafond? }]
   elements:   [{ id, niveauId, modelFile, nom, x, z, rotY, echelle, dims, base, colle?, y? }]
@@ -67,9 +68,18 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
 - **Murs** : un mur par niveau ; deux murs ne se touchent que par leurs bouts.
 - **Ouvertures** : rattachées à un mur ; `le` est la fraction de la longueur du mur où tombe leur
   centre, `y` la hauteur d'allège. Types : `porte`, `fenetre`, `baie`, `passage`.
-  Facultatifs, posés par un lieu réel réaliste (pas encore dans l'éditeur) : `encadrement` (la couleur d'un
-  encadrement de pierre), `volets` et `couleurVolets` (les volets d'une fenêtre, ouverts à plat contre le
-  mur) ; dessinés sur la face extérieure, le côté sans pièce.
+- **L'habillage d'une ouverture** (`src/opening-trim.js`, pur) : ce qui l'habille en façade. Un encadrement
+  (fenêtres et portes) : `encadrement`, `true` ou sa couleur. Des volets (fenêtres) : `volets` (elle en a),
+  `voletsFermes` (ils sont fermés, les deux vantaux devant la vitre ; sinon ouverts à plat contre le mur, à côté
+  de la fenêtre), `couleurVolets`. `trimOf(o)` les lit (`{ surround, surroundColour, shutters: 'none' | 'open' |
+  'closed', shutterColour }`), `trimFields(trim, type)` les écrit, tous, pour qu'un habillage retiré le soit
+  vraiment. Un lieu réel réaliste les pose aussi. Dessiné sur la face extérieure, le côté sans pièce
+  (`outsideOf` : la même question pour le dessin et pour « Appliquer »). Dans l'éditeur : la sous-section
+  « Habillage », la dernière du formulaire d'une ouverture, aux deux moments (l'ouverture à poser, l'ouverture
+  choisie) : une case « Encadrement » et sa couleur, « Volets : Aucun / Ouverts / Fermés » et leur couleur,
+  puis « Appliquer : À cet étage / À tout le bâtiment » (`applyTrim`) : chaque fenêtre et porte des façades
+  prend ce que son type peut avoir (une porte : l'encadrement) ; une porte entre deux pièces, une baie et un
+  passage sont laissés ; une seule étape d'annulation, aucune si rien ne changerait.
 - **Pièces** : seuls le nom, le `repere` (un point intérieur) et les revêtements sont gardés ; la forme
   se recalcule. `vide: true` fait une cour.
 - **Toits** : un par niveau (`niveau.toit`, absent = plat) : `{ type, pente, debord, sens, bordure,
