@@ -70,7 +70,9 @@ et lampadaires. « Nouvelle scène » ouvre un choix : « Création manuelle » 
 - **Zones** (`zoneTypeOf`) : prairie, pelouse, forêt… → `herbe` ; parc, jardin, terrain de sport →
   `gazon` ; champs, vignes… → `terre` ; sable, plage → `sable` ; eau → `eau` ; parkings → `bitume` (aucune de ces Zones quand le sol
   n'est pas en surface, `isUnderground` : un parking souterrain, un `layer` ou un `level` sous 0, un tunnel ; posé en
-  Zone, il recouvrait la place au-dessus), place
+  Zone, il recouvrait la place au-dessus ; une Zone d'eau où se tient une fontaine reçoit un LIT de pierre, `bed`,
+  `BASIN_BED` : le Sol « Pierre » dessiné sous son eau et posé sur le relief, pour que ce qui dépasse de l'eau, le
+  rocher de sa sculpture dans le relief mesuré, soit en pierre et non le Sol nu de la place), place
   piétonne → `béton` (dallée ; `area=yes`, ou un multipolygone, qui n'en a pas besoin), une chaussée dessinée en
   surface (`area:highway`) → `bitume` pour une route, `béton` pour un trottoir ; tous suivent le `surface` d'OSM quand il nomme un des sols (asphalte,
   gravier… ; sett, cobblestone et paving_stones → `paves`, les pavés, que « Simple » garde en `béton`). `landuse=residential` et ses pareils sont trop vastes : ce n'est pas un sol. Le

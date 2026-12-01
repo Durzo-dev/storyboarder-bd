@@ -40,7 +40,7 @@ it as an unknown object, without losing the field.
 
 **Elements**: `pieceId`, `pieceLabel`, `altPieceId`, `pieceFloorType`, `objType`, `caseNumber`,
 `batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`, `groupId`,
-`railStyle` (a track's style, `src/rails.js`), `groupLabel` (a group of objects handled as one, `src/object-group.js`: the id starts with the group's kind,
+`railStyle` (a track's style, `src/rails.js`), `bed` (a water Zone's bed, a Ground's id drawn under its water: a fountain's basin), `groupLabel` (a group of objects handled as one, `src/object-group.js`: the id starts with the group's kind,
 `terrace:` or `set:`; the name is repeated on every member).
 
 **World coordinates**: `wxFloor`, `wyFloor`, `wzFloor`, `realHeightFloor`, `realLenFloor`.

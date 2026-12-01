@@ -2283,7 +2283,7 @@ function computePanelSceneSignature3D(panel, page, styleKey){
   const tracéPart = JSON.stringify(
     page.objects.filter(o => o.type === 'tracé' && o.panelId === panel.id)
       .map(o => ({ tt: o.tracéType, c: o.color, tt2: o.terrainType, tc: o.terrainColor || null, mq: o.marquage !== false, w: o.width, world: o.world, tx: o.traceTexture || null, rs: o.railStyle || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),
-        v: o.vines ? [o.vines, barkSettled('Vigne')] : null, or: o.orchard ? [o.orchard, barkSettled(o.orchard.essence)] : null, cr: o.crop || null }))
+        v: o.vines ? [o.vines, barkSettled('Vigne')] : null, or: o.orchard ? [o.orchard, barkSettled(o.orchard.essence)] : null, cr: o.crop || null, bed: o.bed || null }))
   );
   return camPart + '||' + parts.join('|') + '||t:' + tracéPart + '||m:' + modelPart + '||l:' + lumierePart;
 }
@@ -3542,7 +3542,7 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
       : null;
     // #437 : l'arrivée du grain refait la Trace, qui passe de l'aplat à sa texture.
     const sigKey = JSON.stringify({ tt: o.tracéType, c: o.color, tt2: o.terrainType, tc: o.terrainColor || null, mq: o.marquage !== false, wh: o.wallHeight, wt: o.wallThickness, world: o.world, holes: _tmHoleSig, tx: o.traceTexture || null, rs: o.railStyle || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),
-      relief: signatureDuRelief(_relief), eau: [o.niveauEau, o.profondeur, o.hauteurZone, o.penteZone, o.sensPente],
+      relief: signatureDuRelief(_relief), eau: [o.niveauEau, o.profondeur, o.hauteurZone, o.penteZone, o.sensPente, o.bed || null],
       zones: _trianglesContours.par.has(o.id) ? _cleContours : (o.world && o.world.masque ? _cleZones : null),
       vines: o.vines ? [o.vines, barkSettled('Vigne'), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,
       orchard: o.orchard ? [o.orchard, barkSettled(o.orchard.essence), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,
@@ -3601,6 +3601,27 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         }
         nappe.userData.dessinAuSol = true;
         group.add(nappe);
+        // Its BED (`bed`, a Ground's id: a fountain's basin has one of stone): the same shape laid on the relief,
+        // under the flat sheet. Where the relief stands out of the water, the bed shows, not the Panel's Ground.
+        const _tris = _trianglesContours.par.get(o.id) || (w.masque ? _trianglesZones.par.get(o.id) : null);
+        const _bedDef = o.bed && _tris ? GROUND_TYPE_DEFS.find(d => d.id === o.bed) : null;
+        if (_bedDef) {
+          const { map: bMap, normale: bRelief, rugosite: bRugosite } = buildGroundTexture(_bedDef.id, teinteDuSol3D(_bedDef, null));
+          const bedMap = bMap.clone();
+          bedMap.wrapS = bedMap.wrapT = THREE.RepeatWrapping;
+          bedMap.repeat.set(repetitionDuSol3D(_bedDef.repeat, w.w), repetitionDuSol3D(_bedDef.repeat, w.h));
+          bedMap.needsUpdate = true;
+          const bedMat = new THREE.MeshStandardMaterial({ map: bedMap, color: new THREE.Color(0xffffff), roughness: _bedDef.roughness || 0.9,
+            metalness: _bedDef.metalness || 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+          if (bRelief) { bedMat.normalMap = bRelief; bedMat.normalScale.set(RELIEF_DU_SOL, RELIEF_DU_SOL); }
+          if (bRugosite) { bedMat.roughnessMap = bRugosite; bedMat.roughness = 1; }
+          const bed = new THREE.Group();
+          const bedMesh = new THREE.Mesh(geometrieDuMasque3D(w, GROUND_Y_DEFAULT_3D + 0.005, _tris), bedMat);
+          bedMesh.userData.dessinAuSol = true;
+          bed.add(bedMesh);
+          draperSurLeRelief3D(bed, _relief);
+          group.add(bed);
+        }
       } else if (o.tracéType === 'riviere') {
         // #462d : une RIVIÈRE : son lit est creusé dans le relief (reliefEffectif3D) ; l'eau est un ruban
         // posé sur le relief d'AVANT le creusement, un peu sous la berge.

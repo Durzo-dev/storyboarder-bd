@@ -696,6 +696,9 @@ export function pathTextureOf(kind, tags = {}){
 }
 
 /** The ground of a closed way that is a Zone, or null. */
+/** The ground under the water of a fountain's basin (a Ground's id, constants.js). */
+export const BASIN_BED = 'pierre';
+
 /**
  * A ground that is NOT ON THE SURFACE: an underground car park (`parking=underground`), anything below the
  * street (`layer` or `level` under 0, `location=underground`) or in a tunnel. Laid as a Zone it covered the
@@ -732,6 +735,8 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
   const shops = [], entrances = [];
   const h = Math.min(Math.max(1, halfSize), ZONE_SIDE_MAX / 2);
   const { toLocal } = projector(centre);
+  // The water Zones laid, with their ring: a fountain standing in one gives it a bed of stone (BASIN_BED).
+  const basins = [];
   const out = { buildings: [], paths: [], zones: [], elements: [], terraces: [], doors: [], skipped: { outside: 0, invalid: 0, tunnels: 0, relations: 0 }, attribution: OSM_ATTRIBUTION };
   const ways = [], relationWays = [];
   for (const e of (data && data.elements) || []) {
@@ -948,6 +953,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
         if (!mask.plein.includes('1')) { out.skipped.outside++; continue; }
       }
       const zone = { terrainType: ground, world: mondeDuMasque(mask), osmId: w.id };
+      if (ground === 'eau') basins.push({ zone, ring: w.pts });
       // Its exact outline, kept beside the mask and drawn sharp (zone-outline.js); a ground with holes keeps its mask alone.
       const outline = !(w.holes && w.holes.length) ? outlineOfRing(w.pts, h) : null;
       if (outline) zone.world.outline = outline;
@@ -999,6 +1005,11 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
     const level = b.building.niveaux.reduce((p, q) => (q.elevation < p.elevation ? q : p));
     built += areaOfLevel(b.building, level.id);
   }
+  // A FOUNTAIN'S BASIN HAS A BED OF STONE (asked): what stands out of its water (the rock of its sculpture, in the
+  // relief measured) was the bare Ground of the square, a grey islet (seen: the Trois Grâces, Montpellier). Every
+  // water Zone a fountain stands in gets it (a basin is often several rings, one in the other).
+  const fountains = out.elements.filter(e => e.objType === 'fontaine');
+  for (const b of basins) if (fountains.some(f => insidePolygon(f, b.ring))) b.zone.bed = BASIN_BED;
   out.builtShare = Math.round(built / (4 * h * h) * 1000) / 1000;
   if (out.builtShare >= BUILT_UP) out.ground = URBAN_GROUND;
   return out;

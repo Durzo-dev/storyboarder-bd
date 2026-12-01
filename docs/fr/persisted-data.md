@@ -41,7 +41,7 @@ dessine comme un objet inconnu, sans perdre le champ.
 
 **Éléments** : `pieceId`, `pieceLabel`, `altPieceId`, `pieceFloorType`, `objType`, `caseNumber`,
 `batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`, `groupId`,
-`railStyle` (le style d'une voie, `src/rails.js`), `groupLabel` (un groupe d'objets manié en bloc, `src/object-group.js` : l'identifiant commence par le genre
+`railStyle` (le style d'une voie, `src/rails.js`), `bed` (le lit d'une Zone d'eau, l'identifiant d'un Sol dessiné sous son eau : le bassin d'une fontaine), `groupLabel` (un groupe d'objets manié en bloc, `src/object-group.js` : l'identifiant commence par le genre
 du groupe, `terrace:` ou `set:` ; le nom est répété sur chaque membre).
 
 **Coordonnées monde** : `wxFloor`, `wyFloor`, `wzFloor`, `realHeightFloor`, `realLenFloor`.
