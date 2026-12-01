@@ -377,6 +377,19 @@ mark with the same OSM id (`monument.osmId`), and they stay ONE monument (`monum
 once (`monumentsOf`, by the part that keeps its name), a model chosen hides every part and stands on the whole
 footprint, as high as the highest part, and « Restore the building » brings them all back.
 
+Three rules keep the parts sound, for every building:
+
+- **No part in a strip.** A cut is refused when one of its sides has a mean width (`meanWidth`: twice the area
+  over the perimeter) under `PART_WIDTH`: a straight line through a footprint with recesses leaves bands a metre
+  or two wide, each of which would get its own roof.
+- **A narrow part against a higher one leans on it** (`leansOn`, under `LEAN_TO_WIDTH` of mean width, the
+  neighbour's eaves higher by `PART_STEP`, along one of its long sides): its roof is ONE slope rising to the
+  shared wall, its pitch lowered so that it ends under the neighbour's eaves. `leanToSense` (osm-scene.js) tries
+  the four `sens` on the building and keeps the one whose roof, read with `hauteurDuToitEn`, rises the most
+  toward that wall.
+- **No building in a sliver.** A footprint whose mean width is under `BUILDING_MIN_WIDTH` is not laid, from OSM
+  or from the survey.
+
 The last step of « New scene », when the place holds known monuments (`monuments.js`, `monumentsOf`). Asked
 beforehand (`monumentsTrouves`): one store search each, in parallel; a monument is kept when one of its first
 `FIRST_RESULTS` (24) results, under a licence the step accepts (`licenceAccepted`: no « no derivatives »), has every

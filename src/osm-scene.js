@@ -24,7 +24,7 @@ import { creerBatiment } from './batiment.js';
 import { ajouterEtage } from './batiment-niveaux.js';
 import { ajouterContour } from './batiment-trace.js';
 import { actualiserPieces, formesDesPieces, dansLaFace, pointInterieur } from './batiment-pieces.js';
-import { fixerToit } from './batiment-toits.js';
+import { fixerToit, hauteurDuToitEn, BORNES_TOIT } from './batiment-toits.js';
 import { ajouterOuverture } from './batiment-ouvertures.js';
 import { mondeDuMasque } from './terrain-zone-pinceau.js';
 import { roundRing } from './terrain-plan.js';
@@ -36,7 +36,7 @@ import { withBalcony, RAILING_COLOURS } from './balconies.js';
 import { monumentOf } from './monuments.js';
 import { TREE_TYPES } from './constants.js';
 import { genusOfTags, taxonOfTags } from './model-bank.js';
-import { roofFromHeights, ridgeSense, partsFromHeights } from './height-reading.js';
+import { roofFromHeights, ridgeSense, partsFromHeights, leansOn, meanWidth } from './height-reading.js';
 /** A level's floor slab (batiment.js DEFAUTS_BATIMENT.dalle): a measured eaves height is levels and slabs. */
 const LEVEL_SLAB = 0.2;
 import { BDNB_ATTRIBUTION, matchBdnb, completedSurvey } from './bdnb.js';
@@ -392,6 +392,40 @@ export function levelsOf(tags, rules = rulesFor('fr'), survey = null){
 }
 
 /**
+ * The narrowest footprint laid as a building (its mean width, metres; height-reading.js, meanWidth). MEASURED on
+ * Eguisheim: a stair turret mapped as a 5 m² outline 0.7 m wide stood 9.5 m high under a gabled roof, two blades
+ * of tiles against the church's porch.
+ */
+export const BUILDING_MIN_WIDTH = 1.5;
+
+/**
+ * The `sens` (quarter turns, batiment-toits.js) that makes a one-slope roof RISE along `dir`: the four are
+ * tried on the building itself and the roof's height read at the footprint's points drawn in a little; the one
+ * whose heights grow the most along `dir` wins. Read on the roof rather than deduced from the outline: the
+ * roof's own contour and winding decide what « from the longest side » means.
+ */
+function leanToSense(b, levelId, footprint, dir){
+  const c = footprint.reduce((m, p) => ({ x: m.x + p.x / footprint.length, z: m.z + p.z / footprint.length }), { x: 0, z: 0 });
+  const points = footprint.map(p => ({ x: c.x + (p.x - c.x) * 0.8, z: c.z + (p.z - c.z) * 0.8 }));
+  let best = 0, bestGrowth = -Infinity;
+  for (let sens = 0; sens < 4; sens++) {
+    fixerToit(b, levelId, { sens });
+    const read = points.map(p => ({ u: (p.x - c.x) * dir.x + (p.z - c.z) * dir.z, v: -(p.x - c.x) * dir.z + (p.z - c.z) * dir.x, y: hauteurDuToitEn(b, levelId, p) })).filter(r => r.y != null);
+    if (read.length < 3) continue;
+    // The plane through the heights read (least squares): its slope along `dir`, whatever it does across.
+    const m = (f) => read.reduce((s, r) => s + f(r), 0) / read.length;
+    const mu = m(r => r.u), mv = m(r => r.v), my = m(r => r.y);
+    let uu = 0, uv = 0, vv = 0, uy = 0, vy = 0;
+    for (const r of read) { const du = r.u - mu, dv = r.v - mv, dy = r.y - my; uu += du * du; uv += du * dv; vv += dv * dv; uy += du * dy; vy += dv * dy; }
+    const det = uu * vv - uv * uv;
+    if (Math.abs(det) < 1e-9) continue;
+    const growth = (uy * vv - vy * uv) / det;
+    if (growth > bestGrowth) { bestGrowth = growth; best = sens; }
+  }
+  return best;
+}
+
+/**
  * The roof type: `roof:shape`, else flat when the survey measures a flat roof (`surveyed`, surveyedRoof),
  * else flat for commercial and public types, else gabled (France).
  */
@@ -546,10 +580,18 @@ export function buildingOf(footprint, tags, centre, roads = [], rules = rulesFor
   const roof = { type: roofOf(tags, rules, surveyed), pente: surveyed && !surveyed.flat ? surveyed.pitch : pitchWithin(rules.roofPitch, MAX_GUESSED_RISE, footprint, holes) };
   // The LiDAR's ridge: along the longest side, or across it.
   if (surveyed && surveyed.ridge && roof.type === 'deux-pans') roof.sens = ridgeSense(footprint, surveyed.ridge);
+  // A narrow part against a higher one (height-reading.js, leansOn): one slope, rising to the wall it leans on
+  // and ending under that wall's eaves.
+  const leanTo = survey && survey.leanTo && roof.type !== 'plat' ? survey.leanTo : null;
+  if (leanTo) {
+    roof.type = 'un-pan';
+    roof.pente = Math.round(Math.max(BORNES_TOIT.pente[0], Math.min(roof.pente, Math.atan2(leanTo.rise, leanTo.width) * 180 / Math.PI)));
+  }
   // A flat roof with no known covering: the grey of a gravel or bitumen roof, not the walls' colour.
   const roofFinish = (finishes && roofFinishOf(tags, survey)) || (roof.type === 'plat' ? { texture: null, couleur: FLAT_ROOF } : null);
   if (roofFinish) roof.revetement = roofFinish;
   fixerToit(b, top.id, roof);
+  if (leanTo) fixerToit(b, top.id, { sens: leanToSense(b, top.id, footprint, leanTo) });
   const facade = finishes ? wallFinishOf(tags, survey) : null;
   if (facade) b.facade = facade;
   // The doors: at the OSM entrances on its outline; without any, on the ground-floor wall whose middle is the
@@ -831,9 +873,13 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       const parts = (detailed && heights && !holes.length && partsFromHeights(heights, whole)) || [whole];
       const largest = parts.reduce((a, b) => (Math.abs(signedArea(b)) > Math.abs(signedArea(a)) ? b : a));
       let laid = 0;
+      // The parts as they are laid, with their eaves: a narrow one against a higher one leans on it (leansOn).
+      const cleaned = parts.map(part => (part === whole ? whole : cleanFootprint(part)));
+      const measured = parts.length > 1 ? cleaned.map(fp => { const r = fp && roofFromHeights(heights, fp); return fp && r ? { fp, eaves: r.eaves } : null; }).filter(Boolean) : [];
       for (const part of parts) {
-        const fp = part === whole ? whole : cleanFootprint(part);
-        if (!fp || Math.abs(signedArea(fp)) < 4) continue;
+        const fp = cleaned[parts.indexOf(part)];
+        // No building in a sliver (BUILDING_MIN_WIDTH): its two walls would leave no room, and its roof a blade.
+        if (!fp || Math.abs(signedArea(fp)) < 4 || meanWidth(fp) < BUILDING_MIN_WIDTH) continue;
         let px0 = Infinity, pz0 = Infinity, px1 = -Infinity, pz1 = -Infinity;
         for (const p of fp) { px0 = Math.min(px0, p.x); pz0 = Math.min(pz0, p.z); px1 = Math.max(px1, p.x); pz1 = Math.max(pz1, p.z); }
         const centreOf = { x: (px0 + px1) / 2, z: (pz0 + pz1) / 2 };
@@ -842,7 +888,9 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
         const lidar = detailed && heights ? roofFromHeights(heights, fp, part === whole ? holes : []) : null;
         // The name on the largest part only (one label for one building).
         const tags = part === largest || !w.tags.name ? w.tags : { ...w.tags, name: undefined };
-        const building = buildingOf(local, tags, centreOf, roads, rules, translate, lidar ? { ...(facts || {}), lidar } : facts, detailed,
+        const own = measured.find(m => m.fp === fp);
+        const leanTo = own && lidar && !lidar.flat ? leansOn(fp, own.eaves, measured) : null;
+        const building = buildingOf(local, tags, centreOf, roads, rules, translate, lidar ? { ...(facts || {}), lidar, ...(leanTo ? { leanTo } : {}) } : facts, detailed,
           realistic ? { lat: centre.lat, lon: centre.lon, seed: w.id + laid, shop: shops.some(p => insidePolygon(p, fp)) || (surveyed && surveyed.use === 'Commercial et services') } : null,
           entrances.filter(e => distanceToRing(e, fp) <= ENTRANCE_REACH),
           (part === whole ? holes : []).map(r => r.map(p => roundPoint({ x: p.x - centreOf.x, z: p.z - centreOf.z }))));
@@ -907,7 +955,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
   for (const s of surveys) {
     if (taken.has(s.id) || osmFootprints.some(fp => insidePolygon(s.centre, fp))) continue;
     const fp = cleanFootprint(s.footprint.concat([s.footprint[0]]));
-    if (!fp || Math.abs(signedArea(fp)) < 4) continue;
+    if (!fp || Math.abs(signedArea(fp)) < 4 || meanWidth(fp) < BUILDING_MIN_WIDTH) continue;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const p of fp) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
     const centreOf = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };

@@ -155,6 +155,11 @@ export function roofFromHeights(g, outline, holes = []){
 const WALL_JUMP = 1.5;
 /** The smallest part (m²): a dormer, a chimney, a lift's housing are no part. */
 export const PART_MIN = 20;
+/**
+ * The narrowest part (metres): its mean width, twice its area over its perimeter. A straight cut through a
+ * footprint with recesses leaves strips (a 31 m × 1.5 m band along a church's aisle), each then roofed on its own.
+ */
+export const PART_WIDTH = 2.2;
 /** Two parts differ by this much at least (metres, at their eaves or their top), else the building stays whole. */
 const PART_STEP = 2;
 /** The line between two parts is a wall: its cells this close to a straight line (RMS, metres). */
@@ -184,6 +189,13 @@ function heightRegions(g, cells){
     regions.push(list);
   }
   return { regions, ids, key };
+}
+
+/** A polygon's mean width: twice its area over its perimeter (a 40 × 2 m strip: 1.9 m). */
+export function meanWidth(poly){
+  let p = 0;
+  poly.forEach((a, k) => { const b = poly[(k + 1) % poly.length]; p += Math.hypot(b.x - a.x, b.z - a.z); });
+  return p > 0 ? 2 * area(poly) / p : 0;
 }
 
 /** A polygon cut by the line through `p` along `d`: its two sides, or null when the line crosses it more than twice. */
@@ -250,7 +262,7 @@ export function partsFromHeights(g, outline, room = MAX_PARTS){
     const rms = Math.sqrt(pts.reduce((s, p) => s + ((p.x - m.x) * d.z - (p.z - m.z) * d.x) ** 2, 0) / pts.length);
     if (rms > WALL_FIT) continue;
     const halves = cutPolygon(outline, m, d);
-    if (!halves || halves.some(q => area(q) < PART_MIN)) continue;
+    if (!halves || halves.some(q => area(q) < PART_MIN || meanWidth(q) < PART_WIDTH)) continue;
     const roofs = halves.map(q => roofFromHeights(g, q));
     if (roofs.some(r => !r) || (Math.abs(roofs[0].eaves - roofs[1].eaves) < PART_STEP && Math.abs(roofs[0].top - roofs[1].top) < PART_STEP)) continue;
     const share = Math.max(2, Math.round(room * area(halves[0]) / area(outline)));
@@ -259,6 +271,41 @@ export function partsFromHeights(g, outline, room = MAX_PARTS){
     return one.concat(two);
   }
   return null;
+}
+
+/** Under this mean width (metres), a part against a higher one is roofed as a lean-to (a church's aisle, a shed). */
+export const LEAN_TO_WIDTH = 6;
+
+/**
+ * A NARROW PART AGAINST A HIGHER ONE leans on it: one slope rising to the shared wall, not a gable of its own
+ * (whose inner slope would run into that wall and whose ridge would stand out of it). `others`: the building's
+ * other parts, `{ fp, eaves }`. Returns `{ x, z, rise, width }` (the unit direction from the part to the wall
+ * it leans on, the height left under the neighbour's eaves, the part's depth along that direction), or null: a
+ * wide part, no higher neighbour (PART_STEP), or one touched on a short side only.
+ */
+export function leansOn(fp, eaves, others = []){
+  if (!fp || fp.length < 3 || !Number.isFinite(eaves) || meanWidth(fp) >= LEAN_TO_WIDTH) return null;
+  const toRing = (p, ring) => Math.min(...ring.map((a, k) => {
+    const b = ring[(k + 1) % ring.length], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / L2));
+    return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
+  }));
+  const sides = fp.map((a, k) => { const b = fp[(k + 1) % fp.length]; return { a, b, L: Math.hypot(b.x - a.x, b.z - a.z) }; });
+  const longest = Math.max(...sides.map(s => s.L));
+  let best = null;
+  for (const s of sides) {
+    if (s.L < longest / 2 || (best && s.L <= best.s.L)) continue;
+    const at = (t) => ({ x: s.a.x + (s.b.x - s.a.x) * t, z: s.a.z + (s.b.z - s.a.z) * t });
+    const o = others.find(q => q.fp !== fp && Number.isFinite(q.eaves) && q.eaves >= eaves + PART_STEP && [0.25, 0.5, 0.75].every(t => toRing(at(t), q.fp) <= 0.5));
+    if (o) best = { s, o };
+  }
+  if (!best) return null;
+  const c = fp.reduce((m, p) => ({ x: m.x + p.x / fp.length, z: m.z + p.z / fp.length }), { x: 0, z: 0 });
+  const { a, b, L } = best.s;
+  let n = { x: -(b.z - a.z) / L, z: (b.x - a.x) / L };
+  if ((a.x - c.x) * n.x + (a.z - c.z) * n.z < 0) n = { x: -n.x, z: -n.z };
+  const along = fp.map(p => p.x * n.x + p.z * n.z);
+  return { x: n.x, z: n.z, rise: best.o.eaves - eaves, width: Math.max(...along) - Math.min(...along) };
 }
 
 /**

@@ -407,6 +407,19 @@ monument (`monumentParts`) : la revue le liste une fois (`monumentsOf`, par la p
 modèle choisi masque toutes les parties et se pose sur l'emprise entière, à la hauteur de la plus haute, et
 « Rétablir le bâtiment » les fait toutes revenir.
 
+Trois règles gardent les parties saines, pour tout bâtiment :
+
+- **Pas de partie en lamelle.** Une coupe est refusée quand l'un de ses côtés a une largeur moyenne
+  (`meanWidth` : deux fois l'aire sur le périmètre) sous `PART_WIDTH` : une ligne droite à travers une emprise
+  à décrochements laisse des bandes d'un mètre ou deux, dont chacune recevrait son propre toit.
+- **Une partie étroite contre une plus haute s'y adosse** (`leansOn`, sous `LEAN_TO_WIDTH` de largeur moyenne,
+  l'égout de la voisine plus haut de `PART_STEP`, le long d'un de ses grands côtés) : son toit est UN SEUL pan
+  qui monte vers le mur commun, sa pente abaissée pour finir sous l'égout de la voisine. `leanToSense`
+  (osm-scene.js) essaie les quatre `sens` sur le bâtiment et garde celui dont le toit, lu par
+  `hauteurDuToitEn`, monte le plus vers ce mur.
+- **Pas de bâtiment dans une lamelle.** Une emprise dont la largeur moyenne est sous `BUILDING_MIN_WIDTH` n'est
+  pas posée, qu'elle vienne d'OSM ou du relevé.
+
 La dernière étape de « Nouvelle scène », quand le lieu a des monuments connus (`monuments.js`, `monumentsOf`).
 Demandé avant (`monumentsTrouves`) : une recherche dans le store par monument, en parallèle ; un monument est gardé
 quand l'un de ses `FIRST_RESULTS` (24) premiers résultats, sous une licence que l'étape accepte (`licenceAccepted` :

@@ -22,12 +22,12 @@ function keep(name, bytes) {
 }
 
 /**
- * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 82 buildings, 79
- * paths, 5 zones, 32 objects; the Comédie 37 buildings, 52 paths, 7 zones, 125 objects (its café terraces). A source that stopped
+ * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 76 buildings, 78
+ * paths, 5 zones, 32 objects; the Comédie 35 buildings, 52 paths, 7 zones, 125 objects (its café terraces). A source that stopped
  * being read (the survey, the cadastre, the trees) or an extract cut short falls well under.
  */
 const EXPECTED = {
-  eguisheim: { buildings: 80, paths: 50, zones: 3, objects: 10 },
+  eguisheim: { buildings: 70, paths: 50, zones: 3, objects: 10 },
   comedie: { buildings: 28, paths: 35, zones: 5, objects: 80 },
 };
 
@@ -56,10 +56,18 @@ for (const id of Object.keys(PLACES)) {
           const { monumentsOf, monumentParts } = await import('./monuments.js');
           const objects = currentPage().objects;
           const church = objects.find(o => o.monument && /Saints-Pierre-et-Paul/.test(o.monument.name));
-          return { parts: church ? monumentParts(objects, church).length : 0, listed: monumentsOf(objects).map(o => o.monument.name).sort() };
+          const { meanWidth } = await import('./height-reading.js');
+          const parts = church ? monumentParts(objects, church) : [];
+          const roofOf = (o) => o.batiment.niveaux.reduce((p, q) => (q.elevation > p.elevation ? q : p)).toit.type;
+          const ground = (o) => o.batiment.murs.filter(m => m.niveauId === o.batiment.niveaux[0].id).map(m => m.a);
+          return { parts: parts.length, roofs: parts.map(roofOf).sort(), listed: monumentsOf(objects).map(o => o.monument.name).sort(),
+            narrowest: Math.min(...objects.filter(o => o.batiment && !(o.batiment.elements || []).length).map(o => meanWidth(ground(o)))) };
         });
-        // Real values: 4 parts (nave, aisle, tower, porch); 3 monuments listed, each once.
-        assert.ok(r.parts >= 2, `${r.parts} parts`);
+        // Real values: 3 parts (the nave, the north aisle, the south aisle with the porch); 3 monuments listed,
+        // each once. No part in a strip, and the two aisles lean on the nave (one slope each).
+        assert.equal(r.parts, 3, `${r.parts} parts`);
+        assert.deepEqual(r.roofs, ['deux-pans', 'un-pan', 'un-pan']);
+        assert.ok(r.narrowest >= 1.5, `a building ${r.narrowest} m wide`);
         assert.deepEqual(r.listed, ['Chapelle Saint-Léon IX', 'Château Saint-Léon Pfalz', 'Église Saints-Pierre-et-Paul']);
       });
     }
