@@ -183,7 +183,7 @@ describe('menus and window', () => {
   });
   test('the terrain editor offers « Voie ferrée » and « Tramway », both making a `rails` Path of their style', () => {
     const ui = source('src/terrain-editeur-ui.js');
-    assert.match(ui, /const SORTES_DE_TRACE = \['route', 'chemin', 'trottoir', 'voie_ferree', 'tramway',/);
+    assert.match(ui, /const SORTES_DE_TRACE = \['route', 'chemin', 'trottoir', 'escalier', 'voie_ferree', 'tramway',/);
     assert.match(ui, /const SORTES_DE_RAILS = Object\.freeze\(\{ voie_ferree: 'ballast', tramway: 'noye' \}\);/);
     assert.match(ui, /if \(type === 'rails'\) \{ obj\.railStyle = SORTES_DE_RAILS\[sorte\]; obj\.world = \{ \.\.\.world, width: railBedWidth\(obj\.railStyle\) \}; \}/);
     assert.doesNotMatch(ui, /AVEC_LARGEUR = \[[^\]]*(rails|voie_ferree|tramway)/, 'no width setting: the style sets it');
@@ -194,7 +194,7 @@ describe('menus and window', () => {
     assert.deepEqual(options, [...RAIL_STYLES]);
     const modals = source('src/modals.js'), events = source('src/events.js');
     assert.ok(modals.includes("document.getElementById('tracéRailStyleField').style.display = obj.tracéType === 'rails' ? '' : 'none';"));
-    assert.match(modals, /const _largeur = \(obj\.tracéType === 'route' \|\| obj\.tracéType === 'chemin' \|\| obj\.tracéType === 'trottoir'\)/, 'no width field for a track');
+    assert.match(modals, /const _largeur = \(obj\.tracéType === 'route' \|\| obj\.tracéType === 'chemin' \|\| obj\.tracéType === 'trottoir' \|\| obj\.tracéType === 'escalier'\)/, 'no width field for a track');
     assert.ok(events.includes('_t.railStyle = _style;') && events.includes('_t.world.width = railBedWidth(_style);'));
   });
   test('on a relief a bend stays round: the line as drawn is smoothed, THEN cut every 50 cm', () => {

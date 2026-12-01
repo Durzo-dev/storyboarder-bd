@@ -59,6 +59,15 @@ Added fields: an old file reads as it is.
   triangle cut by the relief's cell diagonal so that, draped, it lies on the relief; vertices shared (smooth
   normals). Its texture has the Ground's density (`repetitionDuSol3D`: `repeat` tiles over `GROUND_PLANE_SIZE_3D`), as
   a room's floor, and its relief when it has one.
+- **`escalier` path** (a flight of steps, `src/stairs.js`, pure): `world.pts`, `world.width` (1.5 m unless set),
+  `stepCount` when its number of steps is known (an import). Drawn as FLAT TREADS going up the relief under its
+  line (`stairTreads`): the height to climb gives the number of steps (one every `STEP_RISE_M`, 17 cm) unless
+  `stepCount` does, the steps share the line in equal goings, and each tread stands at the highest ground under
+  it, read all across the flight and a little beyond its ends, so the ground never comes through a step; a tread
+  never stands lower than the one before. One mesh (`stairsGeometry`, `buildStairsMesh3D` in scene3d.js), in
+  the Path's colour, built at the relief's heights and NEVER draped (draped, its treads would slope). On a flat
+  ground there is nothing to climb: the flight is one slab. Made from the editor's Paths tool (« Steps »,
+  between « Pavement » and « Railway »), with a width.
 - **`riviere` path**: `world.pts`, `world.width`, `profondeur`.
 - **`trottoir` path**: `world.pts`, `world.width` (2 m by default); drawn as a slab `TROTTOIR_BORDURE_M` (0.14 m) high, its kerb on both sides, in the Ground's concrete grain, lighter.
 - **`rails` path** (a railway or tramway track, `src/rails.js`, pure): `world.pts`, `railStyle`, and

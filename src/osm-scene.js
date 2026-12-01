@@ -36,6 +36,7 @@ import { withBalcony, RAILING_COLOURS } from './balconies.js';
 import { monumentOf } from './monuments.js';
 import { TREE_TYPES } from './constants.js';
 import { genusOfTags, taxonOfTags } from './model-bank.js';
+import { stepCountOf, STAIRS_WIDTH_M } from './stairs.js';
 import { roofFromHeights, ridgeSense, partsFromHeights, leansOn, meanWidth } from './height-reading.js';
 /** A level's floor slab (batiment.js DEFAUTS_BATIMENT.dalle): a measured eaves height is levels and slabs. */
 const LEVEL_SLAB = 0.2;
@@ -141,7 +142,7 @@ export const DETAIL_LEVELS = Object.freeze(['simple', 'detailed', 'realistic']);
 /** How far from a building's outline an OSM entrance still belongs to it (metres): on it, give or take. */
 const ENTRANCE_REACH = 1.5;
 
-const DIRT_PATHS = { footway: 1.5, path: 1.2, track: 3, cycleway: 2, bridleway: 2, steps: 1.5 };
+const DIRT_PATHS = { footway: 1.5, path: 1.2, track: 3, cycleway: 2, bridleway: 2 };
 const BARRIERS = { wall: 'muret', retaining_wall: 'muret', city_wall: 'muret', fence: 'cloture', hedge: 'haie',
   guard_rail: 'barriere', railing: 'barriere' };
 const WATERWAYS = { river: 8, canal: 6, stream: 2, ditch: 1, drain: 1 };
@@ -655,6 +656,11 @@ export function pathKindOf(tags){
   if (tags.highway && tags.area !== 'yes') {
     if (ROADS[tags.highway]) return { kind: 'route', width: width > 0 ? width : roadWidthOf(tags), marking: markingOf(tags) };
     if (tags.highway === 'footway' && tags.footway === 'sidewalk') return { kind: 'trottoir', width: width > 0 ? width : SIDEWALK_WIDTH };
+    // A flight of steps (stairs.js): its own kind, with its number of steps when OSM gives it.
+    if (tags.highway === 'steps') {
+      const steps = stepCountOf(tags.step_count);
+      return { kind: 'escalier', width: width > 0 ? width : STAIRS_WIDTH_M, ...(steps ? { steps } : {}) };
+    }
     if (DIRT_PATHS[tags.highway]) return { kind: 'chemin', width: width > 0 ? width : DIRT_PATHS[tags.highway] };
   }
   // A railway or tramway track (rails.js): one OSM way, one Path; its style from its tags.
@@ -803,6 +809,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       if (w.tags.name) path.name = w.tags.name;
       if (kind.marking === false) path.marking = false;
       if (kind.railStyle) path.railStyle = kind.railStyle;
+      if (kind.steps) path.steps = kind.steps;
       const texture = detailed && pathTextureOf(kind.kind, w.tags);
       if (texture) path.traceTexture = texture;
       out.paths.push(path);

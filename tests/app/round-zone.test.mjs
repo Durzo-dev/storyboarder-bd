@@ -2,6 +2,7 @@
 // right-click menu, the Zone is laid with the gesture (a click, the mouse moved away, a second click), Escape
 // drops a gesture under way and nothing else, and the wheel on the Zone selected changes its size (a circle
 // stays one; one undo step for a turn of the wheel; Ctrl + wheel zooms the plan instead).
+// Also: a flight of steps laid with the editor's Paths tool.
 // Excludes: the Zone's look in 3D (looked at on screenshots) and its import (tests/app/place.test.mjs).
 // Run with `npm run test:app`.
 
@@ -109,6 +110,25 @@ test('a turn of the wheel is ONE undo step: three notches without a pause are un
   await settle(page, 400);
   const back = await zones();
   assert.ok(back.length === 1 && Math.abs(back[0].w - before.w) < 1e-9, 'one undo: ' + back.map(z => z.w) + ' for ' + before.w);
+});
+
+test('the Paths tool offers « Escalier »: two clicks and Enter lay a flight of steps, 1.5 m wide', async () => {
+  await page.locator('#terrainOutilTrace').click();
+  await settle(page, 300);
+  const kinds = (await page.locator('#terrainSortesTrace button').allTextContents()).map(t => t.trim());
+  assert.deepEqual(kinds.slice(0, 5), ['Route', 'Chemin', 'Trottoir', 'Escalier', 'Voie ferrée']);
+  await page.locator('#terrainSortesTrace button[data-valeur="escalier"]').click();
+  await page.mouse.click(...at(0.1, 0.6));
+  await settle(page, 200);
+  await page.mouse.click(...at(0.3, 0.62));
+  await settle(page, 200);
+  await page.keyboard.press('Enter');
+  await settle(page, 500);
+  const flights = await page.evaluate(async () => {
+    const { S } = await import('./state.js');
+    return S.scenes[0].pages[0].objects.filter(o => o.tracéType === 'escalier').map(o => [o.name, o.world.width, o.world.pts.length]);
+  });
+  assert.deepEqual(flights, [['Escalier', 1.5, 2]]);
 });
 
 test('nothing was thrown in the page', () => {

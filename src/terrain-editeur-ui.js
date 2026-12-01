@@ -278,7 +278,7 @@ function clavier(e){
 
 // ── Les outils (#462b) ────────────────────────────────────────────────────────────────────────
 
-const SORTES_DE_TRACE = ['route', 'chemin', 'trottoir', 'voie_ferree', 'tramway', 'riviere', 'muret', 'cloture', 'haie', 'barriere'];
+const SORTES_DE_TRACE = ['route', 'chemin', 'trottoir', 'escalier', 'voie_ferree', 'tramway', 'riviere', 'muret', 'cloture', 'haie', 'barriere'];
 /**
  * A track (rails.js) is ONE kind of Path with a style: the tool offers it as two entries, « Railway » (on
  * ballast) and « Tramway » (embedded in the street). `typeDeSorte`: the Path's kind for a tool entry.
@@ -308,7 +308,7 @@ function arreterLeCoup(){
   figerLesTraces3D(false);
 }
 function nomDeSorte(sorte){
-  return ({ route: tr('Road', 'Route'), chemin: tr('Dirt path', 'Chemin'), trottoir: tr('Pavement', 'Trottoir'), muret: tr('Low wall', 'Muret'),
+  return ({ route: tr('Road', 'Route'), chemin: tr('Dirt path', 'Chemin'), trottoir: tr('Pavement', 'Trottoir'), escalier: tr('Steps', 'Escalier'), muret: tr('Low wall', 'Muret'),
     cloture: tr('Fence', 'Clôture'), haie: tr('Hedge', 'Haie'), barriere: tr('Barrier', 'Barrière'), riviere: tr('River', 'Rivière'),
     voie_ferree: tr('Railway', 'Voie ferrée'), tramway: tr('Tramway', 'Tramway'),
     rectangle: tr('Rectangle', 'Rectangle'), ronde: tr('Round', 'Ronde'), pinceau: tr('Brush', 'Pinceau') })[sorte] || sorte;
@@ -411,7 +411,7 @@ function tournerLObjet(obj, geste, angle){
  * posé les prend. Vides : les valeurs par défaut du genre.
  */
 const T_TRACES = {};
-const AVEC_LARGEUR = ['route', 'chemin', 'trottoir', 'riviere'];
+const AVEC_LARGEUR = ['route', 'chemin', 'trottoir', 'escalier', 'riviere'];
 const MURETS = ['muret', 'cloture', 'haie', 'barriere'];
 function reglagesDuGenre(sorte){ return (T_TRACES[sorte] = T_TRACES[sorte] || {}); }
 function largeurDuGenre(sorte){ const r = reglagesDuGenre(sorte); return r.largeur || LARGEUR_PAR_DEFAUT_M[sorte] || 0.2; }
@@ -699,7 +699,7 @@ function reglagesDeZone(obj){
 function reglagesDuChoisi(obj){
   const boite = $('terrainChoisiReglages');
   const murets = ['muret', 'cloture', 'haie', 'barriere'];
-  const defs = !obj ? [] : (obj.tracéType === 'route' || obj.tracéType === 'chemin' || obj.tracéType === 'trottoir')
+  const defs = !obj ? [] : (obj.tracéType === 'route' || obj.tracéType === 'chemin' || obj.tracéType === 'trottoir' || obj.tracéType === 'escalier')
     // Demandé : la largeur d'une route ou d'un chemin ici (le trait du plan garde sa proportion).
     ? [{ cle: 'largeur', nom: tr('Width (m)', 'Largeur (m)'), min: 0.5, max: 30, pas: 0.5,
          lire: () => (obj.world && obj.world.width) || 1,

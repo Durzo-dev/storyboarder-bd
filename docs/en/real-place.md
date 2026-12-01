@@ -56,7 +56,7 @@ Building a Scene from OpenStreetMap: buildings, roads, paths, walls, rivers, gro
 - **Paths** (`pathKindOf`): `highway` roads → `route` (width by type; a centre line (`markingOf`) with 2
   lanes or more, none with 1 or one-way, else only on main roads: motorway to tertiary and their links; its dashes are
   fitted to each Path, `road-marking.js`, so the Paths OSM splits a street into meet in one whole gap), pavements (`footway=sidewalk`) → `trottoir`, and a road's `sidewalk` tags (`sidewalkSides`) give a
-  `trottoir` beside it on each side (`offsetPolyline`, 1.8 m unless `sidewalk:width`); `railway=rail` → a `rails` Path on ballast, `tram` and `light_rail` → embedded in the street, or on grass when OSM says so (`railStyleOfTags`; one OSM way, one Path; at every level); other footways, paths, tracks, steps → `chemin`; `barrier` → `muret`, `cloture`,
+  `trottoir` beside it on each side (`offsetPolyline`, 1.8 m unless `sidewalk:width`); `railway=rail` → a `rails` Path on ballast, `tram` and `light_rail` → embedded in the street, or on grass when OSM says so (`railStyleOfTags`; one OSM way, one Path; at every level); `highway=steps` → an `escalier` Path (stairs.js: real steps, its `width` or 1.5 m, its `step_count` kept as `stepCount`); other footways, paths, tracks → `chemin`; `barrier` → `muret`, `cloture`,
   `haie`, `barriere`; `waterway` → `riviere`. A `width` tag wins; without it, a road's `lanes` widen it (`roadWidthOf`: 3.25 m a lane, 40 m at most), never under its type's width. Tunnels are skipped. Clipped to the zone
   (`clipPolyline`). `world` is the Path's own (`pts`, `width`). « Detailed » and « Realistic »: a bundled
   texture of another kind when OSM says so (`pathTextureOf`, laid as `traceTexture`): cobbles

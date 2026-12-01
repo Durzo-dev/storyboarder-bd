@@ -83,6 +83,22 @@ for (const id of Object.keys(PLACES)) {
         assert.equal(round[0][0], 'Place de Compostelle');
         assert.ok(Math.abs(round[0][1] - 16.2) < 0.5 && round[0][2] === false, JSON.stringify(round));
       });
+      test('the flights of steps are imported as steps, with their number of steps; the car park under the square is not laid', async () => {
+        const r = await driven.page.evaluate(async () => {
+          const { currentPage } = await import('./state.js');
+          const objects = currentPage().objects;
+          const flights = objects.filter(o => o.tracéType === 'escalier');
+          return { flights: flights.length, counted: flights.filter(o => o.stepCount > 0).length, widths: [...new Set(flights.map(o => o.world.width))],
+            asphalt: objects.filter(o => o.tracéType === 'terrain' && o.terrainType === 'bitume').map(o => o.name),
+            beds: objects.filter(o => o.tracéType === 'terrain' && o.terrainType === 'eau').map(o => o.bed || null) };
+        });
+        // Real values: 24 flights (the curved steps between the two squares, by stretches), 21 with their step_count.
+        assert.ok(r.flights >= 20 && r.counted >= 15, JSON.stringify(r));
+        assert.deepEqual(r.widths, [1.5]);
+        assert.deepEqual(r.asphalt, [], 'the Parking Comédie is underground');
+        // The fountain's basin, three rings of water: each with its bed of stone.
+        assert.deepEqual(r.beds, ['pierre', 'pierre', 'pierre']);
+      });
       test('the tramway is imported: two tracks embedded in the square', async () => {
         const tracks = await driven.page.evaluate(async () => {
           const { currentPage } = await import('./state.js');

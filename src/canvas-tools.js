@@ -43,7 +43,7 @@ function setCanvasCursor(valeur){
 // the user and stored in the project file.
 const TRACÉ_NAMES = {
   route: 'Route', chemin: 'Chemin de terre', trottoir: 'Trottoir', muret: 'Muret',
-  cloture: 'Clôture', haie: 'Haie végétale', barriere: 'Barrière de route', riviere: 'Rivière', rails: 'Voie ferrée',
+  cloture: 'Clôture', haie: 'Haie végétale', barriere: 'Barrière de route', riviere: 'Rivière', rails: 'Voie ferrée', escalier: 'Escalier',
 };
 /** A track's name says what it is: a tramway when its rails are in the street or the grass (rails.js). */
 const nomDesRails = (railStyle) => (railStyle && railStyle !== 'ballast' ? 'Tramway' : TRACÉ_NAMES.rails);

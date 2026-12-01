@@ -62,6 +62,16 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   touchent, une Zone déborde d'une demi-case sur le sol nu ; chaque triangle coupé par la diagonale de case du relief
   pour que, drapé, il repose sur le relief ; sommets partagés (normales lissées). Sa texture a la densité du Sol
   (`repetitionDuSol3D` : `repeat` tuiles sur `GROUND_PLANE_SIZE_3D`), comme le sol d'une pièce, et son relief s'il en a un.
+- **Tracé `escalier`** (une volée de marches, `src/stairs.js`, pur) : `world.pts`, `world.width` (1,5 m sauf réglage),
+  `stepCount` quand son nombre de marches est connu (un import). Dessiné en MARCHES À PLAT qui montent le relief
+  sous sa ligne (`stairTreads`) : la hauteur à gravir donne le nombre de marches (une tous les `STEP_RISE_M`,
+  17 cm) sauf si `stepCount` le donne, les marches se partagent la ligne en girons égaux, et chacune se tient
+  au sol le plus haut sous elle, lu sur toute la largeur de la volée et un peu au-delà de ses bouts, pour que
+  le sol ne perce jamais une marche ; une marche n'est jamais plus basse que la précédente. Un seul maillage
+  (`stairsGeometry`, `buildStairsMesh3D` dans scene3d.js), de la couleur du Tracé, construit aux hauteurs du
+  relief et JAMAIS drapé (drapées, ses marches pencheraient). Sur un sol plat il n'y a rien à gravir : la volée
+  est une dalle. Créé par l'outil Tracés de l'éditeur (« Escalier », entre « Trottoir » et « Voie ferrée »),
+  avec une largeur.
 - **Tracé `riviere`** : `world.pts`, `world.width`, `profondeur`.
 - **Tracé `trottoir`** : `world.pts`, `world.width` (2 m par défaut) ; dessiné en dalle de `TROTTOIR_BORDURE_M` (0,14 m) de haut, sa bordure des deux côtés, dans le grain béton du Sol, plus clair.
 - **Tracé `rails`** (une voie de train ou de tramway, `src/rails.js`, pur) : `world.pts`, `railStyle`, et

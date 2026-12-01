@@ -21,7 +21,7 @@ import { encombrementDuBatiment } from './batiment-element.js';
  * (street lamps, benches, trees in their pits stand there).
  */
 export const OBSTACLE_PATHS = Object.freeze({ route: LARGEUR_PAR_DEFAUT_M.route, riviere: LARGEUR_PAR_DEFAUT_M.riviere,
-  chemin: LARGEUR_PAR_DEFAUT_M.chemin, muret: 0.5, cloture: 0.1, haie: 1, barriere: 0.1, rails: LARGEUR_PAR_DEFAUT_M.rails });
+  chemin: LARGEUR_PAR_DEFAUT_M.chemin, muret: 0.5, cloture: 0.1, haie: 1, barriere: 0.1, rails: LARGEUR_PAR_DEFAUT_M.rails, escalier: LARGEUR_PAR_DEFAUT_M.escalier });
 
 /** How far an object's base keeps from an obstacle (m): a trunk and its foot; anything else, its own footprint. */
 export function clearanceOf(objType) {

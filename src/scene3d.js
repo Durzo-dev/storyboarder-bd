@@ -28,6 +28,7 @@ import { niveauxTries } from './batiment-niveaux.js';
 import { formesDesPieces } from './batiment-pieces.js';
 import { sondeDebut, sondeFin, sondeCompter, sondeActive, sondeValeur } from './perf-probe.js';
 import { materiauDeTrace3D, grainDeTracePret3D, libererMateriauDeTrace3D } from './trace-textures-3d.js';
+import { stairsGeometry, STAIRS_WIDTH_M } from './stairs.js';
 import { railStyleOf, railStyle, sleeperLayout, sleepersGeometry, railLines, smoothRailLine, evenLine, SLEEPER, RAIL_HEAD_M, RAIL_COLOUR, SLEEPER_COLOUR } from './rails.js';
 import { poserCiel3D, retirerCiel3D, abaissementDeLHorizon3D } from './sky-3d.js';
 import {
@@ -1877,6 +1878,28 @@ export function buildMuretGroup3D(o, holes){
   return group.children.length ? group : null;
 }
 
+/** The colour of a flight of steps that has none of its own: a pale stone. */
+const STAIRS_COLOUR = '#B9B2A6';
+
+/**
+ * A flight of steps as ONE mesh (stairs.js): its treads at the heights of the relief `r` under its line (a flat
+ * ground: one slab). Its colour is the Path's. Returns a Mesh, or null (under two points).
+ */
+export function buildStairsMesh3D(o, r){
+  const w = o.world;
+  if (!w || !Array.isArray(w.pts) || w.pts.length < 2) return null;
+  const flat = reliefPlat(r);
+  const { positions, treads } = stairsGeometry(w.pts, flat ? () => 0 : (x, z) => hauteurDuRelief(r, x, z), { width: w.width > 0 ? w.width : STAIRS_WIDTH_M, count: o.stepCount });
+  if (!treads) return null;
+  for (let i = 1; i < positions.length; i += 3) positions[i] += GROUND_Y_DEFAULT_3D;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(o.color || STAIRS_COLOUR), roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+  mesh.userData.treads = treads;
+  return mesh;
+}
+
 /**
  * A track's centre line, smoothed once (the rails are offset from the SAME curve). On a relief `w` comes cut every
  * 50 cm (to follow the ground): smoothing THAT line rounds nothing, the bends stayed sharp (seen on a tram line);
@@ -3675,6 +3698,11 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         if (!geo) return;
         group.add(new THREE.Mesh(geo, materiauDeTrace3D('trottoir', o.color, { texture: o.traceTexture,
           couleurAplat: o.color || '#B4B0A8', roughness: 0.92, metalness: 0, side: THREE.DoubleSide })));
+      } else if (o.tracéType === 'escalier') {
+        // ── A flight of steps (stairs.js): flat treads going up the relief under it, one mesh.
+        const stairs = buildStairsMesh3D(o, _relief);
+        if (!stairs) return;
+        group.add(stairs);
       } else if (o.tracéType === 'rails') {
         // ── A railway or tramway track (rails.js): its bed, its sleepers as one mesh, its two rails.
         const rails = buildRailsGroup3D(o, w, !reliefPlat(_relief));
@@ -3829,7 +3857,8 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         const _profiles = _roadProfiles3D.get(_relief);
         draperSurLeRelief3D(group, _relief, reliefPlat(_relief) ? null : ((_profiles && _profiles.get(o.id)) || profilFranchissant(_relief, w.pts)));
       }
-      else if (!(o.tracéType === 'terrain' && o.terrainType === 'eau')) draperSurLeRelief3D(group, _relief);
+      // A flight of steps is built at the relief's heights already: draped, its treads would slope.
+      else if (!(o.tracéType === 'terrain' && o.terrainType === 'eau') && o.tracéType !== 'escalier') draperSurLeRelief3D(group, _relief);
       // #462c : un dessin à plat (route, chemin, Zone) reste un dessin au sol même drapé sur une
       // colline : il ne projette pas d'ombre (marquerProjectionDOmbre3D lit cette marque).
       if (o.tracéType === 'route' || o.tracéType === 'chemin' || o.tracéType === 'terrain') group.traverse(m => { m.userData.dessinAuSol = true; });

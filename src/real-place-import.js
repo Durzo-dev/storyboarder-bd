@@ -10,6 +10,7 @@ import { TRACÉ_DEFAULTS } from './constants.js';
 import { PROFONDEUR_RIVIERE, reliefDepuisAltitudes } from './terrain-relief.js';
 import { LARGEUR_PAR_DEFAUT_M } from './terrain-plan.js';
 import { railBedWidth } from './rails.js';
+import { stepCountOf } from './stairs.js';
 import { poidsLisible } from './store-texts.js';
 
 /**
@@ -37,6 +38,8 @@ export function pathObject(p, { panelId, newId, nameOf = (k) => k }){
     o.world.width = railBedWidth(p.railStyle);
     if (def.width) o.width = def.width * o.world.width / LARGEUR_PAR_DEFAUT_M.rails;
   }
+  // A flight's number of steps, when its source gives it (stairs.js).
+  if (p.kind === 'escalier' && stepCountOf(p.steps)) o.stepCount = stepCountOf(p.steps);
   if (typeof p.traceTexture === 'string') o.traceTexture = p.traceTexture;
   return o;
 }

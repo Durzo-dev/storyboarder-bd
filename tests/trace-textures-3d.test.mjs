@@ -28,7 +28,8 @@ describe('Traces : le registre des textures', () => {
   test('⚠️ CHAQUE TRACE A SA TEXTURE, SAUF LE TERRAIN QUI EMPRUNTE CELLES DU SOL, ET LA RIVIÈRE (DE L\'EAU)', () => {
     // #462d : la rivière n'a pas de texture, c'est la matière d'eau qui la dessine.
     // Une voie (rails.js) non plus : son lit emprunte le grain du chemin ou de la route, selon son style.
-    const attendus = Object.keys(TRACÉ_DEFAULTS).filter(t => t !== 'terrain' && t !== 'riviere' && t !== 'rails').sort();
+    // Un escalier (stairs.js) non plus : ses marches ont la couleur du Tracé, sans texture.
+    const attendus = Object.keys(TRACÉ_DEFAULTS).filter(t => t !== 'terrain' && t !== 'riviere' && t !== 'rails' && t !== 'escalier').sort();
     assert.deepEqual(Object.keys(TRACÉ_TEXTURES).sort(), attendus);
     assert.equal(couleurDeTrace3D('terrain', '#123456'), null);
   });

@@ -431,6 +431,8 @@ export const TRACÉ_DEFAULTS = {
   riviere:  { color: '#2E6E9E', width: 8 },
   // A railway or tramway track (rails.js): its style (`railStyle`) sets its bed and its width.
   rails:    { color: '#70757a', width: 9 },
+  // A flight of steps (stairs.js): flat treads going up the ground under it.
+  escalier: { color: '#B9B2A6', width: 6 },
 };
 
 /** The height of a pavement's kerb, metres: its top stands this high above the street. */

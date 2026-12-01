@@ -41,7 +41,7 @@ dessine comme un objet inconnu, sans perdre le champ.
 
 **Éléments** : `pieceId`, `pieceLabel`, `altPieceId`, `pieceFloorType`, `objType`, `caseNumber`,
 `batimentNames`, `batimentRotY`, `wallSide`, `modelFile`, `afficherMaillagesEgares`, `groupId`,
-`railStyle` (le style d'une voie, `src/rails.js`), `bed` (le lit d'une Zone d'eau, l'identifiant d'un Sol dessiné sous son eau : le bassin d'une fontaine), `groupLabel` (un groupe d'objets manié en bloc, `src/object-group.js` : l'identifiant commence par le genre
+`railStyle` (le style d'une voie, `src/rails.js`), `stepCount` (le nombre de marches d'un escalier, `src/stairs.js`), `bed` (le lit d'une Zone d'eau, l'identifiant d'un Sol dessiné sous son eau : le bassin d'une fontaine), `groupLabel` (un groupe d'objets manié en bloc, `src/object-group.js` : l'identifiant commence par le genre
 du groupe, `terrace:` ou `set:` ; le nom est répété sur chaque membre).
 
 **Coordonnées monde** : `wxFloor`, `wyFloor`, `wzFloor`, `realHeightFloor`, `realLenFloor`.
@@ -130,7 +130,7 @@ Les chaînes qui reconnaissent la nature d'un objet sont aussi figées que les n
 ```
 type      : 'perso' | 'objet3d' | 'panel' | 'tracé' | 'terrain' | 'bulle'
 objType   : 'mur' | 'mur_coin' | 'dalle' | 'fenetre_ouverte' | 'porte_ouverte' | 'modele' | 'batiment' | …
-tracéType : 'muret' | 'cloture' | 'haie' | 'barriere' | 'route' | 'chemin' | 'terrain' | 'riviere' | 'rails'
+tracéType : 'muret' | 'cloture' | 'haie' | 'barriere' | 'route' | 'chemin' | 'terrain' | 'riviere' | 'rails' | 'escalier'
 railStyle : 'ballast' | 'noye' | 'gazon'
 world.shape : 'round'          (une Zone ronde, src/terrain-plan.js ; absent : un rectangle, ou une Zone peinte)
 world.outline : [[x, z]…]      (le contour exact d'une Zone importée, à côté de son masque, src/zone-outline.js)
