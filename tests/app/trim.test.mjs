@@ -67,15 +67,20 @@ test('the form of the opening to lay ends with « Habillage »: a door has a sur
   await form().locator('.choix-types button').nth(1).click();
   await settle(driven.page, 300);
   assert.equal((await titles()).at(-1), 'Habillage');
-  assert.deepEqual((await form().locator('button[data-valeur]').allTextContents()).map(t => t.trim()), ['Aucun', 'Ouverts', 'Fermés', 'À cet étage', 'À tout le bâtiment']);
+  assert.deepEqual((await form().locator('button[data-valeur]').allTextContents()).map(t => t.trim()),
+    ['Aucun', 'Ouverts', 'Fermés', 'Aucun', 'Individuel', 'Filant', 'À cet étage', 'À tout le bâtiment']);
   assert.match(await form().locator('button[data-valeur="none"]').getAttribute('class'), /\bactif\b/);
   assert.equal(await form().locator('input[data-cle="shutterColour"]').isDisabled(), true, 'no shutters: no colour to choose');
-  // A bay has no trim.
-  await form().locator('.choix-types button').nth(2).click();
+  // A passage has no trim (a bay has its balcony).
+  await form().locator('.choix-types button').nth(3).click();
   await settle(driven.page, 300);
   assert.notEqual((await titles()).at(-1), 'Habillage');
   await form().locator('.choix-types button').nth(1).click();
   await settle(driven.page, 300);
+  // On the ground floor, a balcony is refused: « Individuel » and « Filant » greyed, the reason in their tooltip.
+  assert.equal(await form().locator('button[data-valeur="kind:single"]').isDisabled(), true);
+  assert.equal(await form().locator('button[data-valeur="kind:running"]').getAttribute('title'), 'Pas de balcon au rez-de-chaussée');
+  assert.equal(await form().locator('button[data-valeur="kind:none"]').isDisabled(), false);
 });
 
 test('its choices are kept: a surround, closed shutters', async () => {

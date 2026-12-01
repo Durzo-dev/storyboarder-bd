@@ -27,6 +27,7 @@ renderer only draw and relay gestures.
 | `src/batiment-pieces.js` | Rooms, derived from the walls (faces of the graph), islands, courtyards. |
 | `src/batiment-ouvertures.js` | Doors, windows, bay windows, passages: placement and edits. |
 | `src/opening-trim.js` | PURE. An opening's trim: surround, shutters (none, open, closed), « Apply » to a level or the building. |
+| `src/balconies.js` | PURE. Balconies: single or running, where they run and join, their boxes; never on the ground floor. |
 | `src/batiment-escaliers.js` | Straight, L and U stairs: steps, stairwell, validity, snapping. |
 | `src/batiment-toits.js` | Roofs per level: covered shape, slopes, edges. |
 | `src/batiment-squelette.js` | The weighted straight skeleton, for roofs over L, T, U shapes. |
@@ -55,7 +56,8 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   niveaux:    [{ id, nom, elevation, hauteur, dalle, toit? }]
   murs:       [{ id, niveauId, a:{x,z}, b:{x,z}, epaisseur, hauteurPropre?, revetement? }]
   ouvertures: [{ id, murId, type, le, y, largeur, hauteur, battants, coulissant, vitre, sens,
-                 charniere, dessus, encadrement?, volets?, voletsFermes?, couleurVolets? }]
+                 charniere, dessus, encadrement?, volets?, voletsFermes?, couleurVolets?,
+                 balcony?, balconyDepth?, railing?, railingColour? }]
   escaliers:  [{ id, niveauId, type, depart:{x,z}, angle, largeur, sens, contremarches, rampe }]
   pieces:     [{ id, niveauId, nom, repere, vide?, murs?, sol?, plafond? }]
   elements:   [{ id, niveauId, modelFile, nom, x, z, rotY, echelle, dims, base, colle?, y? }]
@@ -79,6 +81,23 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   None / Open / Closed » and their colour, then « Apply: To this level / To the whole building »
   (`applyTrim`): every window and door of the facades takes what its type can have (a door: the surround); a
   door between two rooms, a bay and a passage are left; one undo step, none when nothing would change.
+- **Balconies** (`src/balconies.js`, pure): a balcony belongs to an opening (window, door or bay), set in its
+  trim: `balcony` (`'single'` or `'running'`; absent: none), `balconyDepth` (0.9 m by default, 0.4 to 3),
+  `railing` (`'bars'`, `'wall'`, `'glass'`), `railingColour`. `balconiesOf(batiment)` says which balconies the
+  building has: a single one is its opening's width and 20 cm more on each side; NEIGHBOURING openings of the
+  same wall and level that are all « running » share one balcony, from the first to the last (an opening between
+  them that is not running cuts it in two; the run takes the depth and railing of its first opening); when EVERY
+  facade opening of the level is running, the balcony runs the whole length of each wall and round the corners
+  (`joinCorners`: at an outer corner one of the two goes on by its depth and closes it, the other stops, open; at
+  an inner corner one stops short: no two slabs share a spot). Never on the ground floor nor on a wall between
+  two rooms (`balconyAllowed`; in the form the choices are greyed, the reason in their tooltip). The opening
+  behind a balcony goes down to the floor (`withBalcony`: `y: 0`, its top kept). « Apply » takes the balcony
+  with the trim (`applyBalcony`) and spares the ground floor. Drawn by `construireBalcons` (batiment-3d.js) from
+  `balconyBoxes` (a slab 15 cm thick whose top is the floor, a railing 1 m high along the front and the closed
+  ends: two rails and a bar every 11 cm at most, or a parapet, or panes under a rail), ⚠️ ONE MESH PER MATTER FOR
+  THE WHOLE BUILDING (`boxesGeometry`): measured on a block of 4 levels with a balcony round each upper one,
+  15 570 triangles more (19 510 against 3 940) and 5 ms more to build. Not drawn: loggias; a Character does not
+  snap onto a balcony.
 - **Rooms**: only the name, the `repere` (an inside point) and the finishes are kept; the shape is
   recomputed. `vide: true` makes a courtyard.
 - **Roofs**: one per level (`niveau.toit`, absent = flat): `{ type, pente, debord, sens, bordure,

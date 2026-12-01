@@ -57,6 +57,7 @@ import { construireBatiment3D, materiauxBatiment3D } from './batiment-3d.js';
 import { carreDeTexture } from './textures-store-ui.js';
 import { normaliserRevetement, peintureDuRevetement } from './batiment-revetements.js';
 import { trimOf, trimFields, applyTrim, takesSurround, takesShutters, SHUTTER_STATES } from './opening-trim.js';
+import { balconyOf, withBalcony, balconyAllowed, applyBalcony, takesBalcony, BALCONY, RAILINGS, RAILING_COLOURS } from './balconies.js';
 import { sectionDroitePliee, memoriserSectionDroite } from './section-memory.js';
 import { icone } from './icones.js';
 import { ajouterMeuble, meubleSous, aimanterMeuble, tournerMeuble, echelonnerMeuble, supprimerMeuble, empreinteDuMeuble, fichiersDesMeubles,
@@ -1318,10 +1319,12 @@ function retoucherOuverture(id, changements){
  * « Apply » of an opening's trim (opening-trim.js): the trim given to every opening of the facade, on the
  * current level or in the whole building, in ONE undo step. Nothing changed: no step taken.
  */
-function appliquerLHabillage(trim, toutLeBatiment){
+function appliquerLHabillage(trim, toutLeBatiment, balcon = null){
   const niveauId = toutLeBatiment ? null : E.niveauId;
-  if (!applyTrim(JSON.parse(JSON.stringify(E.batiment)), trim, niveauId)) return;
-  modifier(b => applyTrim(b, trim, niveauId));
+  // The balcony with the rest (balconies.js): the ground floor is spared.
+  const faire = (b) => applyTrim(b, trim, niveauId) + (balcon ? applyBalcony(b, balcon, niveauId) : 0);
+  if (!faire(JSON.parse(JSON.stringify(E.batiment)))) return;
+  modifier(faire);
 }
 
 /**
@@ -1330,7 +1333,7 @@ function appliquerLHabillage(trim, toutLeBatiment){
  * level or to the whole building. Null for an opening that takes none (a bay, a passage).
  */
 function sectionHabillage(v, changer, appliquer){
-  if (!takesSurround(v.type) && !takesShutters(v.type)) return null;
+  if (!takesSurround(v.type) && !takesShutters(v.type) && !takesBalcony(v.type)) return null;
   const trim = trimOf(v);
   const ecrire = (plus) => changer(trimFields({ ...trim, ...plus }, v.type));
   const couleur = (valeur, titre, quoi, actif) => {
@@ -1361,13 +1364,52 @@ function sectionHabillage(v, changer, appliquer){
     }
     contenu.push(t, d, couleur(trim.shutterColour, tr('Colour of the shutters', 'Couleur des volets'), 'shutterColour', trim.shutters !== 'none'));
   }
+  // THE BALCONY (balconies.js): none, its own, or running with its neighbours'; then its depth, its railing and
+  // the railing's colour. Not on the ground floor: the choices are greyed, their tooltip says why.
+  const balcon = balconyOf(v);
+  if (takesBalcony(v.type)) {
+    const niveau = E.batiment.niveaux.find(n => n.id === (v.murId ? (E.batiment.murs.find(m => m.id === v.murId) || {}).niveauId : E.niveauId));
+    const permis = balconyAllowed(E.batiment, v, v.murId ? null : niveau);
+    const refus = permis ? '' : (niveau && !(niveau.elevation > 1e-6) ? tr('No balcony on the ground floor', 'Pas de balcon au rez-de-chaussée') : tr('No balcony on a wall between two rooms', 'Pas de balcon sur un mur entre deux pièces'));
+    const poser = (plus) => changer(withBalcony(v, { ...balcon, ...plus }));
+    const rangee = (titre, valeurs, actuelle, quoi, actif = true) => {
+      const t = document.createElement('span'); t.className = 'batiment-habillage-titre'; t.textContent = titre;
+      const d = document.createElement('div'); d.className = 'choix';
+      for (const [val, nom] of valeurs) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = nom; b.dataset.valeur = `${quoi}:${val}`;
+        b.classList.toggle('actif', actuelle === val);
+        b.disabled = !actif || (!permis && val !== 'none');
+        b.title = !permis && val !== 'none' ? refus : '';
+        b.onclick = () => poser(quoi === 'railing' ? { railing: val, colour: RAILING_COLOURS[val] } : { [quoi]: val });
+        d.appendChild(b);
+      }
+      contenu.push(t, d);
+    };
+    rangee(tr('Balcony', 'Balcon'), [['none', tr('None', 'Aucun')], ['single', tr('Single', 'Individuel')], ['running', tr('Running', 'Filant')]], balcon.kind, 'kind');
+    if (balcon.kind !== 'none') {
+      const l = document.createElement('label'); l.className = 'batiment-champ';
+      const t = document.createElement('span'); t.textContent = tr('Depth', 'Profondeur');
+      const w = document.createElement('span'); w.className = 'batiment-champ-valeur';
+      const i = document.createElement('input'); i.type = 'number'; i.min = String(BALCONY.depthMin * 100); i.max = String(BALCONY.depthMax * 100); i.step = '5'; i.value = Math.round(balcon.depth * 100); i.dataset.cle = 'balconyDepth';
+      i.addEventListener('change', () => { const n = Number(i.value); if (Number.isFinite(n) && n > 0) poser({ depth: n / 100 }); else i.value = Math.round(balcon.depth * 100); });
+      w.append(i, document.createTextNode(' cm'));
+      l.append(t, w);
+      contenu.push(l);
+      rangee(tr('Railing', 'Garde-corps'), RAILINGS.map(r => [r, { bars: tr('Bars', 'Barreaux'), wall: tr('Solid wall', 'Muret plein'), glass: tr('Glass', 'Vitré') }[r]]), balcon.railing, 'railing');
+      const c = document.createElement('input');
+      c.type = 'color'; c.className = 'batiment-revetement-couleur'; c.value = balcon.colour; c.dataset.cle = 'railingColour';
+      c.title = tr('Colour of the railing', 'Couleur du garde-corps'); c.setAttribute('aria-label', c.title);
+      c.addEventListener('change', () => poser({ colour: c.value }));
+      contenu.push(c);
+    }
+  }
   if (appliquer) {
     const t = document.createElement('span'); t.className = 'batiment-habillage-titre'; t.textContent = tr('Apply', 'Appliquer');
     const d = document.createElement('div'); d.className = 'choix';
     for (const [tout, nom, bulle] of [[false, tr('To this level', 'À cet étage'), tr('Give this trim to every window and door of this level\'s facade', 'Donner cet habillage à toutes les fenêtres et portes de la façade de cet étage')],
       [true, tr('To the whole building', 'À tout le bâtiment'), tr('Give this trim to every window and door of the building\'s facades', 'Donner cet habillage à toutes les fenêtres et portes des façades du bâtiment')]]) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = nom; b.title = bulle; b.dataset.valeur = tout ? 'building' : 'level';
-      b.onclick = () => appliquer(trim, tout);
+      b.onclick = () => appliquer(trim, tout, takesBalcony(v.type) ? balcon : null);
       d.appendChild(b);
     }
     contenu.push(t, d);

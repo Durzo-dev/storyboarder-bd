@@ -13,6 +13,7 @@ import { polygonesDesMurs, morceauxDuMur } from './batiment-geometrie.js';
 import { box3FromObjectSkinAware3D } from './skinned-box-3d.js';
 import { intervalleDe } from './batiment-ouvertures.js';
 import { outsideOf } from './opening-trim.js';
+import { balconiesOf, balconyBoxes, boxesGeometry } from './balconies.js';
 import { formesDesPieces, dansLaFace, pointDansPolygone } from './batiment-pieces.js';
 import { formeDeLEscalier, tremieDeLEscalier } from './batiment-escaliers.js';
 import { niveauxTries, hauteurDesMursDuNiveau, epaisseurDuDessus, niveauDessous } from './batiment-niveaux.js';
@@ -174,6 +175,33 @@ function construireMenuiserie(T, mur, o, mats, exterieur = 1){
     if (o.type === 'porte') quincaillerie(boite, o, interieur, hi, epPanneau, mats);
   }
   return g;
+}
+
+/**
+ * THE BALCONIES (balconies.js decides which, from where to where, and their boxes): the slabs in the walls'
+ * matter, the parapets and railings in their colour, the panes in glass. ⚠️ ONE MESH PER MATTER FOR THE WHOLE
+ * BUILDING: a running balcony's bars are a box every 11 cm (a block of flats has thousands).
+ */
+function construireBalcons(T, b, mats, niveaux, groupe){
+  const parMatiere = new Map();
+  const peinture = (couleur, repli) => (mats.revetement && couleur ? mats.revetement({ texture: null, couleur }, 'mur-ext') : repli);
+  for (const balcon of balconiesOf(b)) {
+    if (!niveaux.has(balcon.niveauId)) continue;
+    for (const boite of balconyBoxes(balcon)) {
+      const mat = boite.part === 'slab' ? mats.mur : boite.part === 'glass' ? mats.verre : peinture(balcon.colour, boite.part === 'parapet' ? mats.cadre : mats.metal);
+      if (!parMatiere.has(mat)) parMatiere.set(mat, []);
+      parMatiere.get(mat).push(boite);
+    }
+  }
+  for (const [mat, boites] of parMatiere) {
+    const g = boxesGeometry(boites), geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(g.positions, 3));
+    geo.setIndex(new T.BufferAttribute(g.indices, 1));
+    geo.computeVertexNormals();
+    const m = new T.Mesh(geo, mat);
+    m.userData.balcons = boites.length;
+    groupe.add(m);
+  }
 }
 
 /**
@@ -404,6 +432,7 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
     if (!(coupe && n.id === dernier)) construireToits(T, b, n, mats, groupe);
   });
   col.maillages().forEach(m => groupe.add(m));
+  construireBalcons(T, b, mats, new Set(visibles.map(n => n.id)), groupe);
   // #454g, LE SOL PERCÉ (dans les Cases et les Scènes) : sur l'emprise des sous-sols, au ras du Sol,
   // un MASQUE invisible qui marque le tampon de pochoir ; le Sol (rig3d.js) ne se dessine pas là où
   // il est marqué. Dessiné avant le Sol (renderOrder), sans couleur ni profondeur, ni ombre, ni

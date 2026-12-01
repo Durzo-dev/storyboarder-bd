@@ -156,12 +156,12 @@ describe('the form', () => {
     assert.ok(ui.includes("bas),\n    sectionHabillage(v, changer, appliquer),\n  ].filter(Boolean));"));
     assert.ok(ui.includes('  }, null, appliquerLHabillage);'), 'the opening to lay');
     assert.ok(ui.includes("  }, appliquerLHabillage);"), 'the opening chosen');
-    assert.ok(ui.includes("if (!takesSurround(v.type) && !takesShutters(v.type)) return null;"), 'none for a bay or a passage');
+    assert.ok(ui.includes("if (!takesSurround(v.type) && !takesShutters(v.type) && !takesBalcony(v.type)) return null;"), 'none for a passage');
   });
   test('« Apply » is ONE undo step, and none when nothing would change', () => {
     const body = ui.slice(ui.indexOf('function appliquerLHabillage('), ui.indexOf('function sectionHabillage('));
     assert.equal(body.match(/modifier\(/g).length, 1);
-    assert.ok(body.includes('if (!applyTrim(JSON.parse(JSON.stringify(E.batiment)), trim, niveauId)) return;'));
+    assert.ok(body.includes('if (!faire(JSON.parse(JSON.stringify(E.batiment)))) return;'));
     assert.ok(body.includes('const niveauId = toutLeBatiment ? null : E.niveauId;'));
   });
   test('a colour is written when its picker closes: one step for one choice', () => {

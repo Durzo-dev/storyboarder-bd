@@ -27,6 +27,7 @@ que dessiner et relayer les gestes.
 | `src/batiment-pieces.js` | Les pièces, déduites des murs (faces du graphe), îlots, cours. |
 | `src/batiment-ouvertures.js` | Portes, fenêtres, baies, passages : placement et retouches. |
 | `src/opening-trim.js` | PUR. L'habillage d'une ouverture : encadrement, volets (aucun, ouverts, fermés), « Appliquer » à un étage ou au bâtiment. |
+| `src/balconies.js` | PUR. Les balcons : individuel ou filant, où ils courent et se raccordent, leurs boîtes ; jamais au rez-de-chaussée. |
 | `src/batiment-escaliers.js` | Escaliers droits, en L, en U : marches, trémie, validité, aimantation. |
 | `src/batiment-toits.js` | Les toits par niveau : forme couverte, pans, bordures. |
 | `src/batiment-squelette.js` | Le squelette droit pondéré, pour les toits des formes en L, T, U. |
@@ -55,7 +56,8 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
   niveaux:    [{ id, nom, elevation, hauteur, dalle, toit? }]
   murs:       [{ id, niveauId, a:{x,z}, b:{x,z}, epaisseur, hauteurPropre?, revetement? }]
   ouvertures: [{ id, murId, type, le, y, largeur, hauteur, battants, coulissant, vitre, sens,
-                 charniere, dessus, encadrement?, volets?, voletsFermes?, couleurVolets? }]
+                 charniere, dessus, encadrement?, volets?, voletsFermes?, couleurVolets?,
+                 balcony?, balconyDepth?, railing?, railingColour? }]
   escaliers:  [{ id, niveauId, type, depart:{x,z}, angle, largeur, sens, contremarches, rampe }]
   pieces:     [{ id, niveauId, nom, repere, vide?, murs?, sol?, plafond? }]
   elements:   [{ id, niveauId, modelFile, nom, x, z, rotY, echelle, dims, base, colle?, y? }]
@@ -80,6 +82,25 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
   puis « Appliquer : À cet étage / À tout le bâtiment » (`applyTrim`) : chaque fenêtre et porte des façades
   prend ce que son type peut avoir (une porte : l'encadrement) ; une porte entre deux pièces, une baie et un
   passage sont laissés ; une seule étape d'annulation, aucune si rien ne changerait.
+- **Les balcons** (`src/balconies.js`, pur) : un balcon appartient à une ouverture (fenêtre, porte ou baie),
+  réglé dans son habillage : `balcony` (`'single'` ou `'running'` ; absent : aucun), `balconyDepth` (0,9 m par
+  défaut, de 0,4 à 3), `railing` (`'bars'`, `'wall'`, `'glass'`), `railingColour`. `balconiesOf(batiment)` dit
+  quels balcons le bâtiment a : un balcon individuel fait la largeur de son ouverture plus 20 cm de chaque
+  côté ; des ouvertures VOISINES du même mur et du même étage, toutes en « Filant », partagent un seul balcon, de
+  la première à la dernière (une ouverture entre elles qui n'est pas filante le coupe en deux ; le balcon prend
+  la profondeur et le garde-corps de sa première ouverture) ; quand TOUTES les ouvertures de façade de l'étage
+  sont filantes, le balcon court sur toute la longueur de chaque mur et fait le tour des angles (`joinCorners` :
+  à un angle sortant l'un des deux continue de sa profondeur et le ferme, l'autre s'arrête, ouvert ; à un angle
+  rentrant l'un s'arrête avant : deux dalles ne partagent jamais le même endroit). Jamais au rez-de-chaussée ni
+  sur un mur entre deux pièces (`balconyAllowed` ; dans le formulaire les choix sont grisés, la raison en
+  infobulle). L'ouverture derrière un balcon descend au sol (`withBalcony` : `y: 0`, son haut gardé).
+  « Appliquer » prend le balcon avec l'habillage (`applyBalcony`) et épargne le rez-de-chaussée. Dessinés par
+  `construireBalcons` (batiment-3d.js) d'après `balconyBoxes` (une dalle de 15 cm dont le dessus est le sol, un
+  garde-corps de 1 m le long du devant et des bouts fermés : deux lisses et un barreau tous les 11 cm au plus, ou
+  un muret, ou des vitres sous une lisse), ⚠️ UN SEUL MAILLAGE PAR MATIÈRE POUR TOUT LE BÂTIMENT
+  (`boxesGeometry`) : mesuré sur un immeuble de 4 niveaux avec un balcon autour de chaque étage, 15 570
+  triangles de plus (19 510 contre 3 940) et 5 ms de plus à construire. Non dessinés : les loggias ; un
+  Personnage ne s'aimante pas sur un balcon.
 - **Pièces** : seuls le nom, le `repere` (un point intérieur) et les revêtements sont gardés ; la forme
   se recalcule. `vide: true` fait une cour.
 - **Toits** : un par niveau (`niveau.toit`, absent = plat) : `{ type, pente, debord, sens, bordure,
