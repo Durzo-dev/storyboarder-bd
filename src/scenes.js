@@ -102,6 +102,9 @@ export function disableSceneCameraMode(){
 }
 
 
+/** What makes a Panel's Ground: its texture (`groundType`) and its tint (`groundColor`). */
+export const SCENE_GROUND_FIELDS = Object.freeze(['groundType', 'groundColor']);
+
 export async function loadSceneIntoPanel(scene, panel){
   // currentPage() returns a "view" object rebuilt on every call (cf. its definition): reassigning
   // its .objects only changes this temporary copy, without touching the Page/Scene's real array.
@@ -347,6 +350,12 @@ export async function loadSceneIntoPanel(scene, panel){
     panel.relief = JSON.parse(JSON.stringify(scenePanel.relief));
     panel.relief.x0 -= worldBboxCx;
   } else delete panel.relief;
+  // Its GROUND follows too (asked): the texture and its tint. The Panel kept its own, so a town loaded into a
+  // Panel stood in a meadow (seen: the paving of an imported square, then grass all around). A Scene with no
+  // ground set is on the default one: the Panel's own is cleared, as its relief is.
+  for (const field of SCENE_GROUND_FIELDS) {
+    if (scenePanel && scenePanel[field]) panel[field] = scenePanel[field]; else delete panel[field];
+  }
   // A Scene from a real place: its credits (OpenStreetMap, the relief's source) follow into the Panel, for
   // the export (export-credits.js, creditsDuLieu).
   if (scenePanel && Array.isArray(scenePanel.creditsDuLieu) && scenePanel.creditsDuLieu.length) panel.creditsDuLieu = scenePanel.creditsDuLieu.slice();

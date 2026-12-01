@@ -395,6 +395,10 @@ sur 78 à Eguisheim (16 d'avant 1700, 24 de 1700 à 1849) et 26 sur 36 à la Com
 bâtiments changés à Eguisheim, la façade de 11, le toit de 14. Son crédit : `recordAttribution`
 (« © CSTB, BDNB »), quand une fiche a servi.
 
+**Chargée dans une Case** (`loadSceneIntoPanel`, scenes.js), une Scène apporte son contenu, son relief, son
+éclairage et son SOL (`SCENE_GROUND_FIELDS` : la texture `groundType` et sa teinte `groundColor` ; une Scène au Sol
+par défaut efface celui de la Case), pour qu'une ville pavée ne se retrouve pas dans un pré.
+
 **Crédits** : `panel.creditsDuLieu` (une liste de lignes) sur le canevas de la Scène ; `loadSceneIntoPanel` la
 recopie dans la Case ; l'export les dessine une fois chacune (`creditsDuLieu`, export-credits.js) après les
 crédits des modèles. Les lignes : OpenStreetMap, la BD TOPO de l'IGN quand un bâtiment relevé a servi

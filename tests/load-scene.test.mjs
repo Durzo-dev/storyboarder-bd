@@ -27,7 +27,7 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { S, newId } from '../src/state.js';
-import { loadSceneIntoPanel, setScenesCallbacks } from '../src/scenes.js';
+import { loadSceneIntoPanel, setScenesCallbacks, SCENE_GROUND_FIELDS } from '../src/scenes.js';
 import { getPanelPoints } from '../src/draw.js';
 import { panelPixelToGroundXZ3D } from '../src/scene3d.js';
 import { settleConfirmAction } from '../src/io.js';
@@ -95,6 +95,33 @@ const copiesHorsCase = () => objetsDeLaPage().filter(o => o.type !== 'panel');
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Les identités : ce qui casse en silence et se voit trois écrans plus loin
 // ─────────────────────────────────────────────────────────────────────────────
+
+describe('Chargement d\'une Scène : son Sol suit (demandé)', () => {
+  test('la Case prend la texture et la teinte du Sol de la Scène', async () => {
+    const scène = scèneAvec([mur('e1', { x: 10, y: 10, wxFloor: -3 })]);
+    Object.assign(scène.pages[0].objects[0], { groundType: 'béton', groundColor: '#aabbcc' });
+    Object.assign(cible, { groundType: 'sable', groundColor: '#112233' });
+    await loadSceneIntoPanel(scène, cible);
+    assert.deepEqual([cible.groundType, cible.groundColor], ['béton', '#aabbcc']);
+  });
+  test('une Scène au Sol par défaut rend à la Case le Sol par défaut : le sien ne reste pas', async () => {
+    // Copier le Sol de la Scène veut aussi dire copier son absence de réglage (comme pour sa lumière).
+    const scène = scèneAvec([mur('e1', { x: 10, y: 10, wxFloor: -3 })]);
+    Object.assign(cible, { groundType: 'sable', groundColor: '#112233' });
+    await loadSceneIntoPanel(scène, cible);
+    assert.equal('groundType' in cible, false);
+    assert.equal('groundColor' in cible, false);
+  });
+  test('une texture sans teinte efface la teinte de la Case', async () => {
+    const scène = scèneAvec([mur('e1', { x: 10, y: 10, wxFloor: -3 })]);
+    scène.pages[0].objects[0].groundType = 'paves';
+    Object.assign(cible, { groundType: 'sable', groundColor: '#112233' });
+    await loadSceneIntoPanel(scène, cible);
+    assert.equal(cible.groundType, 'paves');
+    assert.equal('groundColor' in cible, false);
+    assert.deepEqual([...SCENE_GROUND_FIELDS], ['groundType', 'groundColor']);
+  });
+});
 
 describe('Chargement d\'une Scène — les identités sont remappées de façon cohérente', () => {
   test('chaque Élément copié reçoit un id neuf, jamais celui de la Scène source', async () => {

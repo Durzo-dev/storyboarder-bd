@@ -365,6 +365,10 @@ on the two recorded places: a year for 60 of 78 buildings at Eguisheim (16 befor
 and 26 of 36 at the Comédie; the levels of 33 buildings changed at Eguisheim, the facade of 11, the roof of 14.
 Its credit: `recordAttribution` (« © CSTB, BDNB »), when a record was used.
 
+**Loaded into a Panel** (`loadSceneIntoPanel`, scenes.js), a Scene brings its content, its relief, its lighting
+and its GROUND (`SCENE_GROUND_FIELDS`: the texture `groundType` and its tint `groundColor`; a Scene on the default
+ground clears the Panel's own), so a paved town does not stand in a meadow.
+
 **Credits**: `panel.creditsDuLieu` (a list of lines) on the Scene's canvas; `loadSceneIntoPanel` copies it to
 the Panel; the export draws them once each (`creditsDuLieu`, export-credits.js) after the model credits.
 The lines: OpenStreetMap, the IGN BD TOPO when a surveyed building was used (`surveyAttribution`), the BDNB
