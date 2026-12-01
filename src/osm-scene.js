@@ -31,7 +31,8 @@ import { roundRing } from './terrain-plan.js';
 import { outlineOfRing } from './zone-outline.js';
 import { projector } from './geo-local.js';
 import { rulesFor } from './real-place-sources.js';
-import { facadeStyleOf } from './facade-style.js';
+import { facadeStyleOf, balconyAt, PLAIN_WINDOW, PLAIN_SPACING } from './facade-style.js';
+import { withBalcony, RAILING_COLOURS } from './balconies.js';
 import { monumentOf } from './monuments.js';
 import { TREE_TYPES } from './constants.js';
 import { genusOfTags, taxonOfTags } from './model-bank.js';
@@ -440,6 +441,11 @@ function doorsOf(b, entrances, fallbackWallId){
   return doors;
 }
 
+/** How far a wall may turn from the one holding the door and still be the street's side: the cosine of 15°. */
+const STREET_TURN = Math.cos(15 * Math.PI / 180);
+/** The wall left above a generated window (m): its lintel. */
+export const WINDOW_HEAD = 0.3;
+
 function generateOpenings(b, doors, style = null){
   const levels = b.niveaux.slice().sort((p, q) => p.elevation - q.elevation);
   const ground = levels[0] && levels[0].id;
@@ -451,9 +457,21 @@ function generateOpenings(b, doors, style = null){
     if (style.shutters && type === 'fenetre') { d.volets = true; d.couleurVolets = style.shutterColour; }
     return d;
   };
+  // The era's window and spacing (facade-style.js, #477b); its balconies on the STREET side only: the walls
+  // that run the way of a ground-floor wall holding a door, within STREET_TURN (a facade is often several
+  // walls in a row; the back of the building runs the other way round the outline).
+  const windowOf = (style && style.window) || PLAIN_WINDOW, spacing = (style && style.spacing) || PLAIN_SPACING;
+  const wayOf = (w) => { const l = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1; return { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l }; };
+  const fronts = b.murs.filter(w => w.niveauId === ground && doors.some(d => d.wallId === w.id)).map(wayOf);
+  const onStreet = (w) => { const v = wayOf(w); return fronts.some(f => f.x * v.x + f.z * v.z >= STREET_TURN); };
   for (const wall of b.murs.slice()) {
     const length = Math.hypot(wall.b.x - wall.a.x, wall.b.z - wall.a.z);
     const onWall = wall.niveauId === ground ? doors.filter(d => d.wallId === wall.id) : [];
+    const level = levels.findIndex(n => n.id === wall.niveauId);
+    // A tall window under a low ceiling (a French window of 2.5 m in a level of 2.4): cut to leave WINDOW_HEAD.
+    const room = (levels[level] ? levels[level].hauteur : Infinity) - WINDOW_HEAD - windowOf.y;
+    const fitted = windowOf.hauteur > room ? { ...windowOf, hauteur: Math.max(0.6, Math.round(room * 100) / 100) } : windowOf;
+    const balcony = style && style.balcony && onStreet(wall) ? style.balcony : null;
     // A door the editor refuses where it stands (too near a corner): moved towards the middle until it fits.
     for (const d of onWall) {
       const door = { ...doorOf(d.kind), ...details('porte') };
@@ -464,12 +482,16 @@ function generateOpenings(b, doors, style = null){
     if (length < 2) continue;
     // A shop's street side, on the ground floor: shop windows instead of windows.
     const shopFront = onWall.length > 0 && style && style.shopWindows;
-    const n = Math.max(1, Math.floor((length - 0.8) / 2.6));
+    const n = Math.max(1, Math.floor((length - 0.8) / spacing));
     for (let i = 0; i < n; i++) {
       const le = (i + 0.5) / n;
       if (onWall.some(d => Math.abs(le - d.le) * length < 1.2 + (d.kind === 'garage' ? 0.8 : 0))) continue;
       if (shopFront) ajouterOuverture(b, wall.id, le, { type: 'baie', largeur: 1.8, hauteur: 2.2, y: 0, coulissant: false, battants: 1 });
-      else ajouterOuverture(b, wall.id, le, { type: 'fenetre', largeur: 1, hauteur: 1.3, y: 0.9, ...details('fenetre') });
+      else {
+        const window = { type: 'fenetre', ...fitted, ...details('fenetre') };
+        const on = balconyAt(balcony, level, levels.length, i);
+        ajouterOuverture(b, wall.id, le, on ? { ...window, ...withBalcony(window, { ...on, colour: RAILING_COLOURS[on.railing] }) } : window);
+      }
     }
   }
 }
@@ -539,7 +561,7 @@ export function buildingOf(footprint, tags, centre, roads = [], rules = rulesFor
     for (const road of roads) { const d = distanceToPolyline(mid, road); if (d < best) { best = d; doorWallId = wall.id; } }
   }
   // Realistic (`place`: { lat, lon, seed, shop }): the facade of the building's type, height and region.
-  const style = place ? facadeStyleOf({ type: tags.building, levels: count, lat: place.lat, lon: place.lon, seed: place.seed, shop: place.shop }) : null;
+  const style = place ? facadeStyleOf({ type: tags.building, levels: count, lat: place.lat, lon: place.lon, seed: place.seed, shop: place.shop, year: survey && survey.year }) : null;
   const local = entrances.map(e => ({ x: e.x - centre.x, z: e.z - centre.z, kind: e.kind }));
   generateOpenings(b, doorsOf(b, local, doorWallId), style);
   return b;

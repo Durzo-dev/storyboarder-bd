@@ -111,7 +111,21 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    `height` d'un arbre, son objet mis à cette taille) ; « Réaliste », en plus les
    façades (`facadeStyleOf`, facade-style.js : volets sur une maison ou un immeuble de quatre niveaux au plus,
    encadrement de pierre sur les ouvertures d'un logement, vitrines côté rue d'un bâtiment qui abrite un
-   commerce ou un café, couleurs de la région (Alsace, Sud, ailleurs) tirées par l'identifiant du bâtiment) ;
+   commerce ou un café, couleurs de la région (Alsace, Sud, ailleurs) tirées par l'identifiant du bâtiment ; et
+   SELON L'ÉPOQUE (#477b) quand la BDNB donne l'année de construction d'un logement : `eraOf(year)`, six
+   périodes (avant 1700, 1700-1849, 1850-1914, 1915-1945, 1946-1975, après 1975), chacune sa fenêtre (taille,
+   allège), l'écart entre fenêtres, des volets ou non, un encadrement ou non, et ses balcons selon le nombre de
+   niveaux (`ERA_RULES`, `balconyAt` : les deux balcons filants d'un immeuble de 1850-1914 à cinq niveaux ou
+   plus, des balcons individuels au premier étage d'un plus petit, des balcons maçonnés une fenêtre sur deux à
+   partir de 1915, un filant à chaque étage à partir de 1946, des balcons vitrés après 1975), ⚠️ un tableau de
+   départ tiré de connaissances générales, pas d'un relevé ; la région garde les couleurs ; un bâtiment qui
+   n'est pas un logement, ou d'année inconnue, garde la façade ci-dessus. Dans `generateOpenings`
+   (osm-scene.js) : une fenêtre haute est coupée pour laisser `WINDOW_HEAD` sous le plafond ; les balcons ne
+   sont posés que côté rue (les murs qui vont dans le sens d'un mur du rez-de-chaussée portant une porte, à 15°
+   près), jamais au rez-de-chaussée, la fenêtre derrière descendant au sol (`withBalcony`). Mesuré sur les deux
+   lieux enregistrés rejoués à ce niveau : la Comédie 593 452 triangles avant, 510 518 avec les époques (17
+   bâtiments à balcons ; des fenêtres moins nombreuses et plus grandes), Eguisheim 518 766 avant, 438 938 avec
+   (4 bâtiments à balcons). Les colombages ne sont pas encore branchés (un essai, building-editor.md)) ;
    ce qu'il apporte est dit sous la ligne), « Créer la scène ». Pendant l'import, les options de la zone
    laissent la place à la progression : l'étape en cours (« étape n/7 ») centrée, son détail (serveur,
    octets) centré dessous (en fondu quand il n'y en a pas), la barre ; seul « Annuler » reste ;

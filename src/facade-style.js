@@ -8,7 +8,13 @@
  *   - shop windows on the ground floor's street side of a building holding a shop;
  *   - the colours by region: Alsace (pink sandstone, painted shutters), the South (pale stone, pastel
  *     shutters), elsewhere (light stone, grey, green or white shutters). A building's colour is drawn from
- *     its region's palette by its id, so the same place is drawn the same at every import. PURE.
+ *     its region's palette by its id, so the same place is drawn the same at every import;
+ *   - BY ERA (#477b), when the year a dwelling was built is known (the BDNB, bdnb.js): six periods, each its
+ *     windows (size, sill, how close they stand), whether it wears shutters and a surround, and its balconies
+ *     (ERA_RULES). The region keeps the colours; without a known year, the facade above, as before.
+ *     ⚠️ A STARTING TABLE from general knowledge of French housing, NOT a survey: to be corrected on
+ *     screenshots, and by region later (Alsace is not the South at the same date). Timber framing is not part
+ *     of it yet. PURE.
  */
 
 /** Building types that wear no shutters (OSM `building`, or what buildingTypeOf gives a surveyed one). */
@@ -22,6 +28,66 @@ const REGIONS = {
   south: { shutters: ['#7fa2b5', '#8fae8c', '#c9b48a', '#a8c3c9', '#6f8fa6'], surround: '#e8dcc4' },
   north: { shutters: ['#5d6b73', '#6f7f5a', '#e9e6df', '#7a8c99', '#4f5d66'], surround: '#e3ddd0' },
 };
+
+/** The six periods, oldest first. */
+export const ERAS = Object.freeze(['before-1700', '1700-1849', '1850-1914', '1915-1945', '1946-1975', 'after-1975']);
+/** The first year of each period after the first. */
+const ERA_STARTS = [1700, 1850, 1915, 1946, 1976];
+
+/** The period of a year built, or null without a usable year. */
+export function eraOf(year){
+  if (!Number.isFinite(year) || year < 1000 || year > 2100) return null;
+  return ERAS[ERA_STARTS.filter(start => year >= start).length];
+}
+
+/** The window of a building with no known era (osm-scene.js generated it so before the eras). */
+export const PLAIN_WINDOW = Object.freeze({ largeur: 1, hauteur: 1.3, y: 0.9 });
+/** A window every so many metres of wall, without a known era. */
+export const PLAIN_SPACING = 2.6;
+
+/**
+ * WHAT EACH PERIOD SHOWS (a dwelling's facade). `window`: its size and sill (m); `spacing`: a window every so
+ * many metres of wall (with shutters, wide enough for two open leaves between two windows: seen, the shutters
+ * of neighbours touching); `shutters`, `surround`: does it wear them (a tall block never wears shutters, whatever
+ * its era); `balconies`: [{ from, kind, railing, depth, levels, alternate? }], the FIRST rule whose
+ * `from` the building's count of levels reaches applies (the tallest first). `levels`: 'noble' (the second floor and the top
+ * one, a Haussmann block's two running balconies), 'first' (the first floor), 'upper' (every floor above the
+ * ground); `alternate`: one window in two.
+ *   - before 1700: small windows set far apart, shutters, stone surrounds, no balcony;
+ *   - 1700-1849: taller windows, closer, shutters, surrounds, no balcony;
+ *   - 1850-1914: tall French windows; a block of five levels or more has its two running balconies of
+ *     ironwork, a house of three or four levels single ones on its first floor;
+ *   - 1915-1945: wider windows, shutters, no surround; a block of four levels or more has masonry balconies,
+ *     one window in two;
+ *   - 1946-1975: wide windows, no shutters (roller blinds), no surround; a block of four levels or more has a
+ *     running balcony on every floor;
+ *   - after 1975: plain windows, no shutters, no surround; a block of three levels or more has glazed balconies.
+ */
+export const ERA_RULES = Object.freeze({
+  'before-1700': { window: { largeur: 0.8, hauteur: 1.1, y: 1 }, spacing: 3, shutters: true, surround: true, balconies: [] },
+  '1700-1849': { window: { largeur: 1, hauteur: 1.6, y: 0.8 }, spacing: 2.4, shutters: true, surround: true, balconies: [] },
+  '1850-1914': { window: { largeur: 1.1, hauteur: 2, y: 0.5 }, spacing: 2.6, shutters: true, surround: true, balconies: [
+    { from: 5, kind: 'running', railing: 'bars', depth: 0.8, levels: 'noble' },
+    { from: 3, kind: 'single', railing: 'bars', depth: 0.6, levels: 'first' }] },
+  '1915-1945': { window: { largeur: 1.2, hauteur: 1.5, y: 0.9 }, spacing: 2.8, shutters: true, surround: false, balconies: [
+    { from: 4, kind: 'single', railing: 'wall', depth: 0.8, levels: 'upper', alternate: true }] },
+  '1946-1975': { window: { largeur: 1.6, hauteur: 1.4, y: 0.9 }, spacing: 3, shutters: false, surround: false, balconies: [
+    { from: 4, kind: 'running', railing: 'bars', depth: 1, levels: 'upper' }] },
+  'after-1975': { window: { largeur: 1.2, hauteur: 1.35, y: 0.9 }, spacing: 2.8, shutters: false, surround: false, balconies: [
+    { from: 3, kind: 'single', railing: 'glass', depth: 1.2, levels: 'upper', alternate: true }] },
+});
+
+/**
+ * The balcony of a window, by its style (facadeStyleOf's `balcony`): { kind, railing, depth } or null. `level`:
+ * the window's level, 0 the ground floor; `count`: how many levels the building has; `bay`: the window's rank
+ * along its wall. Never on the ground floor.
+ */
+export function balconyAt(balcony, level, count, bay = 0){
+  if (!balcony || level < 1 || level >= count) return null;
+  const on = balcony.levels === 'noble' ? level === 2 || level === count - 1 : balcony.levels === 'first' ? level === 1 : true;
+  if (!on || (balcony.alternate && bay % 2 === 1)) return null;
+  return { kind: balcony.kind, railing: balcony.railing, depth: balcony.depth };
+}
 
 /** The region of a point (WGS 84): rough boxes, enough for a palette. */
 export function regionOf(lat, lon){
@@ -38,17 +104,26 @@ function hash(seed){
 }
 
 /**
- * The facade of one building: { shutters, shutterColour, surround, shopWindows }. `type`: its OSM `building`
- * value; `levels`: its number of levels; `lat`, `lon`: where it stands; `seed`: its id (OSM or survey);
- * `shop`: does it hold a shop (an OSM shop inside its footprint, or a commercial use).
+ * The facade of one building: { shutters, shutterColour, surround, shopWindows, era, window, spacing, balcony }.
+ * `type`: its OSM `building` value; `levels`: its number of levels; `lat`, `lon`: where it stands; `seed`: its
+ * id (OSM or survey); `shop`: does it hold a shop (an OSM shop inside its footprint, or a commercial use);
+ * `year`: the year it was built, when known. A DWELLING of a known era follows ERA_RULES (`era`; `balcony`: the
+ * rule for its count of levels, read by balconyAt, or null); any other building, and a dwelling of unknown
+ * year, has the plain window and no balcony (`era`: null).
  */
-export function facadeStyleOf({ type = 'yes', levels = 1, lat = 46, lon = 2, seed = 0, shop = false } = {}){
+export function facadeStyleOf({ type = 'yes', levels = 1, lat = 46, lon = 2, seed = 0, shop = false, year = null } = {}){
   const region = REGIONS[regionOf(lat, lon)];
-  const shutters = !WITHOUT_SHUTTERS.includes(type) && levels <= 4;
+  const dwelling = DWELLINGS.includes(type);
+  const era = dwelling ? eraOf(year) : null, rules = era ? ERA_RULES[era] : null;
+  const shutters = !WITHOUT_SHUTTERS.includes(type) && levels <= 4 && (!rules || rules.shutters);
   return {
     shutters,
     shutterColour: shutters ? region.shutters[hash(seed) % region.shutters.length] : null,
-    surround: DWELLINGS.includes(type) ? region.surround : null,
+    surround: dwelling && (!rules || rules.surround) ? region.surround : null,
     shopWindows: !!shop,
+    era,
+    window: rules ? rules.window : PLAIN_WINDOW,
+    spacing: rules ? rules.spacing : PLAIN_SPACING,
+    balcony: (rules && rules.balconies.find(r => levels >= r.from)) || null,
   };
 }
