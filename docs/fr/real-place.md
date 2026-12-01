@@ -72,7 +72,9 @@ et lampadaires. « Nouvelle scène » ouvre un choix : « Création manuelle » 
   surface (`area:highway`) → `bitume` pour une route, `béton` pour un trottoir ; tous suivent le `surface` d'OSM quand il nomme un des sols (asphalte,
   gravier… ; sett, cobblestone et paving_stones → `paves`, les pavés, que « Simple » garde en `béton`). `landuse=residential` et ses pareils sont trop vastes : ce n'est pas un sol. Le
   polygone devient un masque de Zone peinte en cases de 1 m (`maskOfPolygon`), `world` par
-  `mondeDuMasque`. « Détaillé » et « Réaliste » : un sol cartographié en cercle, ou presque, devient une Zone
+  `mondeDuMasque`, avec son contour exact à côté (`world.outline`, `outlineOfRing`, zone-outline.js : dessiné net,
+  voir [terrain-editor.md](terrain-editor.md)) ; de même les sols de la BD TOPO et une parcelle agricole restée
+  entière. « Détaillé » et « Réaliste » : un sol cartographié en cercle, ou presque, devient une Zone
   RONDE, exacte et sans grille (`roundRing`, terrain-plan.js : 8 points ou plus, chacun à 5 % près à la même
   distance de leur milieu, répartis tout autour ; mesuré : un vrai cercle s'en écarte de 0,4 %, les formes non
   rondes les plus proches de 7 % et plus), quand il tient en entier dans la zone importée ; ni une vigne ni un

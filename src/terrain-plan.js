@@ -12,6 +12,7 @@
  * sont visibles, ni modifiables ni déplaçables ; les Zones et Tracés ne se feront plus que là (#462b).
  */
 import { dansLeMasque, tournerLeMasque, mondeDuMasque } from './terrain-zone-pinceau.js';
+import { hasOutline, movedOutline, turnedOutline } from './zone-outline.js';
 
 /** Les Tracés qui sont des MURETS (une hauteur) ; les autres sont des lignes (une largeur). */
 export const TRACES_MURETS = Object.freeze(['muret', 'cloture', 'haie', 'barriere']);
@@ -36,7 +37,9 @@ export function contenuDuPlan(page, panel, outils = {}){
       if (o.tracéType === 'terrain') {
         if (Array.isArray(w.corners) && w.corners.length >= 3 && w.corners.every(pointFini)) {
           // A round Zone is drawn, and found under the mouse, by its outline.
-          zones.push({ type: 'zone', id: o.id, nom: o.name || '', pts: outlineOfZone(w), masque: w.masque || null, eau: o.terrainType === 'eau', couleur: o.terrainType === 'eau' ? '#2E6E9E' : (o.color || null) });
+          zones.push({ type: 'zone', id: o.id, nom: o.name || '', pts: outlineOfZone(w), masque: w.masque || null,
+            // An imported Zone's exact outline: drawn in its cells' place (its mask still answers the click).
+            contour: hasOutline(w) ? w.outline.map(p => ({ x: p[0], z: p[1] })) : null, eau: o.terrainType === 'eau', couleur: o.terrainType === 'eau' ? '#2E6E9E' : (o.color || null) });
         }
       } else if (Array.isArray(w.pts) && w.pts.length >= 2 && w.pts.every(pointFini)) {
         traces.push({ type: 'trace', id: o.id, nom: o.name || '', sorte: o.tracéType, pts: w.pts.map(c => ({ x: c.x, z: c.z })),
@@ -217,6 +220,7 @@ export function deplacerLeMonde(w, dx, dz){
   if (Array.isArray(w.corners)) n.corners = w.corners.map(bouge);
   if (Array.isArray(w.pts)) n.pts = w.pts.map(bouge);
   if (w.masque) n.masque = { ...w.masque, x0: w.masque.x0 + dx, z0: w.masque.z0 + dz };   // une Zone peinte
+  if (hasOutline(w)) n.outline = movedOutline(w.outline, dx, dz);   // an imported Zone's exact outline moves with it
   if (fini(w.cx)) n.cx = w.cx + dx;
   if (fini(w.cz)) n.cz = w.cz + dz;
   return n;
@@ -269,7 +273,12 @@ export function sousLePoint(formes, m, tol){
 export function tournerLaZone(w, angle){
   if (!w || !fini(angle)) return w;
   const centre = { x: w.cx, z: w.cz };
-  if (w.masque) return mondeDuMasque(tournerLeMasque(w.masque, angle, centre)) || w;
+  if (w.masque) {
+    const turned = mondeDuMasque(tournerLeMasque(w.masque, angle, centre));
+    // An imported Zone's exact outline turns with it (zone-outline.js): it stays drawn sharp.
+    if (turned && hasOutline(w)) turned.outline = turnedOutline(w.outline, angle, centre);
+    return turned || w;
+  }
   const c = Math.cos(angle), s = Math.sin(angle);
   return { ...w, rotY: (w.rotY || 0) + angle,
     corners: (w.corners || []).map(p => ({ x: centre.x + (p.x - centre.x) * c - (p.z - centre.z) * s, z: centre.z + (p.x - centre.x) * s + (p.z - centre.z) * c })) };

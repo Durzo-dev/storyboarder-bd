@@ -23,6 +23,7 @@ import { reliefPlat, signatureDuRelief, hauteurDuRelief, densifierLaLigne, aplan
 import { installerEau3D } from './ground-water-3d.js';
 import { trianglesDuMasque, trianglesDesZones, dansLeMasque, caseLaPlusProche } from './terrain-zone-pinceau.js';
 import { isRoundZone, outlineOfZone } from './terrain-plan.js';
+import { hasOutline, trianglesOfOutlines } from './zone-outline.js';
 import { niveauxTries } from './batiment-niveaux.js';
 import { formesDesPieces } from './batiment-pieces.js';
 import { sondeDebut, sondeFin, sondeCompter, sondeActive, sondeValeur } from './perf-probe.js';
@@ -2868,6 +2869,8 @@ function geometrieDuMasque3D(w, y, tris = trianglesDuMasque(w.masque)){
   geo.computeVertexNormals();
   return geo;
 }
+/** The triangles of each Panel's outlined Zones (zone-outline.js), with what they were made from. */
+const _trianglesDesContours3D = new Map();
 /** Fige les Tracés le temps d'un coup de pinceau du relief (l'Éditeur de terrain l'allume et l'éteint). */
 let _tracesFiges3D = false;
 export function figerLesTraces3D(oui){ _tracesFiges3D = !!oui; }
@@ -3472,7 +3475,22 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
   const panelTracés3D = page.objects.filter(o => o.type === 'tracé' && o.panelId === panel.id);
   // The painted Zones' triangles, taken together (trianglesDesZones: their edges smoothed without gaps where they
   // meet), kept while no Zone changes; their key enters each Zone's signature (a neighbour changed redraws it).
-  const _zonesPeintes = panelTracés3D.filter(o => o.tracéType === 'terrain' && o.world && o.world.masque);
+  // The imported Zones that kept their exact outline (zone-outline.js) are shared out together too, by their
+  // outlines; the others, by their masks' cells. ⚠️ THE TWO NEVER SHARE A SPOT: an outlined Zone that a Zone
+  // without an outline may overlap (a Zone painted over it, a plot cut into it: their boxes meet) is drawn by
+  // its mask with the others, as before; two sheets in the same plane would flicker.
+  const _sansContour = panelTracés3D.filter(o => o.tracéType === 'terrain' && o.world && o.world.masque && !hasOutline(o.world));
+  const _boitesSeTouchent = (a, b) => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 && Math.abs(a.cz - b.cz) < (a.h + b.h) / 2;
+  const _auContour = (o) => o.tracéType === 'terrain' && hasOutline(o.world) && !_sansContour.some(m => _boitesSeTouchent(m.world, o.world));
+  const _zonesAuContour = panelTracés3D.filter(_auContour);
+  const _cleContours = _zonesAuContour.map(o => `${o.id}:${identite3D(o.world)}`).join('|');
+  let _trianglesContours = _trianglesDesContours3D.get(panel.id);
+  if (!_trianglesContours || _trianglesContours.key !== _cleContours) {
+    const t = trianglesOfOutlines(_zonesAuContour.map(o => o.world.outline));
+    _trianglesContours = { key: _cleContours, par: new Map(_zonesAuContour.map((o, k) => [o.id, t[k]])) };
+    _trianglesDesContours3D.set(panel.id, _trianglesContours);
+  }
+  const _zonesPeintes = panelTracés3D.filter(o => o.tracéType === 'terrain' && o.world && o.world.masque && !_trianglesContours.par.has(o.id));
   const _cleZones = _zonesPeintes.map(o => `${o.id}:${identite3D(o.world)}`).join('|');
   let _trianglesZones = _trianglesDesZones3D.get(panel.id);
   if (!_trianglesZones || _trianglesZones.key !== _cleZones) {
@@ -3497,7 +3515,7 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
     // #437 : l'arrivée du grain refait la Trace, qui passe de l'aplat à sa texture.
     const sigKey = JSON.stringify({ tt: o.tracéType, c: o.color, tt2: o.terrainType, tc: o.terrainColor || null, mq: o.marquage !== false, wh: o.wallHeight, wt: o.wallThickness, world: o.world, holes: _tmHoleSig, tx: o.traceTexture || null, rs: o.railStyle || null, g: grainDeTracePret3D(o.tracéType, o.traceTexture),
       relief: signatureDuRelief(_relief), eau: [o.niveauEau, o.profondeur, o.hauteurZone, o.penteZone, o.sensPente],
-      zones: o.world && o.world.masque ? _cleZones : null,
+      zones: _trianglesContours.par.has(o.id) ? _cleContours : (o.world && o.world.masque ? _cleZones : null),
       vines: o.vines ? [o.vines, barkSettled('Vigne'), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,
       orchard: o.orchard ? [o.orchard, barkSettled(o.orchard.essence), _vineObstaclesSig3D(panelTracés3D, panel, page)] : null,
       crop: o.crop ? [o.crop, _vineObstaclesSig3D(panelTracés3D, panel, page)] : null });   // #462c-2 : drapé sur le relief ; #462d : l'eau
@@ -3545,7 +3563,8 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         // drapée. Ce qui est plus bas que ce niveau (le relief creusé) est sous l'eau ; plus haut, la
         // nappe passe dessous et ne se voit pas.
         const _niveau = GROUND_Y_DEFAULT_3D + (Number.isFinite(o.niveauEau) ? o.niveauEau : NIVEAU_EAU_PAR_DEFAUT);
-        const nappe = w.masque ? new THREE.Mesh(geometrieDuMasque3D(w, _niveau, _trianglesZones.par.get(o.id)), matiereEau3D(_eclairage.ciel))
+        const nappe = _trianglesContours.par.has(o.id) ? new THREE.Mesh(geometrieDuMasque3D(w, _niveau, _trianglesContours.par.get(o.id)), matiereEau3D(_eclairage.ciel))
+          : w.masque ? new THREE.Mesh(geometrieDuMasque3D(w, _niveau, _trianglesZones.par.get(o.id)), matiereEau3D(_eclairage.ciel))
           : new THREE.Mesh(sheetOfZone3D(w, 1, 1), matiereEau3D(_eclairage.ciel));
         if (!w.masque) {
           nappe.rotation.x = -Math.PI / 2;
@@ -3590,7 +3609,10 @@ function renderPanelSceneUncached3D(panel, page, styleKey, scale, sig){
         if (tRugosite) { mat.roughnessMap = tRugosite; mat.roughness = 1; }
         // Une Zone PEINTE (au pinceau) : ses cases, posées dans le monde, avec les coordonnées de texture
         // du rectangle qui l'englobe (la même texture qu'une Zone rectangulaire de cette taille).
-        const terrMesh = new THREE.Mesh(w.masque ? (geo.dispose(), geometrieDuMasque3D(w, GROUND_Y_DEFAULT_3D + 0.005, _trianglesZones.par.get(o.id))) : geo, mat);
+        // An imported Zone drawn by its exact outline (zone-outline.js), else a painted Zone by its cells: in both
+        // cases what the Panel's other Zones leave of it.
+        const _tris = _trianglesContours.par.get(o.id) || (w.masque ? _trianglesZones.par.get(o.id) : null);
+        const terrMesh = new THREE.Mesh(_tris ? (geo.dispose(), geometrieDuMasque3D(w, GROUND_Y_DEFAULT_3D + 0.005, _tris)) : geo, mat);
         if (!w.masque) {
           terrMesh.rotation.x = -Math.PI / 2;
           terrMesh.rotation.z = -(w.rotY || 0); // camera orientation frozen at creation

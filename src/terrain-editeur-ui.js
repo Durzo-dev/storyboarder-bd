@@ -1062,7 +1062,12 @@ function dessinerPlan(){
   const chemin = (pts, ferme) => { g.beginPath(); pts.forEach((p, i) => { const s = e(p); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); if (ferme) g.closePath(); };
   for (const f of T.formes) {
     const choisi = f.id === T.choisi;
-    if (f.type === 'zone' && f.masque) {
+    if (f.type === 'zone' && f.contour) {
+      // An imported Zone: its exact outline (zone-outline.js).
+      chemin(f.contour, true);
+      g.globalAlpha = choisi ? 0.55 : 0.45; g.fillStyle = choisi ? accent : (f.couleur || encre); g.fill();
+      g.globalAlpha = 1;
+    } else if (f.type === 'zone' && f.masque) {
       // Une Zone peinte : ses cases (et, choisie, son contour à l'accent).
       g.fillStyle = choisi ? accent : (f.couleur || encre); g.globalAlpha = choisi ? 0.55 : 0.45;
       const cote = f.masque.pas * vue.ppm + 0.5;

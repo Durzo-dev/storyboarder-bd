@@ -28,6 +28,7 @@ import { fixerToit } from './batiment-toits.js';
 import { ajouterOuverture } from './batiment-ouvertures.js';
 import { mondeDuMasque } from './terrain-zone-pinceau.js';
 import { roundRing } from './terrain-plan.js';
+import { outlineOfRing } from './zone-outline.js';
 import { projector } from './geo-local.js';
 import { rulesFor } from './real-place-sources.js';
 import { facadeStyleOf } from './facade-style.js';
@@ -851,6 +852,9 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
         if (!mask.plein.includes('1')) { out.skipped.outside++; continue; }
       }
       const zone = { terrainType: ground, world: mondeDuMasque(mask), osmId: w.id };
+      // Its exact outline, kept beside the mask and drawn sharp (zone-outline.js); a ground with holes keeps its mask alone.
+      const outline = !(w.holes && w.holes.length) ? outlineOfRing(w.pts, h) : null;
+      if (outline) zone.world.outline = outline;
       if (w.tags.name) zone.name = w.tags.name;
       // A vineyard (#481b), Detailed and Realistic: its stocks in rows along its longest side (vineyard.js).
       if (detailed && w.tags.landuse === 'vineyard') zone.vines = { angle: vineRowAngle(w.pts) };

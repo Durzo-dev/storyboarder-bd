@@ -133,6 +133,7 @@ objType   : 'mur' | 'mur_coin' | 'dalle' | 'fenetre_ouverte' | 'porte_ouverte' |
 tracéType : 'muret' | 'cloture' | 'haie' | 'barriere' | 'route' | 'chemin' | 'terrain' | 'riviere' | 'rails'
 railStyle : 'ballast' | 'noye' | 'gazon'
 world.shape : 'round'          (une Zone ronde, src/terrain-plan.js ; absent : un rectangle, ou une Zone peinte)
+world.outline : [[x, z]…]      (le contour exact d'une Zone importée, à côté de son masque, src/zone-outline.js)
 wallSide  : 'avant' | 'arriere'
 état porte/fenêtre : 'gauche' | 'droite' | 'fermee'
 ```

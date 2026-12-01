@@ -16,6 +16,7 @@
 import { projector } from './geo-local.js';
 import { maskOfPolygon, insidePolygon } from './osm-scene.js';
 import { mondeDuMasque } from './terrain-zone-pinceau.js';
+import { outlineOfRing } from './zone-outline.js';
 import { vineRowAngle } from './vineyard.js';
 import { speciesFor } from './tree-species.js';
 import { cropOfGroup } from './crops-3d.js';
@@ -156,6 +157,10 @@ export function addPlotGrounds(translated, plots, halfSize) {
     if (!plein.includes('1')) continue;
     const world = mondeDuMasque({ ...mask, plein });
     if (!world) continue;
+    // A plot that kept every cell of its parcel, with no hole: its exact outline, drawn sharp (zone-outline.js).
+    // One cut by another ground keeps its mask alone: its outline is no longer the parcel's.
+    const outline = plein === mask.plein && !p.holes.length ? outlineOfRing(p.ring, halfSize) : null;
+    if (outline) world.outline = outline;
     const zone = { terrainType: p.ground.terrainType, world, source: p.source || 'rpg', code: p.crop, plot: true };
     if (p.ground.terrainColor) zone.terrainColor = p.ground.terrainColor;
     // A vineyard: its stocks in rows along its longest side, drawn at render time (vineyard.js).
@@ -189,7 +194,9 @@ export function addPlotGrounds(translated, plots, halfSize) {
   }
   for (const [z, cells] of cellsOf) {
     const plein = cells.join('');
-    z.world = mondeDuMasque({ ...z.world.masque, plein }) || { ...z.world, masque: { ...z.world.masque, plein } };
+    // Untouched: it keeps its world, and its exact outline. Cut: its mask alone says its shape from now on.
+    if (plein === z.world.masque.plein) continue;
+    z.world = mondeDuMasque({ ...z.world.masque, plein }) || { ...z.world, masque: { ...z.world.masque, plein }, outline: undefined };
   }
   // An OSM Zone left with no cell: gone.
   translated.zones = translated.zones.filter(z => !(z.world && z.world.masque) || z.world.masque.plein.includes('1'));

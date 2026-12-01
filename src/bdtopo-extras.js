@@ -17,6 +17,7 @@
 import { projector } from './geo-local.js';
 import { maskOfPolygon, insidePolygon, nearestOnPolyline, clipPolyline } from './osm-scene.js';
 import { mondeDuMasque } from './terrain-zone-pinceau.js';
+import { outlineOfRing } from './zone-outline.js';
 
 /** A sports ground's surface: its Zone's ground, and a tint when it has one (a running track's red). */
 export const SPORTS_GROUNDS = Object.freeze({
@@ -129,6 +130,9 @@ export function addExtras(translated, answers, centre, halfSize) {
     const mask = maskOfPolygon(ring, h);
     const world = mask && mondeDuMasque(mask);
     if (!world) return false;
+    // Its exact outline, drawn sharp (zone-outline.js).
+    const outline = outlineOfRing(ring, h);
+    if (outline) world.outline = outline;
     translated.zones.push({ terrainType, world, source: 'bdtopo', ...extra });
     return true;
   };

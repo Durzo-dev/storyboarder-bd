@@ -84,6 +84,17 @@ for (const id of Object.keys(PLACES)) {
       });
     }
 
+    test('the imported grounds come with their exact outline, beside their mask', async () => {
+      const zones = await driven.page.evaluate(async () => {
+        const { currentPage } = await import('./state.js');
+        return currentPage().objects.filter(o => o.tracéType === 'terrain').map(o => [!!(o.world.outline && o.world.outline.length >= 3), !!o.world.masque, o.world.shape || '']);
+      });
+      // Real values: Eguisheim 5 Zones, the Comédie 7 (6 outlined, 1 round).
+      const outlined = zones.filter(z => z[0]);
+      assert.ok(outlined.length >= 2, JSON.stringify(zones));
+      assert.ok(outlined.every(z => z[1]), 'an outlined Zone keeps its mask');
+    });
+
     test('every request was answered by the recording', async () => {
       assert.deepEqual(await driven.tapeMissing(), []);
     });

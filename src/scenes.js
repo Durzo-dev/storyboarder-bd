@@ -290,6 +290,10 @@ export async function loadSceneIntoPanel(scene, panel){
             })),
             // A round Zone stays round (terrain-plan.js).
             ...(copy.world.shape ? { shape: copy.world.shape } : {}),
+            // A painted or imported Zone keeps its mask and its exact outline (zone-outline.js), shifted alike:
+            // without them it became the rectangle around it.
+            ...(copy.world.masque ? { masque: { ...copy.world.masque, x0: copy.world.masque.x0 - worldBboxCx } } : {}),
+            ...(Array.isArray(copy.world.outline) ? { outline: copy.world.outline.map(p => [p[0] - worldBboxCx, p[1]]) } : {}),
           };
         } else {
           // Road/low-wall/path: X shift, Z and width unchanged.

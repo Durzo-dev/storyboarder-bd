@@ -34,6 +34,18 @@ Added fields: an old file reads as it is.
   sliders, width and length (`resizeZone`): a circle becomes an oval. In 3D (`sheetOfZone3D`, scene3d.js) it is
   the rectangle's grid squeezed into the ellipse (at least 16 strips each way: 64 segments on the rim), draped
   on the relief like a rectangle; a raised or dug round Zone lifts its disc, not its box.
+- **An imported Zone's exact outline** (`src/zone-outline.js`, pure): `world.outline` (`[[x, z]…]`, metres,
+  not closed, cut to the zone imported), kept BESIDE the mask. The mask still answers « is this point in the
+  Zone » (the aerial reading, the farm plots, the relief a Zone raises, a click on the plan); the outline is how
+  the Zone is drawn: sharp, where the mask alone gave cells of 1 m with smoothed corners. It moves and turns with
+  the Zone (`movedOutline`, `turnedOutline`); a Zone painted on, or cut by a farm plot, loses it (its mask alone
+  says its shape from then on); a ground with holes never has one. In 3D (`trianglesOfOutlines`), the Zones of a
+  Panel are shared out TOGETHER over the relief's grid (1 m cells, each cut along the relief's diagonal): a half
+  cell wholly inside is one triangle, one the outline crosses holds the outline clipped to it; in every half
+  cell the last Zone shows whole and an earlier one only what the later ones leave of it (its triangles less
+  theirs, exactly), so no two Zones draw the same spot (two sheets in one plane flicker). An outlined Zone that
+  a Zone without outline may overlap (their boxes meet) is drawn by its mask with the others
+  (`trianglesDesZones`), for the same reason. On the plan it is drawn by its outline.
 - **`terrain` path** (Zone): `world.masque` `{ pas, x0, z0, nx, nz, plein }` for a painted Zone (the
   bounding rectangle stays in `world`); `hauteurZone`, `penteZone` (degrees), `sensPente` (degrees);
   `niveauEau` when `terrainType === 'eau'`. A Panel's painted Zones are drawn TOGETHER (`trianglesDesZones`):

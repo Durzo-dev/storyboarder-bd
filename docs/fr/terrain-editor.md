@@ -35,6 +35,20 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   devient un ovale. En 3D (`sheetOfZone3D`, scene3d.js), c'est la grille du rectangle resserrée dans l'ellipse
   (au moins 16 bandes dans chaque sens : 64 segments au bord), drapée sur le relief comme un rectangle ; une
   Zone ronde relevée ou creusée soulève son disque, pas sa boîte.
+- **Le contour exact d'une Zone importée** (`src/zone-outline.js`, pur) : `world.outline` (`[[x, z]…]`, en
+  mètres, non fermé, coupé à la zone importée), gardé À CÔTÉ du masque. Le masque répond toujours à « ce point
+  est-il dans la Zone » (la lecture aérienne, les parcelles agricoles, le relief qu'une Zone relève, un clic sur
+  le plan) ; le contour est la façon dont la Zone est dessinée : nette, là où le masque seul donnait des cases de
+  1 m aux coins adoucis. Il se déplace et tourne avec la Zone (`movedOutline`, `turnedOutline`) ; une Zone
+  repeinte, ou rognée par une parcelle, le perd (son masque seul dit alors sa forme) ; un sol à trous n'en a
+  jamais. En 3D (`trianglesOfOutlines`), les Zones d'une Case sont partagées ENSEMBLE sur la grille du relief
+  (cases de 1 m, chacune coupée le long de la diagonale du relief) : une demi-case entièrement dedans est un
+  triangle, une demi-case traversée par le contour porte le contour découpé à sa mesure ; dans chaque demi-case
+  la dernière Zone se montre entière et une plus ancienne seulement ce que les suivantes en laissent (ses
+  triangles moins les leurs, exactement) : deux Zones ne dessinent jamais le même endroit (deux nappes dans le
+  même plan scintillent). Une Zone au contour qu'une Zone sans contour peut recouvrir (leurs boîtes se touchent)
+  est dessinée par son masque avec les autres (`trianglesDesZones`), pour la même raison. Sur le plan, elle est
+  dessinée par son contour.
 - **Tracé `terrain`** (Zone) : `world.masque` `{ pas, x0, z0, nx, nz, plein }` pour une Zone peinte
   (le rectangle englobant reste dans `world`) ; `hauteurZone`, `penteZone` (degrés), `sensPente`
   (degrés) ; `niveauEau` quand `terrainType === 'eau'`. Les Zones peintes d'une Case sont dessinées ENSEMBLE
