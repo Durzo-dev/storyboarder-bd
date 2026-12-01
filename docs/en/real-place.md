@@ -13,6 +13,7 @@ Building a Scene from OpenStreetMap: buildings, roads, paths, walls, rivers, gro
 | `src/real-place-sources.js` | PURE. The sources per country: relief providers (best first) and building rules, with a world fallback. |
 | `src/geo-local.js` | PURE. Local metres around a geographic centre (`projector`). |
 | `src/building-survey.js` | PURE. The IGN BD TOPO (France) read and matched to the OSM buildings: heights, roof pitch, materials. |
+| `src/bdnb.js` | PURE. The CSTB's BDNB (France): the year a building was built, its levels, its materials where the BD TOPO is silent; Lambert-93. The request: `realplace:bdnb`, page by page (`electron/bibliotheque/pages.js`). |
 | `src/height-reading.js` | PURE. The IGN LiDAR's heights (MNH, 50 cm): each building's real eaves and roof (flat or pitched, pitch, ridge, two or four slopes), each tree's height. |
 | `src/aerial-reading.js` | PURE. The aerial photo read metre by metre: the class of a pixel, the Zones' real grounds, the missing trees, the courtyards' lawns, the roofs' materials. |
 | `src/aerial-photo.js` | PURE. The aerial photo of a zone (France), to be READ at the import, never shown nor kept: the photo to ask (`aerialPhotoPlan`), its credit. The request: `realplace:aerialPhoto` (the Géoplateforme's WMS, `ORTHOIMAGERY.ORTHOPHOTOS`, one JPEG; an answer that is not a JPEG is an error). |
@@ -330,10 +331,30 @@ The ground under buildings needs nothing: the rendered relief is already flatten
 Scene (`#sceneLoading`, in `main`) with a card at the bottom (bar, the two steps, « Cancel », which closes the
 Scene and goes back where one was). A smaller Scene opens at once, as before.
 
+**The BDNB's records** (#482g, France, « Detailed » and « Realistic »; `src/bdnb.js`): asked with the BD TOPO,
+`realplace:bdnb` (the CSTB's open API, no key, Licence Ouverte 2.0), never blocking (no answer: as before). The
+API works in Lambert-93: `bdnbBox(bbox)` gives the zone's box, `readBdnb(rows, centre)` brings the outlines
+back to local metres (`lambert93`, `fromLambert93`). ⚠️ MEASURED (1 Dec. 2026): 10 groups of buildings a page
+AT MOST whatever `limit` says, 120 requests a minute, half a second a page. So the request (`bdnb`,
+real-place.js; `readPages`, pages.js) asks only the six fields read, only the groups that say a year or a wall
+material, 8 pages at once until one comes short, ⚠️ 60 PAGES AT MOST (600 groups: half a minute's allowance);
+beyond, the list is cut (logged « page cap reached ») and the buildings left without a record stay as before.
+Eguisheim's 150 m: 85 records in 9 pages, 1 s; the place de la Comédie: 51 in 6 pages, 0.8 s. A building
+(OSM's, or a surveyed one OSM lacks) takes the record one outline of which holds its centre of mass, the
+smallest of several (`matchBdnb`); a group often covers several buildings, which share it. What a record gives
+(`completedSurvey`, read as a survey by building-survey.js): the wall and roof MATERIALS where the BD TOPO has
+none (the same land-registry words: « PIERRE », « BOIS - BRIQUES », « ARDOISES »; a wall of stone, wood or
+brick shows its TEXTURE, `wallFinishOf`); the count of LEVELS where OSM gives none, within what the measured
+height allows (`LEVEL_MIN`, 2.2 m a level: the BDNB may count an attic), the heights staying the LiDAR's then
+the BD TOPO's (`levelsOf`); the YEAR BUILT, kept on the import's entry (`year`) for the facades by era. Measured
+on the two recorded places: a year for 60 of 78 buildings at Eguisheim (16 before 1700, 24 from 1700 to 1849)
+and 26 of 36 at the Comédie; the levels of 33 buildings changed at Eguisheim, the facade of 11, the roof of 14.
+Its credit: `recordAttribution` (« © CSTB, BDNB »), when a record was used.
+
 **Credits**: `panel.creditsDuLieu` (a list of lines) on the Scene's canvas; `loadSceneIntoPanel` copies it to
 the Panel; the export draws them once each (`creditsDuLieu`, export-credits.js) after the model credits.
-The lines: OpenStreetMap, the IGN BD TOPO when a surveyed building was used (`surveyAttribution`), the
-relief's provider.
+The lines: OpenStreetMap, the IGN BD TOPO when a surveyed building was used (`surveyAttribution`), the BDNB
+when a record was used (`recordAttribution`), the relief's provider.
 
 ### The review step (monuments, models)
 

@@ -1244,6 +1244,7 @@ ipcMain.handle('realplace:lidarClasses', async (event, bbox, width, height) => r
 ipcMain.handle('realplace:terrainGrid', async (event, bbox, width, height) => realPlace.terrainGrid(bbox, width, height));
 ipcMain.handle('realplace:flora', async (event, lat, lon, km) => realPlace.flora(lat, lon, km));
 ipcMain.handle('realplace:bdtopo', async (event, bbox) => realPlace.bdtopo(bbox));
+ipcMain.handle('realplace:bdnb', async (event, box) => realPlace.bdnb(box));
 ipcMain.handle('realplace:vegetation', async (event, bbox) => realPlace.vegetation(bbox));
 ipcMain.handle('realplace:landmarks', async (event, bbox) => realPlace.landmarks(bbox));
 ipcMain.handle('realplace:soils', async (event, bbox) => realPlace.soils(bbox));

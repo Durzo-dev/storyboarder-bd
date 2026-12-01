@@ -132,6 +132,7 @@ contextBridge.exposeInMainWorld('storyboarderAPI', {
   realPlaceTerrainGrid: (bbox, width, height) => ipcRenderer.invoke('realplace:terrainGrid', bbox, width, height),
   realPlaceFlora: (lat, lon, km) => ipcRenderer.invoke('realplace:flora', lat, lon, km),
   realPlaceBdTopo: (bbox) => ipcRenderer.invoke('realplace:bdtopo', bbox),
+  realPlaceBdnb: (box) => ipcRenderer.invoke('realplace:bdnb', box),
   realPlaceVegetation: (bbox) => ipcRenderer.invoke('realplace:vegetation', bbox),
   realPlaceLandmarks: (bbox) => ipcRenderer.invoke('realplace:landmarks', bbox),
   realPlaceSoils: (bbox) => ipcRenderer.invoke('realplace:soils', bbox),

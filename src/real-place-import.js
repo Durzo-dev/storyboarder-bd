@@ -68,6 +68,7 @@ export function sceneContentOf(translated, { panelId, newId, nameOf, altitudes =
   const r = altitudes ? reliefDepuisAltitudes(altitudes) : null;
   const credits = [translated.attribution];
   if (translated.surveyAttribution) credits.push(translated.surveyAttribution);
+  if (translated.recordAttribution) credits.push(translated.recordAttribution);
   if (r && reliefCredit) credits.push(reliefCredit);
   return {
     traces: [...zones, ...paths],

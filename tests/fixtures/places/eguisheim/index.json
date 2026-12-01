@@ -6,6 +6,20 @@
   "file": "0c8f2db90062373b97e3eab8f99c5b4bfa70e59a.bin.gz",
   "size": 360000
  },
+ "348c782c8af8db37bcc32a1eb94542e8b5402423": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=150",
+  "kind": "json",
+  "file": "348c782c8af8db37bcc32a1eb94542e8b5402423.json.gz",
+  "size": 2
+ },
+ "449e9534fa5787ffd61d43ea63dd1dc6b3729df2": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=0",
+  "kind": "json",
+  "file": "449e9534fa5787ffd61d43ea63dd1dc6b3729df2.json.gz",
+  "size": 4651
+ },
  "4f8471e35bb35cf28d13bccba9072a00548320ba": {
   "method": "GET",
   "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&BBOX=48.04192550972721,7.304791156771314,48.04327449027279,7.306808843228685,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geom,code_group,code_cultu&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
@@ -13,12 +27,26 @@
   "file": "4f8471e35bb35cf28d13bccba9072a00548320ba.json.gz",
   "size": 147
  },
+ "55759b5cc7b90d4b4c65c240d4a2b7b79b9e0d4d": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=40",
+  "kind": "json",
+  "file": "55759b5cc7b90d4b4c65c240d4a2b7b79b9e0d4d.json.gz",
+  "size": 5402
+ },
  "65b068bd3bb1082ccfe6c462ec07d810dafb17c6": {
   "method": "GET",
   "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:construction_ponctuelle&BBOX=48.04192550972721,7.304791156771314,48.04327449027279,7.306808843228685,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature,hauteur&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
   "kind": "json",
   "file": "65b068bd3bb1082ccfe6c462ec07d810dafb17c6.json.gz",
   "size": 618
+ },
+ "6f08845aad1a5bbf4aa151b72133d186a8f950eb": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=10",
+  "kind": "json",
+  "file": "6f08845aad1a5bbf4aa151b72133d186a8f950eb.json.gz",
+  "size": 4544
  },
  "700f4b5b2b91f02a735c0953ccb30d893a9c52ae": {
   "method": "POST",
@@ -33,6 +61,13 @@
   "kind": "json",
   "file": "752877b25fea8a7933e656d4752bacab655ca075.json.gz",
   "size": 143084
+ },
+ "77e201550687d01dc48d79e8aa9632f5ee39c1cf": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=90",
+  "kind": "json",
+  "file": "77e201550687d01dc48d79e8aa9632f5ee39c1cf.json.gz",
+  "size": 2
  },
  "7bc812a667246bf1ace2ac8d9360aebf35c61a4e": {
   "method": "GET",
@@ -55,6 +90,13 @@
   "file": "8bfa123ecee54e5166836c73902c11281cc136e9.json.gz",
   "size": 147
  },
+ "9451c0520021a20b49048882900da2fee2998789": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=110",
+  "kind": "json",
+  "file": "9451c0520021a20b49048882900da2fee2998789.json.gz",
+  "size": 2
+ },
  "9f0297079d43cd2d8f9fbba5d0db7922363b93aa": {
   "method": "GET",
   "url": "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=48.0426&lon=7.3058",
@@ -68,6 +110,27 @@
   "kind": "json",
   "file": "a38a26ae94706c53c61f61576e4c0a12bccfdad7.json.gz",
   "size": 58436
+ },
+ "a3a2f42b8f8b66cc18a255258559f242c25dc5c4": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=50",
+  "kind": "json",
+  "file": "a3a2f42b8f8b66cc18a255258559f242c25dc5c4.json.gz",
+  "size": 4977
+ },
+ "a4474d1d37a311efc255930e60f1958fc0a4a8ab": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=80",
+  "kind": "json",
+  "file": "a4474d1d37a311efc255930e60f1958fc0a4a8ab.json.gz",
+  "size": 4156
+ },
+ "b0f5c6bfccd4756b3d2840317bfb4f13d766fd9c": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=20",
+  "kind": "json",
+  "file": "b0f5c6bfccd4756b3d2840317bfb4f13d766fd9c.json.gz",
+  "size": 5432
  },
  "b3d3e741e1e639ce17b74dabe18e07f22d1f7ba5": {
   "method": "GET",
@@ -83,6 +146,20 @@
   "file": "bd12663946e72482076093b8d2c6e29633f87cd6.bin.gz",
   "size": 10211
  },
+ "c1925a4644e3ab495837023b5c40817eb14a9292": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=100",
+  "kind": "json",
+  "file": "c1925a4644e3ab495837023b5c40817eb14a9292.json.gz",
+  "size": 2
+ },
+ "cae55b00426de5c4b38b01d23dc835820d3faf20": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=130",
+  "kind": "json",
+  "file": "cae55b00426de5c4b38b01d23dc835820d3faf20.json.gz",
+  "size": 2
+ },
  "d1e77300f02fe28b55672d5e9ef860ef1dc786f4": {
   "method": "GET",
   "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:terrain_de_sport&BBOX=48.04192550972721,7.304791156771314,48.04327449027279,7.306808843228685,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
@@ -97,6 +174,13 @@
   "file": "d2fc7139a8301515e785b380a19126911cdf358a.json.gz",
   "size": 147
  },
+ "d364d7dd82ed2cbdfe11c9e90d60fd342d830a9e": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=60",
+  "kind": "json",
+  "file": "d364d7dd82ed2cbdfe11c9e90d60fd342d830a9e.json.gz",
+  "size": 5044
+ },
  "d3b20d6ddf5d3103cb527d7be566c6d4d12012c1": {
   "method": "GET",
   "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:batiment&BBOX=48.04192550972721,7.304791156771314,48.04327449027279,7.306808843228685,urn:ogc:def:crs:EPSG::4326&COUNT=5000&PROPERTYNAME=geometrie,hauteur,altitude_minimale_toit,altitude_maximale_toit,usage_1,materiaux_des_murs,materiaux_de_la_toiture,construction_legere&outputFormat=application/json",
@@ -104,11 +188,39 @@
   "file": "d3b20d6ddf5d3103cb527d7be566c6d4d12012c1.json.gz",
   "size": 127040
  },
+ "d4e9dcf0b1c48ef83ad8cd17967f869c5de05ebd": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=140",
+  "kind": "json",
+  "file": "d4e9dcf0b1c48ef83ad8cd17967f869c5de05ebd.json.gz",
+  "size": 2
+ },
+ "e1dd1f1d8b50c144b506b4c6f07752a9dff763d9": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=120",
+  "kind": "json",
+  "file": "e1dd1f1d8b50c144b506b4c6f07752a9dff763d9.json.gz",
+  "size": 2
+ },
  "e9b16c3665ea3563c28b4ff4390ab4d5bfaedf24": {
   "method": "GET",
   "url": "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G&STYLES=&CRS=EPSG:4326&BBOX=48.04192101312539,7.304784431149789,48.04327898687461,7.30681556885021&WIDTH=151&HEIGHT=151&FORMAT=image/x-bil;bits=32",
   "kind": "bytes",
   "file": "e9b16c3665ea3563c28b4ff4390ab4d5bfaedf24.bin.gz",
   "size": 91204
+ },
+ "edc865d65bdfa0983dcd2f59ed6f377f866d9c3f": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=30",
+  "kind": "json",
+  "file": "edc865d65bdfa0983dcd2f59ed6f377f866d9c3f.json.gz",
+  "size": 8880
+ },
+ "fc9bedb3e69e44cc93abadee8fe317c9cd0e61c8": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=1020628&ymin=6780024&xmax=1020787&ymax=6780183&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=70",
+  "kind": "json",
+  "file": "fc9bedb3e69e44cc93abadee8fe317c9cd0e61c8.json.gz",
+  "size": 5362
  }
 }

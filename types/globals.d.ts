@@ -112,6 +112,7 @@ interface StoryboarderAPI {
   realPlaceLidarClasses(bbox: { south: number; west: number; north: number; east: number }, width: number, height: number): Promise<{ data?: Uint8Array; error?: string }>;
   realPlaceTerrainGrid(bbox: { south: number; west: number; north: number; east: number }, width: number, height: number): Promise<{ data?: Uint8Array; error?: string }>;
   realPlaceBdTopo(bbox: { south: number; west: number; north: number; east: number }): Promise<{ json?: any; error?: string }>;
+  realPlaceBdnb(box: { xmin: number; ymin: number; xmax: number; ymax: number }): Promise<{ rows?: any[]; pages?: number; complete?: boolean; error?: string }>;
   realPlaceExtras(bbox: { south: number; west: number; north: number; east: number }): Promise<{ hedges?: any; sports?: any; cemeteries?: any; waters?: any; error?: string }>;
   realPlaceSoils(bbox: { south: number; west: number; north: number; east: number }): Promise<{ json?: any; error?: string }>;
   realPlaceLandmarks(bbox: { south: number; west: number; north: number; east: number }): Promise<{ json?: any; error?: string }>;

@@ -1,4 +1,11 @@
 {
+ "0a0700c9b063422c3a44bfa9f867d5f205a546a4": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=50",
+  "kind": "json",
+  "file": "0a0700c9b063422c3a44bfa9f867d5f205a546a4.json.gz",
+  "size": 393
+ },
  "175643300d79ab39bbef9cb6eb9c8c80e2ac0c79": {
   "method": "GET",
   "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:terrain_de_sport&BBOX=43.60772550972721,3.878568474630892,43.609074490272796,3.8804315253691084,urn:ogc:def:crs:EPSG::4326&COUNT=2000&PROPERTYNAME=geometrie,nature&outputFormat=application/json&SRSNAME=urn:ogc:def:crs:OGC:1.3:CRS84",
@@ -33,6 +40,13 @@
   "kind": "json",
   "file": "268329fa772366c18ad995896e165853d42c0a28.json.gz",
   "size": 25243
+ },
+ "5c333899e99008bfae412ce0304cfec3a16f5f0e": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=60",
+  "kind": "json",
+  "file": "5c333899e99008bfae412ce0304cfec3a16f5f0e.json.gz",
+  "size": 2
  },
  "5dd4f1eafbbf460a7e6f28c3851cf9dea4ee48c2": {
   "method": "GET",
@@ -76,12 +90,40 @@
   "file": "81d551a98494eb7881d5f4b2ea9900e6102142d8.json.gz",
   "size": 147
  },
+ "84366ac63a0b534247d9ab7602c39da8b5878980": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=10",
+  "kind": "json",
+  "file": "84366ac63a0b534247d9ab7602c39da8b5878980.json.gz",
+  "size": 5825
+ },
+ "89187a2bcc02374a35fa40a81be7a27467ce4502": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=30",
+  "kind": "json",
+  "file": "89187a2bcc02374a35fa40a81be7a27467ce4502.json.gz",
+  "size": 6184
+ },
  "96ac74b29efa381f8b27adbbb06a357925964043": {
   "method": "GET",
   "url": "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=43.6084&lon=3.8795",
   "kind": "json",
   "file": "96ac74b29efa381f8b27adbbb06a357925964043.json.gz",
   "size": 461
+ },
+ "9ad430ea7d4e50854916c43c3ba0125cb24d8581": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=40",
+  "kind": "json",
+  "file": "9ad430ea7d4e50854916c43c3ba0125cb24d8581.json.gz",
+  "size": 5007
+ },
+ "b1adef4c15a3db7c6b8c387b8a731e48d39a2560": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=70",
+  "kind": "json",
+  "file": "b1adef4c15a3db7c6b8c387b8a731e48d39a2560.json.gz",
+  "size": 2
  },
  "b6928b576f2645a0eb49a4c44d717bbdba8da475": {
   "method": "GET",
@@ -103,6 +145,20 @@
   "kind": "json",
   "file": "da5bb8321bf0c2dce9bf60b2054e0344b13aef0d.json.gz",
   "size": 40775
+ },
+ "ecfeaa30ebfe63215d7026d23d6c2d0d8b34062b": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=0",
+  "kind": "json",
+  "file": "ecfeaa30ebfe63215d7026d23d6c2d0d8b34062b.json.gz",
+  "size": 5947
+ },
+ "ed3892d1c817ad0cb5a30bd57c536dfddbc2ed3b": {
+  "method": "GET",
+  "url": "https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox?xmin=770948&ymin=6279136&xmax=771101&ymax=6279288&srid=2154&select=batiment_groupe_id,annee_construction,nb_niveau,mat_mur_txt,mat_toit_txt,geom_groupe&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=10&offset=20",
+  "kind": "json",
+  "file": "ed3892d1c817ad0cb5a30bd57c536dfddbc2ed3b.json.gz",
+  "size": 5961
  },
  "fa5b90bf9b5ef1e342545a96473b4edee0960b5e": {
   "method": "POST",

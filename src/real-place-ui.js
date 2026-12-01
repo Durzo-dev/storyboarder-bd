@@ -22,6 +22,7 @@ import { crownOf } from './ez-trees.js';
 import { TREE_TYPES } from './constants.js';
 import { planRelief, terrainPlan, reliefFromTerrain, TERRAIN_LIDAR } from './real-place-sources.js';
 import { readBdTopo } from './building-survey.js';
+import { bdnbBox, readBdnb } from './bdnb.js';
 import { realisticNeeds, applyRealisticTextures } from './realistic-textures.js';
 import { facadesOf, bestView, samplePoints, wallColour } from './facade-colour.js';
 import { buildStepLabel } from './scene-loading.js';
@@ -478,18 +479,23 @@ async function importer({ pourIA = false } = {}){
     await etape('buildings');
     // France: the IGN's surveyed buildings (heights, roofs, materials), matched to OSM's. Without them (no
     // answer, another country) OSM alone, as before.
-    let survey = null;
+    let survey = null, records = null;
     if (country === 'fr' && niveau !== 'simple' && api.realPlaceBdTopo) {
+      // The BDNB's records with it (bdnb.js: year built, levels, materials). Never blocking: without an answer,
+      // as before.
+      const asked = api.realPlaceBdnb ? api.realPlaceBdnb(bdnbBox(bbox)).catch(() => null) : null;
       const s = await api.realPlaceBdTopo(bbox);
+      const r = await asked;
       if (arrete()) return annule;
       if (s && s.json) survey = readBdTopo(s.json, centre);
+      if (r && Array.isArray(r.rows)) records = readBdnb(r.rows, centre);
     }
     // The plants of the place (flora.js, GBIF), asked now, read once the trees are known (any country).
     const flore = niveau !== 'simple' ? lireLaFlore(centre) : null;
     // France: the LiDAR's heights (height-reading.js): the real eaves and roofs, the trees' heights.
     const hauteurs = country === 'fr' && niveau !== 'simple' ? await lireLesHauteurs({ toGeo, halfSize, country }) : null;
     if (arrete()) return annule;
-    const translated = translateOsm(extrait.json, { centre, halfSize, country: country || 'world', translate: tr, survey, detail: niveau, heights: hauteurs });
+    const translated = translateOsm(extrait.json, { centre, halfSize, country: country || 'world', translate: tr, survey, records, detail: niveau, heights: hauteurs });
     console.info(`[real-place] ${translated.buildings.length} buildings, ${translated.entrances} OSM entrances`);
     // Realistic: the facades' colours read on street photos (#474c). Never blocking: without photos, as before.
     const photoCredits = [];

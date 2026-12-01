@@ -13,6 +13,7 @@ et lampadaires. « Nouvelle scène » ouvre un choix : « Création manuelle » 
 | `src/real-place-sources.js` | PUR. Les sources par pays : fournisseurs de relief (le meilleur d'abord) et règles des bâtiments, avec un repli mondial. |
 | `src/geo-local.js` | PUR. Des mètres locaux autour d'un centre géographique (`projector`). |
 | `src/building-survey.js` | PUR. La BD TOPO de l'IGN (France) lue et appariée aux bâtiments OSM : hauteurs, pente du toit, matériaux. |
+| `src/bdnb.js` | PUR. La BDNB du CSTB (France) : l'année de construction d'un bâtiment, ses niveaux, ses matériaux là où la BD TOPO se tait ; Lambert-93. La requête : `realplace:bdnb`, page par page (`electron/bibliotheque/pages.js`). |
 | `src/height-reading.js` | PUR. Les hauteurs du LiDAR de l'IGN (MNH, 50 cm) : l'égout et le toit réels de chaque bâtiment (plat ou en pente, pente, faîtage, deux ou quatre pans), la hauteur de chaque arbre. |
 | `src/aerial-reading.js` | PUR. La vue aérienne lue mètre par mètre : la classe d'un pixel, le vrai sol des Zones, les arbres manquants, les pelouses des cours, le matériau des toits. |
 | `src/aerial-photo.js` | PUR. La vue aérienne d'une zone (France), à LIRE pendant l'import, jamais montrée ni gardée : la photo à demander (`aerialPhotoPlan`), son crédit. La requête : `realplace:aerialPhoto` (le WMS de la Géoplateforme, `ORTHOIMAGERY.ORTHOPHOTOS`, un JPEG ; une réponse qui n'est pas un JPEG est une erreur). |
@@ -356,10 +357,32 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
 Scène (`#sceneLoading`, dans `main`) avec un encart en bas (barre, les deux étapes, « Annuler », qui ferme la
 Scène et ramène où l'on était). Une Scène plus petite s'ouvre aussitôt, comme avant.
 
+**Les fiches de la BDNB** (#482g, France, « Détaillé » et « Réaliste » ; `src/bdnb.js`) : demandées avec la BD
+TOPO, `realplace:bdnb` (l'API ouverte du CSTB, sans clé, Licence Ouverte 2.0), jamais bloquant (sans réponse :
+comme avant). L'API travaille en Lambert-93 : `bdnbBox(bbox)` donne la boîte de la zone, `readBdnb(rows,
+centre)` ramène les contours en mètres locaux (`lambert93`, `fromLambert93`). ⚠️ MESURÉ (1er déc. 2026) : 10
+groupes de bâtiments par page AU PLUS quoi que dise `limit`, 120 requêtes par minute, une demi-seconde la page.
+La requête (`bdnb`, real-place.js ; `readPages`, pages.js) ne demande donc que les six champs lus, que les
+groupes qui disent une année ou un matériau de mur, 8 pages à la fois jusqu'à une page incomplète, ⚠️ 60 PAGES
+AU PLUS (600 groupes : la moitié de ce qu'une minute permet) ; au-delà la liste est coupée (journal « page cap
+reached ») et les bâtiments restés sans fiche sont comme avant. Les 150 m d'Eguisheim : 85 fiches en 9 pages,
+1 s ; la place de la Comédie : 51 en 6 pages, 0,8 s. Un bâtiment (d'OSM, ou relevé et absent d'OSM) prend la
+fiche dont un contour contient son centre de gravité, le plus petit s'il y en a plusieurs (`matchBdnb`) ; un
+groupe couvre souvent plusieurs bâtiments, qui la partagent. Ce qu'une fiche donne (`completedSurvey`, lue
+comme un relevé par building-survey.js) : les MATÉRIAUX des murs et du toit là où la BD TOPO n'en a pas (les
+mêmes mots du cadastre : « PIERRE », « BOIS - BRIQUES », « ARDOISES » ; un mur de pierre, de bois ou de brique
+montre sa TEXTURE, `wallFinishOf`) ; le nombre de NIVEAUX là où OSM n'en donne pas, dans la limite de ce que la
+hauteur mesurée permet (`LEVEL_MIN`, 2,2 m par niveau : la BDNB peut compter un comble), les hauteurs restant
+celles du LiDAR puis de la BD TOPO (`levelsOf`) ; l'ANNÉE DE CONSTRUCTION, gardée sur l'entrée de l'import
+(`year`) pour les façades selon l'époque. Mesuré sur les deux lieux enregistrés : une année pour 60 bâtiments
+sur 78 à Eguisheim (16 d'avant 1700, 24 de 1700 à 1849) et 26 sur 36 à la Comédie ; les niveaux de 33
+bâtiments changés à Eguisheim, la façade de 11, le toit de 14. Son crédit : `recordAttribution`
+(« © CSTB, BDNB »), quand une fiche a servi.
+
 **Crédits** : `panel.creditsDuLieu` (une liste de lignes) sur le canevas de la Scène ; `loadSceneIntoPanel` la
 recopie dans la Case ; l'export les dessine une fois chacune (`creditsDuLieu`, export-credits.js) après les
 crédits des modèles. Les lignes : OpenStreetMap, la BD TOPO de l'IGN quand un bâtiment relevé a servi
-(`surveyAttribution`), le fournisseur du relief.
+(`surveyAttribution`), la BDNB quand une fiche a servi (`recordAttribution`), le fournisseur du relief.
 
 ### L'étape de revue (monuments, modèles)
 

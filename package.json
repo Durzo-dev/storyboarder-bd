@@ -1,6 +1,6 @@
 {
   "name": "storyboard-bd",
-  "version": "1.17.183",
+  "version": "1.17.184",
   "engines": {
     "node": ">=22"
   },

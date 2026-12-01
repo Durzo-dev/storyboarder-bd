@@ -19,7 +19,7 @@ import { projector } from './geo-local.js';
  * of it, of flat tiles. Rough: the real limit is a band, not a line (seen: Montpellier drawn with Alsace's
  * flat tiles).
  */
-const SOUTH_OF = 46;
+export const SOUTH_OF = 46;
 
 /** The attribution the BD TOPO licence (Etalab 2.0) asks for. */
 export const BDTOPO_ATTRIBUTION = '© IGN, BD TOPO®';
@@ -230,8 +230,8 @@ const finish = (texture, couleur) => (texture || couleur ? { texture: texture ||
 
 /**
  * The facade's finish ({ texture, couleur } of batiment-revetements.js), or null for the default render.
- * OSM first (`building:material`, `building:colour`), then the survey: stone shows its dressed stone, brick its
- * bricks, wood its boards; every other wall (nothing known, a colour alone, concrete, breeze block) its render,
+ * OSM first (`building:material`, `building:colour`), then the survey (the BD TOPO's materials, or the BDNB's
+ * where it is silent, bdnb.js): stone shows its dressed stone, brick its bricks, wood its boards; every other wall (nothing known, a colour alone, concrete, breeze block) its render,
  * tinted by that colour (or the one read later on a street photo). Only a half-timbered house (wood with
  * another material) keeps the plain render: its facade is #468d's.
  */
@@ -244,6 +244,7 @@ export function wallFinishOf(tags = {}, survey = null){
   const d = (survey && Array.isArray(survey.walls)) ? survey.walls : [];   // a LiDAR-only reading has none
   if (!m && !colour && d.length && d.every(n => n === 1 || n === 2)) return finish(STONE, null);
   if (!m && !colour && d.length && d.every(n => n === 6)) return finish(WOOD, null);
+  if (!m && !colour && d.length && d.every(n => n === 4)) return finish(BRICKS, BRICK_TINT);
   if (!m && d.includes(6) && d.length > 1) return null;
   return finish(RENDER, colour);
 }

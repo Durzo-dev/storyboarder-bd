@@ -38,6 +38,7 @@ import { genusOfTags, taxonOfTags } from './model-bank.js';
 import { roofFromHeights, ridgeSense, partsFromHeights } from './height-reading.js';
 /** A level's floor slab (batiment.js DEFAUTS_BATIMENT.dalle): a measured eaves height is levels and slabs. */
 const LEVEL_SLAB = 0.2;
+import { BDNB_ATTRIBUTION, matchBdnb, completedSurvey } from './bdnb.js';
 import { BDTOPO_ATTRIBUTION, matchSurvey, buildingTypeOf, surveyedRoof, wallFinishOf, roofFinishOf, pitchWithin, MAX_GUESSED_RISE } from './building-survey.js';
 
 /** The attribution OSM data requires near the work (export credits, #457b-4). */
@@ -361,23 +362,28 @@ export function maskOfPolygon(poly, h, step = ZONE_STEP){
 
 /**
  * How many levels, and how high each: `building:levels`, else `height`, else the surveyed eaves height
- * (building-survey.js), else the type's default.
+ * (building-survey.js), else the type's default. Where OSM counts no levels, the BDNB's count (`survey.levels`,
+ * bdnb.js) is taken, as far as the measured height allows it (LEVEL_MIN a level at least: the BDNB may count
+ * an attic); the heights stay the LiDAR's, then the BD TOPO's.
  */
+export const LEVEL_MIN = 2.2;
 export function levelsOf(tags, rules = rulesFor('fr'), survey = null){
   const levels = parseInt(tags['building:levels'], 10);
   const height = parseFloat(tags.height);
   const type = tags.building;
   // The LiDAR's eaves height (height-reading.js), measured: OSM's count of levels kept, their height from it.
   const measured = survey && survey.lidar && survey.lidar.eaves > 2 ? survey.lidar.eaves : 0;
+  const recorded = survey && survey.levels >= 1 ? survey.levels : 0;
+  const fitted = (h) => Math.max(1, Math.min(recorded, Math.floor(h / LEVEL_MIN + 1e-9)));
   if (measured) {
-    const count = Math.min(40, levels >= 1 ? levels : Math.max(1, Math.round(measured / rules.levelHeight)));
+    const count = Math.min(40, levels >= 1 ? levels : recorded ? fitted(measured) : Math.max(1, Math.round(measured / rules.levelHeight)));
     return { count, height: Math.min(10, Math.max(2, measured / count - LEVEL_SLAB)) };
   }
   if (!(levels >= 1) && !(height > 0) && survey && survey.eaves > 0) {
-    const count = Math.max(1, Math.round(survey.eaves / rules.levelHeight));
+    const count = recorded ? fitted(survey.eaves) : Math.max(1, Math.round(survey.eaves / rules.levelHeight));
     return { count, height: Math.min(10, Math.max(2, survey.eaves / count)) };
   }
-  let n = levels >= 1 ? levels : (height > 0 ? Math.max(1, Math.round(height / rules.levelHeight)) : (rules.levels[type] || rules.levels.default));
+  let n = levels >= 1 ? levels : (height > 0 ? Math.max(1, Math.round(height / rules.levelHeight)) : (recorded || rules.levels[type] || rules.levels.default));
   n = Math.min(n, 40);
   let levelHeight = rules.levelHeight;
   if (height > 0 && levels >= 1) levelHeight = height / levels;
@@ -641,10 +647,11 @@ export function zoneTypeOf(tags){
  * Translates an Overpass extract. `centre`: {lat, lon}; `halfSize`: half the side of the zone (metres, at
  * most ZONE_SIDE_MAX / 2); `country` (ISO code, `fr` by default: France first) picks the default values
  * (real-place-sources.js), unless `rules` are given; `survey` (building-survey.js, readBdTopo) completes the
- * buildings; `detail` (DETAIL_LEVELS) what is made. Returns { buildings, paths, zones, elements, skipped, attribution, surveyAttribution?, builtShare,
+ * buildings, and `records` (bdnb.js, readBdnb: the year built, the levels, the materials the survey lacks; its
+ * credit in `recordAttribution`); `detail` (DETAIL_LEVELS) what is made. Returns { buildings, paths, zones, elements, skipped, attribution, surveyAttribution?, builtShare,
  * ground? } (`ground`: the paved Ground of a built-up zone).
  */
-export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, country = 'fr', rules = rulesFor(country), translate = null, survey = null, detail = 'detailed', heights = null } = {}){
+export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, country = 'fr', rules = rulesFor(country), translate = null, survey = null, records = null, detail = 'detailed', heights = null } = {}){
   const detailed = detail !== 'simple', realistic = detail === 'realistic';
   const shops = [], entrances = [];
   const h = Math.min(Math.max(1, halfSize), ZONE_SIDE_MAX / 2);
@@ -774,6 +781,9 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
   }
   // The survey (building-survey.js, readBdTopo): each OSM building takes the surveyed building it is.
   const surveys = detailed && Array.isArray(survey) ? survey : [];
+  // The BDNB's records (bdnb.js): each building takes the one that holds its centre.
+  const known = detailed && Array.isArray(records) ? records : [];
+  let recordsUsed = 0;
   const taken = new Set(), osmFootprints = [];
   for (const w of ways) {
     const closed = w.pts.length >= 4 && Math.hypot(w.pts[0].x - w.pts[w.pts.length - 1].x, w.pts[0].z - w.pts[w.pts.length - 1].z) < 0.01;
@@ -785,6 +795,9 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       for (const p of whole) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
       if (Math.abs((x0 + x1) / 2) > h || Math.abs((z0 + z1) / 2) > h) { out.skipped.outside++; continue; }
       const surveyed = surveys.length ? matchSurvey(whole, surveys, taken) : null;
+      const record = known.length ? matchBdnb(whole, known) : null;
+      if (record) recordsUsed++;
+      const facts = completedSurvey(surveyed, record);
       // A known monument (monuments.js): a model may take its place, the user's choice after the import.
       const monument = detailed ? monumentOf(w.tags) : null;
       // Its parts of different heights (height-reading.js, #477d-2): a low wing against a high body, each its own
@@ -807,7 +820,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
         const lidar = detailed && heights ? roofFromHeights(heights, fp, part === whole ? holes : []) : null;
         // The name on the largest part only (one label for one building).
         const tags = part === largest || !w.tags.name ? w.tags : { ...w.tags, name: undefined };
-        const building = buildingOf(local, tags, centreOf, roads, rules, translate, lidar ? { ...(surveyed || {}), lidar } : surveyed, detailed,
+        const building = buildingOf(local, tags, centreOf, roads, rules, translate, lidar ? { ...(facts || {}), lidar } : facts, detailed,
           realistic ? { lat: centre.lat, lon: centre.lon, seed: w.id + laid, shop: shops.some(p => insidePolygon(p, fp)) || (surveyed && surveyed.use === 'Commercial et services') } : null,
           entrances.filter(e => distanceToRing(e, fp) <= ENTRANCE_REACH),
           (part === whole ? holes : []).map(r => r.map(p => roundPoint({ x: p.x - centreOf.x, z: p.z - centreOf.z }))));
@@ -816,7 +829,8 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
         if (parts.length > 1) entry.part = laid;
         if (surveyed) entry.surveyId = surveyed.id;
         // Its roof's material given by a source (OSM, the survey): the aerial photo leaves it (aerial-reading.js).
-        if (roofFinishOf(w.tags, surveyed)) entry.roofKnown = true;
+        if (roofFinishOf(w.tags, facts)) entry.roofKnown = true;
+        if (record && record.year !== null) entry.year = record.year;
         if (monument) entry.monument = { ...monument, osmId: w.id };
         out.buildings.push(entry);
         laid++;
@@ -879,15 +893,20 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
     const local = fp.map(p => roundPoint({ x: p.x - centreOf.x, z: p.z - centreOf.z }));
     const holes = (s.holes || []).map(r => cleanFootprint(r.concat([r[0]]))).filter(r => r && Math.abs(signedArea(r)) >= COURTYARD_MIN);
     const lidar = heights ? roofFromHeights(heights, fp, holes) : null;
-    const building = buildingOf(local, { building: buildingTypeOf(s) }, centreOf, roads, rules, translate, lidar ? { ...s, lidar } : s, detailed,
+    const record = known.length ? matchBdnb(fp, known) : null;
+    if (record) recordsUsed++;
+    const facts = completedSurvey(s, record);
+    const building = buildingOf(local, { building: buildingTypeOf(s) }, centreOf, roads, rules, translate, lidar ? { ...facts, lidar } : facts, detailed,
       realistic ? { lat: centre.lat, lon: centre.lon, seed: s.id, shop: s.use === 'Commercial et services' } : null,
       entrances.filter(e => distanceToRing(e, fp) <= ENTRANCE_REACH),
       holes.map(r => r.map(p => roundPoint({ x: p.x - centreOf.x, z: p.z - centreOf.z }))));
     if (!building) continue;
     taken.add(s.id);
-    out.buildings.push({ building, x: round(centreOf.x), z: round(centreOf.z), surveyId: s.id, footprint: fp.map(roundPoint), ...(roofFinishOf({}, s) ? { roofKnown: true } : {}) });
+    out.buildings.push({ building, x: round(centreOf.x), z: round(centreOf.z), surveyId: s.id, footprint: fp.map(roundPoint), ...(roofFinishOf({}, facts) ? { roofKnown: true } : {}),
+      ...(record && record.year !== null ? { year: record.year } : {}) });
   }
   if (taken.size) out.surveyAttribution = BDTOPO_ATTRIBUTION;
+  if (recordsUsed) out.recordAttribution = BDNB_ATTRIBUTION;
   // How many entrances OSM maps here (#474a: their coverage is measured on real imports, in the log).
   out.entrances = entrances.length;
   // Where they are: a terrace is centred on its café's door (terraces.js).

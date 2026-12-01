@@ -12,6 +12,7 @@ const { net } = require('electron');
 const { agent } = require('./store');
 const sources = require('./store-sources');
 const { createTape } = require('./request-tape');
+const { readPages } = require('./pages');
 
 const TIMEOUT_MS = 30000;
 const OVERPASS_TIMEOUT_MS = 90000;
@@ -405,6 +406,37 @@ async function bdtopo(bbox){
 }
 
 /**
+ * THE BDNB'S RECORDS of a zone (France, #482g; src/bdnb.js reads them): the CSTB's open API, no key. `box`: the
+ * zone in Lambert-93 metres { xmin, ymin, xmax, ymax } (bdnbBox). ⚠️ MEASURED (1 Dec. 2026): 10 groups a page AT
+ * MOST whatever `limit` says, 120 requests a minute. So: only the groups that say a year or a wall material,
+ * only the fields read, BDNB_AT_ONCE pages at once until a page comes short, BDNB_PAGES_MAX pages at most (half
+ * a minute's allowance: two imports in a row still pass). Returns { rows, pages, complete } (`complete`: false
+ * when the cap or a failed page cut the list; what was read is kept) or { error }. Cached when complete.
+ */
+const BDNB_URL = 'https://api.bdnb.io/v1/bdnb/donnees/batiment_groupe_complet/bbox';
+const BDNB_FIELDS = ['batiment_groupe_id', 'annee_construction', 'nb_niveau', 'mat_mur_txt', 'mat_toit_txt', 'geom_groupe'];
+const BDNB_PAGE = 10, BDNB_AT_ONCE = 8, BDNB_PAGES_MAX = 60, BDNB_SIDE_MAX = 2500;
+function bdnbUrl({ xmin, ymin, xmax, ymax }, page){
+  return `${BDNB_URL}?xmin=${xmin}&ymin=${ymin}&xmax=${xmax}&ymax=${ymax}&srid=2154&select=${BDNB_FIELDS.join(',')}`
+    + `&or=(annee_construction.not.is.null,mat_mur_txt.not.is.null)&order=batiment_groupe_id&limit=${BDNB_PAGE}&offset=${page * BDNB_PAGE}`;
+}
+const records = sources.memoireBornee(4, 20 * 1024 * 1024);
+async function bdnb(box){
+  const ok = box && ['xmin', 'ymin', 'xmax', 'ymax'].every(k => Number.isInteger(box[k]));
+  if (!ok || !(box.xmax > box.xmin) || !(box.ymax > box.ymin) || box.xmax - box.xmin > BDNB_SIDE_MAX || box.ymax - box.ymin > BDNB_SIDE_MAX) return { error: 'zone' };
+  const key = JSON.stringify(box);
+  const cached = records.get(key);
+  if (cached) return cached;
+  const started = Date.now();
+  const { rows, pages, complete, failure } = await readPages(page => request(bdnbUrl(box, page)), { size: BDNB_PAGE, atOnce: BDNB_AT_ONCE, max: BDNB_PAGES_MAX });
+  console.info(`[real-place] bdnb: ${rows.length} records in ${pages} pages, ${Date.now() - started} ms${complete ? '' : failure ? ` (stopped: ${failure})` : ' (page cap reached)'}`);
+  if (!rows.length && failure) return { error: failure };
+  const out = { rows, pages, complete };
+  if (complete) records.set(key, out);
+  return out;
+}
+
+/**
  * STREET PHOTOS (#474c): Panoramax's federated catalogue (no key; study: durzo-docs facades-photos.md). The
  * photos of a zone, reduced to what choosing one needs: place, bearing of its centre, field, the URL of its
  * standard picture (2 048 px wide), licence and instance (the credit; never the contributor's account, which
@@ -580,4 +612,4 @@ async function tile(z, x, y){
   return { data: r.bytes };
 }
 
-module.exports = { useTape, search, suggest, abortImport, streetPhotos, streetPhoto, aerialPhoto, lidarClasses, heightGrid, terrainGrid, flora, country, osm, bdtopo, bdTopoUrl, vegetation, landmarks, soils, extras, altitudes, tile, overpassQuery, ALTITUDE_HOSTS };
+module.exports = { useTape, search, suggest, abortImport, streetPhotos, streetPhoto, aerialPhoto, lidarClasses, heightGrid, terrainGrid, flora, country, osm, bdtopo, bdTopoUrl, bdnb, vegetation, landmarks, soils, extras, altitudes, tile, overpassQuery, ALTITUDE_HOSTS };
