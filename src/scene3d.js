@@ -1466,7 +1466,7 @@ export function panelPixelToGroundXZ3D(px, py, panel, page) {
 
 // Computes and stores a Trace's world XZ coordinates (obj.world) from its current 2D pixel
 // position and the panel's camera state.
-// Called at creation time (stopTraceTool) and after any move (drag handler).
+// Called at creation time and after any move (drag handler).
 // This allows the 3D renderer to directly use obj.world without a camera-dependent recomputation.
 export function computeTracéWorld3D(obj, panel, page) {
   if (!panel) return;

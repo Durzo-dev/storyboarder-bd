@@ -1228,8 +1228,6 @@
        porte une image OU de la 3D, jamais les deux — cf. docs/en/panel-images.md. -->
   <button id="ctxInsertImage"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span> Insérer une image</button>
   <button id="ctxMoveImage"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></span> Déplacer l'image</button>
-  <button id="ctxTracerTrigger" class="context-menu-submenu-trigger" style="display:none"><span><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21 9 3M19 21 15 3"/><path d="M12 6v2M12 12v2M12 18v2"/></svg></span> Tracer</span> <span class="submenu-arrow">▶</span></button>
-  <button id="ctxZoneTrigger" class="context-menu-submenu-trigger" style="display:none"><span><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 8-4 8 5-2 11-12 1z" stroke-dasharray="3 3"/></svg></span> Zone</span> <span class="submenu-arrow">▶</span></button>
   <button id="ctxMesure" style="display:none"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16 16 3l5 5L8 21z"/><path d="m7 12 2 2M10 9l2 2M13 6l2 2"/></svg></span> Mesure</button>
   <button id="ctxToggleCamera"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 11 6-3v8l-6-3"/></svg></span> Caméra</button>
   <!-- #492 : une Case (ou le canevas d'une Scène) venue d'un lieu réel : le lieu tel que sa caméra le voit, dans Google
@@ -1399,32 +1397,6 @@
 <div class="context-menu hidden" id="egliseSubmenu">
   <button id="ctxAddBancEglise"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 11v8M19 11v8M3 6h18v5"/></svg></span> Banc</button>
   <button id="ctxAddAutel"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v8M9 5h6M4 13h16M6 13v8M18 13v8"/></svg></span> Autel</button>
-</div>
-
-<!-- Sous-menus "Tracer" et "Zone" : uniquement visibles sur un canevas de Scène en vue de dessus
-     (cf. contextmenu handler, ctxTracerTrigger/ctxZoneTrigger). -->
-<div class="context-menu hidden" id="tracerSubmenu">
-  <button id="ctxTracerCheminTrigger" class="context-menu-submenu-trigger"><span><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21 9 3M19 21 15 3"/><path d="M12 6v2M12 12v2M12 18v2"/></svg></span> Chemin</span> <span class="submenu-arrow">▶</span></button>
-  <button id="ctxTracerMurTrigger" class="context-menu-submenu-trigger"><span><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v15H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v5"/></svg></span> Mur</span> <span class="submenu-arrow">▶</span></button>
-</div>
-
-<div class="context-menu hidden" id="cheminsTracéSubmenu">
-  <button id="ctxTracerRoute"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21 9 3M19 21 15 3"/><path d="M12 6v2M12 12v2M12 18v2"/></svg></span> Route</button>
-  <button id="ctxTracerChemin"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21c0-5 10-6 10-11S13 4 12 3" stroke-dasharray="2 3"/></svg></span> Chemin de terre</button>
-  <button id="ctxTracerVoieFerree"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21 10 3M16 21 14 3M6 18h12M7 13h10M8 8h8"/></svg></span> Voie ferrée</button>
-  <button id="ctxTracerTramway"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12v9H6zM6 13h12M9 17l-2 4M15 17l2 4M12 8V5M9 3h6"/></svg></span> Tramway</button>
-</div>
-
-<div class="context-menu hidden" id="mursTracéSubmenu">
-  <button id="ctxTracerMuret"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h18v6H3zM3 16h18M8 13v3M14 16v3M18 13v3"/></svg></span> Muret</button>
-  <button id="ctxTracerCloture"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V6l2-2 2 2v15M15 21V6l2-2 2 2v15M2 10h20M2 16h20"/></svg></span> Clôture</button>
-  <button id="ctxTracerHaie"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-5a3 3 0 0 1 4-3 3 3 0 0 1 5-1 3 3 0 0 1 5 1 3 3 0 0 1 4 3v5z"/><path d="M2 21h20"/></svg></span> Haie végétale</button>
-  <button id="ctxTracerBarriere"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v5H3zM7 9l-3 5M12 9l-3 5M17 9l-3 5M21 9l-3 5M6 14v7M18 14v7"/></svg></span> Barrière de route</button>
-</div>
-
-<div class="context-menu hidden" id="zoneSubmenu">
-  <button id="ctxZoneTerrain"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 8-4 8 5-2 11-12 1z" stroke-dasharray="3 3"/></svg></span> Zone de terrain</button>
-  <button id="ctxZoneRonde"><span class="ctx-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><path d="M12 12h8"/></svg></span> Zone ronde</button>
 </div>
 
 <!-- #454a : le clic droit sur un Bâtiment ou une Pièce du menu de droite (demandé). -->

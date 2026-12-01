@@ -38,13 +38,15 @@ before(async () => {
 });
 after(async () => { if (driven) await driven.close(); });
 
-test('the Scene\'s right-click menu opens the terrain editor; it shows neither « Tracer » nor « Zone »', async () => {
+test('the Scene\'s right-click menu opens the terrain editor; it has neither « Tracer » nor « Zone »', async () => {
   const board = await page.locator('#board').boundingBox();
   await page.mouse.click(board.x + board.width * 0.15, board.y + board.height * 0.9, { button: 'right' });
   await settle(page, 300);
   assert.equal(await page.locator('#ctxModifierTerrain').isVisible(), true);
-  assert.equal(await page.locator('#ctxTracerTrigger').isVisible(), false);
-  assert.equal(await page.locator('#ctxZoneTrigger').isVisible(), false);
+  // What the menu offers on a Scene seen from above: no « Tracer », no « Zone ».
+  const entries = (await page.locator('#panelContextMenu > button:visible').allTextContents()).map(t => t.replace(/\s+/g, ' ').replace(' ▶', '').trim());
+  assert.deepEqual(entries, ['Ajouter', 'Créer un bâtiment', 'Importer un modèle', 'Modifier le terrain', 'Mesure', 'Vider la scène']);
+  assert.equal(await page.locator('[id^="ctxTracer"], [id^="ctxZone"]').count(), 0);
   await page.locator('#ctxModifierTerrain').click();
   await settle(page, 1500);
   plan = await page.locator('#terrainPlan').boundingBox();

@@ -242,15 +242,6 @@ describe('the gesture', () => {
   test('terrain editor: « Round » sits between « Rectangle » and « Brush »', () => {
     assert.match(source('src/terrain-editeur-ui.js'), /const SORTES_DE_ZONE = \['rectangle', 'ronde', 'pinceau'\];/);
   });
-  test('Scene: Zone > « Zone ronde »; the first click sets the centre, the second lays it, releasing lays nothing', () => {
-    const events = source('src/events.js'), tools = source('src/canvas-tools.js'), html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
-    const menu = html.slice(html.indexOf('id="zoneSubmenu"'), html.indexOf('</div>', html.indexOf('id="zoneSubmenu"')));
-    assert.ok(menu.indexOf('id="ctxZoneTerrain"') > 0 && menu.indexOf('id="ctxZoneRonde"') > menu.indexOf('id="ctxZoneTerrain"'));
-    assert.ok(events.includes("startTraceTool(panel, 'terrain', { round: true })"));
-    assert.ok(events.includes("if (S.traceTool.type === 'terrain' && S.traceTool.round && S.traceTool.drawing) {"));
-    assert.ok(events.includes("S.traceTool.drawing && !S.traceTool.round) {\n    stopTraceTool(true);"));
-    assert.ok(tools.includes('const world = centre && rim ? roundZone(centre, rim) : null;'));
-  });
 });
 
 describe('what rebuilds a Zone\'s world keeps its shape', () => {

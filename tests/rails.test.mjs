@@ -181,14 +181,7 @@ describe('menus and window', () => {
     assert.equal(nomDuTrace('rails', 'gazon'), 'Tramway');
     assert.equal(nomDuTrace('route'), 'Route');
   });
-  test('Tracer > Chemin offers « Voie ferrée » (ballast) and « Tramway » (embedded)', () => {
-    const events = source('src/events.js'), html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
-    assert.ok(events.includes("[['ctxTracerVoieFerree', 'ballast'], ['ctxTracerTramway', 'noye']]"));
-    assert.ok(events.includes("startTraceTool(panel, 'rails', { railStyle })"));
-    const menu = html.slice(html.indexOf('id="cheminsTracéSubmenu"'), html.indexOf('id="mursTracéSubmenu"'));
-    assert.ok(menu.includes('id="ctxTracerVoieFerree"') && menu.includes('id="ctxTracerTramway"'));
-  });
-  test('the terrain editor offers the same two entries, both making a `rails` Path of their style', () => {
+  test('the terrain editor offers « Voie ferrée » and « Tramway », both making a `rails` Path of their style', () => {
     const ui = source('src/terrain-editeur-ui.js');
     assert.match(ui, /const SORTES_DE_TRACE = \['route', 'chemin', 'trottoir', 'voie_ferree', 'tramway',/);
     assert.match(ui, /const SORTES_DE_RAILS = Object\.freeze\(\{ voie_ferree: 'ballast', tramway: 'noye' \}\);/);

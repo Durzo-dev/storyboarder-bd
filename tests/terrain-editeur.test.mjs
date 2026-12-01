@@ -153,8 +153,8 @@ test('sous le point : un Élément d\'abord, puis un Tracé (sa largeur), puis u
 
 test('câblage : Tracer et Zone ne sont plus au clic droit d\'une Scène ; la page redessinée rafraîchit l\'éditeur', () => {
   const ev = lire('events.js');
-  assert.match(ev, /document\.getElementById\('ctxTracerTrigger'\)\.style\.display = 'none';/);
-  assert.match(ev, /document\.getElementById\('ctxZoneTrigger'\)\.style\.display   = 'none';/);
+  // Retirés, pas masqués : une entrée masquée est une entrée qu'on croit encore là (tests/canvas-tools.test.mjs).
+  assert.doesNotMatch(ev + lire('index.html'), /ctxTracerTrigger|ctxZoneTrigger/);
   assert.match(ev, /const updateSidePanelEtTerrain = \(\) => \{ updateSidePanel\(\); rafraichirEditeurDeTerrain\(\); \};/);
   // Demandé : plus de fenêtre dans l'éditeur (tout se règle dans « Sélection ») ; la fenêtre ne sert plus qu'aux Zones et Tracés d'une Case.
   assert.doesNotMatch(lire('terrain-editeur-ui.js'), /_rappels\.regler/);

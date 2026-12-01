@@ -65,7 +65,7 @@ callback** → a direct import, only if the graph stays acyclic.
 ## Rule 3: shared state goes through `S`
 
 `src/state.js` exports `S`, the application's mutable state (`S.selectedId`, `S.modalTarget`,
-`S.traceTool`, `S.tomes`…). A dependency on `S` is invisible in signatures: state it in the function's
+`S.measureTool`, `S.tomes`…). A dependency on `S` is invisible in signatures: state it in the function's
 comment.
 
 ### The shared 3D scene: a preview goes through `rendreApercu3D`
@@ -110,10 +110,10 @@ Only for a computation temporary in a dense scope (`_tracéPos`). It does not me
 
 ### Two homonyms to know
 
-**`trace` (the tool) and `tracé` (the object).** `S.traceTool`, `startTraceTool` name the mouse
-drawing tool (Roads, Paths, Terrain zones). `tracéBBox`, `drawTracé`, `type: 'tracé'` name the saved
-object (road, path, low wall, fence, hedge, barrier). A search for one misses the other: search for
-both. `'tracé'` is a saved value, it is never renamed.
+**`trace` and `tracé`.** `tracéBBox`, `drawTracé`, `type: 'tracé'` name the saved object (road, path, low
+wall, fence, hedge, barrier, track); a few names drop the accent (`nomDuTrace`, `traceTexture`). A search for
+one spelling misses the other: search for both. `'tracé'` is a saved value, it is never renamed. Zones and
+Paths are drawn in the terrain editor only: a Scene has no drawing tool of its own.
 
 **`render` has three meanings**: WebGL rendering (`renderPanelScene3D`), DOM building
 (`renderSideElementRow`, `renderTree`), and `renderAll()`, which orchestrates both. A `render*` in

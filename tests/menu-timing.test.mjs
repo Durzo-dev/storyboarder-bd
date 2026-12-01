@@ -108,12 +108,10 @@ describe('#418 : le câblage dans events.js', () => {
    * toutefois retenue : la couche pure ne suffit pas, il faut au moins vérifier que le câblage
    * l'appelle, sinon une règle parfaite reste débranchée sans que rien ne le dise.
    */
-  test('les QUATRE entrées à sous-menu ferment les autres en s\'ouvrant', () => {
+  test('les DEUX entrées à sous-menu ferment l\'autre en s\'ouvrant', () => {
     const attendu = {
       openAddSubmenu: 'addSubmenu',
       openLoadSceneSubmenu: 'loadSceneSubmenu',
-      openTracerSubmenu: 'tracerSubmenu',
-      openZoneSubmenu: 'zoneSubmenu',
     };
     for (const [fonction, cle] of Object.entries(attendu)) {
       const i = EVENTS.indexOf(`function ${fonction}(`);
@@ -124,17 +122,16 @@ describe('#418 : le câblage dans events.js', () => {
     }
   });
 
-  test('le registre couvre les quatre, et déclare les descendants d\'Ajouter et de Tracer', () => {
+  test('le registre couvre les deux, et déclare les descendants d\'Ajouter', () => {
     const i = EVENTS.indexOf('const GROUPES_SOUS_MENUS_CASE_3D');
     assert.ok(i > 0, 'le registre a disparu');
     const bloc = EVENTS.slice(i, EVENTS.indexOf('];', i));
-    ['addSubmenu', 'loadSceneSubmenu', 'tracerSubmenu', 'zoneSubmenu'].forEach(cle =>
+    ['addSubmenu', 'loadSceneSubmenu'].forEach(cle =>
       assert.ok(bloc.includes(`'${cle}'`), `« ${cle} » manque au registre`));
-    // Les deux seuls qui ont des descendants. Les déclarer vides ferait revenir le sous-sous-menu
-    // orphelin, et aucun test de la couche pure ne le verrait.
+    // Le seul qui a des descendants. Les déclarer vides ferait revenir le sous-sous-menu orphelin, et
+    // aucun test de la couche pure ne le verrait. (« Tracer » et « Zone », retirés du menu, n'y sont plus.)
     assert.match(bloc, /addSubmenuL2Groups\.map/, 'les catégories d\'Ajouter ne sont plus suivies');
-    assert.match(bloc, /cheminsTracéSubmenu/, 'les chemins de Tracer ne sont plus suivis');
-    assert.match(bloc, /mursTracéSubmenu/, 'les murs de Tracer ne sont plus suivis');
+    assert.doesNotMatch(bloc, /Tracé|zoneSubmenu/, 'un sous-menu retiré est encore au registre');
   });
 
   test('survoler une entrée SANS sous-menu ferme tout', () => {
@@ -151,10 +148,10 @@ describe('#418 : le câblage dans events.js', () => {
 
   test('RÉGRESSION : plus aucun délai de fermeture écrit en dur', () => {
     // Sept minuteries portaient le littéral 250. Une valeur répétée sept fois est une valeur qui
-    // ne changera jamais partout à la fois.
+    // ne changera jamais partout à la fois. (Quatre depuis le retrait des sous-menus « Tracer » et « Zone ».)
     const enDur = [...EVENTS.matchAll(/setTimeout\([^;]*?,\s*250\s*\)/g)];
     assert.deepEqual(enDur.map(m => m[0].slice(0, 60)), []);
-    assert.ok((EVENTS.match(/delaiFermetureSousMenu3D\('sortie'\)/g) || []).length >= 7,
+    assert.ok((EVENTS.match(/delaiFermetureSousMenu3D\('sortie'\)/g) || []).length >= 4,
       'les minuteries ne passent plus toutes par la politique');
   });
 });

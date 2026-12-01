@@ -25,7 +25,7 @@ import {
   hitPanelCorner, hitPanelEdge, snapCornerToRightAngle,
 } from './hit-test.js';
 import {
-  setCanvasToolsCallbacks, startTraceTool, stopTraceTool, startMeasureTool, stopMeasureTool,
+  startMeasureTool, stopMeasureTool,
 } from './canvas-tools.js';
 import { countModelUsages, messageSuppressionModele, messageRenommageModele,
   repointerModele3D, repointerPileAnnulation3D } from './model-library.js';
@@ -424,7 +424,6 @@ setPersonaEditorCallbacks({
   choisirFigureDansLeStore: () => ouvrirStore({ choisir: (fichier) => poserFigureChoisie(fichier, (f) => preloadModels([f])) }),
 });
 setScenesCallbacks({ snapshot, avantOuverture: ouvrirSceneProgressivement });
-setCanvasToolsCallbacks({ snapshot });
 // Un modèle importé qui finit d'être décodé doit apparaître sans que l'utilisateur touche à
 // quoi que ce soit. C'est ce rappel qui remplace la boîte de remplacement par le modèle.
 // `getMaxAnisotropy` : le filtrage anisotrope des textures dépend du WebGLRenderer (rig3d.js),
@@ -1410,7 +1409,6 @@ function addObjectToPanel(panel, objType){
 // Current tracé tool state:
 // • Route/Path: { type, panelId, pts:[{x,y}…], preview:{x,y}|null, color, width }
 // • Terrain    : { type:'terrain', panelId, startX, startY, endX, endY, drawing, color }
-// [STATE→S] let S.traceTool = null;
 // Distance measurement tool (top-down view only).
 // State: null = inactive; otherwise { panelId, start:{x,z}|null, end:{x,z}|null, live:{x,z}|null }
 // [STATE→S] let S.measureTool = null;
@@ -1429,7 +1427,7 @@ export { tracéBBox };
 
 // ════════════════════════════════════════════════════════════
 // TRACÉ / DRAWING TOOLS → src/draw.js
-// drawTracé, drawTraceToolPreview, drawMeasureToolPreview, drawBuildToolOverlay
+// drawTracé, drawMeasureToolPreview, drawBuildToolOverlay
 // ════════════════════════════════════════════════════════════
 
 
@@ -1508,13 +1506,6 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
     stopMeasureTool();
-    return;
-  }
-  // Escape: cancels the current Tracé or Zone tool.
-  if (e.key === 'Escape' && S.traceTool) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    stopTraceTool(false);
     return;
   }
   const tag = document.activeElement.tagName;
@@ -2231,13 +2222,6 @@ canvasWrap.addEventListener('wheel', (e) => {
   e.preventDefault();
   // #463b : le Δ de la molette, Maj comprise (Maj + molette défile en largeur sous Windows).
   const dm = deltaMolette3D(e);
-  // Scroll wheel during the Road/Path tool: adjusts the thickness of the current tracé.
-  if (S.traceTool && (S.traceTool.type === 'route' || S.traceTool.type === 'chemin')) {
-    const step = dm < 0 ? 1 : -1;
-    S.traceTool.width = clamp((S.traceTool.width || 8) + step, 2, 60);
-    scheduleDrawCurrentPage();
-    return;
-  }
   const page = currentPage();
   const sel = page.objects.find(o => o.id === S.selectedId);
   // An Opening magnetized to an existing Wall has its depth entirely governed by the Wall: the
@@ -2586,11 +2570,6 @@ canvas.addEventListener('mousedown', (e) => {
     stopMeasureTool();
     return;
   }
-  // ---- Tracé / Zone tool: right-click = cancel
-  if (e.button === 2 && S.traceTool) {
-    stopTraceTool(false);
-    return;
-  }
 
   if (e.button === 2) {
     // #463d (demandé) : clic droit MAINTENU SUR L'ÉLÉMENT CHOISI, on le TOURNE (le moteur des
@@ -2781,25 +2760,6 @@ canvas.addEventListener('mousedown', (e) => {
         const res = document.getElementById('sideMesureResult');
         if (res) res.style.display = 'none';
       }
-    }
-    drawCurrentPage();
-    return;
-  }
-
-  // ---- Tracé / Terrain Zone tool: intercept left-click ----
-  if (S.traceTool && e.button === 0) {
-    if (S.traceTool.type === 'terrain' && S.traceTool.round && S.traceTool.drawing) {
-      // A round Zone: this second click lays it (the first one set its centre).
-      S.traceTool.endX = x; S.traceTool.endY = y;
-      stopTraceTool(true);
-      return;
-    } else if (S.traceTool.type === 'terrain') {
-      S.traceTool.startX = x; S.traceTool.startY = y;
-      S.traceTool.endX   = x; S.traceTool.endY   = y;
-      S.traceTool.drawing = true;
-    } else {
-      // Road or path: add the clicked point to the polyline.
-      S.traceTool.pts.push({ x, y });
     }
     drawCurrentPage();
     return;
@@ -3962,13 +3922,6 @@ window.addEventListener('mouseup', () => {
   // (cf. cameraEnMouvement3D), est remise à jour.
   const _finGesteCamera = S.dragMode === 'panelCamRotate' || S.dragMode === 'panelCamPan';
   if (_finGesteCamera) setTimeout(() => drawCurrentPage(), 0);
-  // ---- Terrain Zone tool: mouseup finalizes the rectangle ----
-  // (A round Zone is laid by its second click, not by releasing the first.)
-  if (S.traceTool && S.traceTool.type === 'terrain' && S.traceTool.drawing && !S.traceTool.round) {
-    stopTraceTool(true);
-    return;
-  }
-  if (S.traceTool && S.traceTool.type === 'terrain' && S.traceTool.round) return;
   if (S.isPanning) { S.isPanning = false; canvas.style.cursor = 'crosshair'; return; }
   if (S.dragMode === 'create') {
     const page = currentPage();
@@ -4037,17 +3990,6 @@ canvas.addEventListener('mousemove', (e) => {
     }
     return;
   }
-  // ---- Trace / Zone tool: preview update ----
-  if (S.traceTool) {
-    const { x, y } = getCoords(e);
-    if (S.traceTool.type === 'terrain') {
-      if (S.traceTool.drawing) { S.traceTool.endX = x; S.traceTool.endY = y; scheduleDrawCurrentPage(); }
-    } else {
-      S.traceTool.preview = { x, y };
-      scheduleDrawCurrentPage();
-    }
-    return;
-  }
 
   if (S.dragMode) return;
   const { x, y } = getCoords(e);
@@ -4107,10 +4049,6 @@ const pageContextMenu = document.getElementById('pageContextMenu');
 const dblclickChoiceMenu = document.getElementById('dblclickChoiceMenu');
 const ctxToggleCamera = document.getElementById('ctxToggleCamera');
 const sceneContextMenu = document.getElementById('sceneContextMenu');
-const tracerSubmenu    = document.getElementById('tracerSubmenu');
-const zoneSubmenu      = document.getElementById('zoneSubmenu');
-const cheminsTracéSubmenu = document.getElementById('cheminsTracéSubmenu');
-const mursTracéSubmenu    = document.getElementById('mursTracéSubmenu');
 /**
  * Tous les menus flottants, DÉDUITS DU DOM, surtout pas énumérés à la main.
  *
@@ -4237,11 +4175,8 @@ canvas.addEventListener('contextmenu', (e) => {
   // one Element in the Panel").
   // Pas d'entrée « Caméra » sur la toile d'une Scène : elle n'a plus de mode Caméra (demandé).
   ctxToggleCamera.style.display = (hit.type === 'panel' && !isLockedScenePanel(hit) && elementsInPanel(hit, page).length > 0) ? '' : 'none';
-  // « Tracer » et « Zone » NE SONT PLUS ICI (#462b, décidé) : les Zones et les Tracés se font dans
-  // l'Éditeur de terrain (« Modifier le terrain »), déjà en vue de dessus.
+  // No « Draw » nor « Zone » entry here: Zones and Paths are made in the terrain editor (« Modifier le terrain »).
   const _isTopDown = isSceneTopDownView(hit);
-  document.getElementById('ctxTracerTrigger').style.display = 'none';
-  document.getElementById('ctxZoneTrigger').style.display   = 'none';
   document.getElementById('ctxMesure').style.display        = _isTopDown ? '' : 'none';
   // A Scene's locked canvas (cf. isLockedScenePanel) has neither a Page behind it (so nothing to
   // "Load a Scene" into, and no other Panel to Bring Forward/Send Backward relative to), per user
@@ -5657,87 +5592,6 @@ modelUsagesModal.addEventListener('click', (e) => {
   if (e.target === modelUsagesModal) modelUsagesModal.classList.add('hidden');
 });
 
-// ─── "Trace" and "Zone" submenus (only visible in top-down view) ───
-const ctxTracerTrigger = document.getElementById('ctxTracerTrigger');
-const ctxZoneTrigger   = document.getElementById('ctxZoneTrigger');
-
-// [STATE→S] let S.tracerSubmenuCloseTimer = null;
-function openTracerSubmenu(){
-  fermerSousMenusDeCaseSauf3D('tracerSubmenu');
-  clearTimeout(S.tracerSubmenuCloseTimer);
-  const rect = ctxTracerTrigger.getBoundingClientRect();
-  placerMenu3D(tracerSubmenu, rect.right + 2, rect.top);
-}
-function scheduleCloseTracerSubmenu(){
-  clearTimeout(S.tracerSubmenuCloseTimer);
-  S.tracerSubmenuCloseTimer = setTimeout(() => {
-    tracerSubmenu.classList.add('hidden');
-    cheminsTracéSubmenu.classList.add('hidden');
-    mursTracéSubmenu.classList.add('hidden');
-  }, delaiFermetureSousMenu3D('sortie'));
-}
-ctxTracerTrigger.addEventListener('mouseenter', openTracerSubmenu);
-ctxTracerTrigger.addEventListener('mouseleave', scheduleCloseTracerSubmenu);
-tracerSubmenu.addEventListener('mouseenter', () => clearTimeout(S.tracerSubmenuCloseTimer));
-tracerSubmenu.addEventListener('mouseleave', scheduleCloseTracerSubmenu);
-
-// Path and Wall sub-submenus inside tracerSubmenu
-const ctxTracerCheminTrigger = document.getElementById('ctxTracerCheminTrigger');
-const ctxTracerMurTrigger    = document.getElementById('ctxTracerMurTrigger');
-// [STATE→S] let S.cheminsSubmenuCloseTimer = null, S.mursTracéSubmenuCloseTimer = null;
-
-function openCheminsSubmenu(){
-  clearTimeout(S.cheminsSubmenuCloseTimer);
-  mursTracéSubmenu.classList.add('hidden');
-  const rect = ctxTracerCheminTrigger.getBoundingClientRect();
-  placerMenu3D(cheminsTracéSubmenu, rect.right + 2, rect.top);
-}
-function scheduleCloseCheminsSubmenu(){
-  clearTimeout(S.cheminsSubmenuCloseTimer);
-  S.cheminsSubmenuCloseTimer = setTimeout(() => cheminsTracéSubmenu.classList.add('hidden'), delaiFermetureSousMenu3D('sortie'));
-}
-ctxTracerCheminTrigger.addEventListener('mouseenter', openCheminsSubmenu);
-ctxTracerCheminTrigger.addEventListener('mouseleave', scheduleCloseCheminsSubmenu);
-cheminsTracéSubmenu.addEventListener('mouseenter', () => {
-  clearTimeout(S.cheminsSubmenuCloseTimer);
-  clearTimeout(S.tracerSubmenuCloseTimer); // prevents the parent from closing this sub-submenu
-});
-cheminsTracéSubmenu.addEventListener('mouseleave', scheduleCloseCheminsSubmenu);
-
-function openMursTracéSubmenu(){
-  clearTimeout(S.mursTracéSubmenuCloseTimer);
-  cheminsTracéSubmenu.classList.add('hidden');
-  const rect = ctxTracerMurTrigger.getBoundingClientRect();
-  placerMenu3D(mursTracéSubmenu, rect.right + 2, rect.top);
-}
-function scheduleCloseMursTracéSubmenu(){
-  clearTimeout(S.mursTracéSubmenuCloseTimer);
-  S.mursTracéSubmenuCloseTimer = setTimeout(() => mursTracéSubmenu.classList.add('hidden'), delaiFermetureSousMenu3D('sortie'));
-}
-ctxTracerMurTrigger.addEventListener('mouseenter', openMursTracéSubmenu);
-ctxTracerMurTrigger.addEventListener('mouseleave', scheduleCloseMursTracéSubmenu);
-mursTracéSubmenu.addEventListener('mouseenter', () => {
-  clearTimeout(S.mursTracéSubmenuCloseTimer);
-  clearTimeout(S.tracerSubmenuCloseTimer); // same, prevents the parent from closing this sub-submenu
-});
-mursTracéSubmenu.addEventListener('mouseleave', scheduleCloseMursTracéSubmenu);
-
-// [STATE→S] let S.zoneSubmenuCloseTimer = null;
-function openZoneSubmenu(){
-  fermerSousMenusDeCaseSauf3D('zoneSubmenu');
-  clearTimeout(S.zoneSubmenuCloseTimer);
-  const rect = ctxZoneTrigger.getBoundingClientRect();
-  placerMenu3D(zoneSubmenu, rect.right + 2, rect.top);
-}
-function scheduleCloseZoneSubmenu(){
-  clearTimeout(S.zoneSubmenuCloseTimer);
-  S.zoneSubmenuCloseTimer = setTimeout(() => zoneSubmenu.classList.add('hidden'), delaiFermetureSousMenu3D('sortie'));
-}
-ctxZoneTrigger.addEventListener('mouseenter', openZoneSubmenu);
-ctxZoneTrigger.addEventListener('mouseleave', scheduleCloseZoneSubmenu);
-zoneSubmenu.addEventListener('mouseenter', () => clearTimeout(S.zoneSubmenuCloseTimer));
-zoneSubmenu.addEventListener('mouseleave', scheduleCloseZoneSubmenu);
-
 // ─── Les sous-menus du menu d'une Case se ferment L'UN L'AUTRE (#418) ───────────────────────────
 //
 // ⚠️ CHACUN AVAIT SA MINUTERIE ET IGNORAIT LES AUTRES. Les quatre entrées ci-dessus — Ajouter,
@@ -5753,11 +5607,9 @@ zoneSubmenu.addEventListener('mouseleave', scheduleCloseZoneSubmenu);
 const GROUPES_SOUS_MENUS_CASE_3D = [
   { cle: 'addSubmenu',       descendants: addSubmenuL2Groups.map(g => g.submenu.id) },
   { cle: 'loadSceneSubmenu', descendants: [] },
-  { cle: 'tracerSubmenu',    descendants: ['cheminsTracéSubmenu', 'mursTracéSubmenu'] },
-  { cle: 'zoneSubmenu',      descendants: [] },
 ];
 // Les entrées qui PORTENT un sous-menu. Survoler n'importe quelle autre ligne du menu ferme tout.
-const DECLENCHEURS_CASE_3D = ['ctxAddTrigger', 'ctxLoadSceneTrigger', 'ctxTracerTrigger', 'ctxZoneTrigger'];
+const DECLENCHEURS_CASE_3D = ['ctxAddTrigger', 'ctxLoadSceneTrigger'];
 
 function fermerSousMenusDeCaseSauf3D(cle){
   sousMenusAFermer3D(cle, GROUPES_SOUS_MENUS_CASE_3D).forEach(id => {
@@ -5775,45 +5627,6 @@ panelContextMenu.addEventListener('mouseover', (e) => {
   // ne traite que le cas « une entrée sans sous-menu » : tout se ferme, sans délai.
   if (!declencheur) fermerSousMenusDeCaseSauf3D(null);
 });
-
-document.getElementById('ctxTracerRoute').onclick = () => {
-  const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
-  hideContextMenu();
-  if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'route');
-};
-document.getElementById('ctxTracerChemin').onclick = () => {
-  const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
-  hideContextMenu();
-  if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'chemin');
-};
-// A track (rails.js): « Railway » on ballast, « Tramway » embedded in the street; the style is changed in its window.
-[['ctxTracerVoieFerree', 'ballast'], ['ctxTracerTramway', 'noye']].forEach(([btnId, railStyle]) => {
-  document.getElementById(btnId).onclick = () => {
-    const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
-    hideContextMenu();
-    if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'rails', { railStyle });
-  };
-});
-[['ctxTracerMuret', 'muret'], ['ctxTracerCloture', 'cloture'],
- ['ctxTracerHaie', 'haie'], ['ctxTracerBarriere', 'barriere'],
-].forEach(([btnId, type]) => {
-  document.getElementById(btnId).onclick = () => {
-    const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
-    hideContextMenu();
-    if (panel && isSceneTopDownView(panel)) startTraceTool(panel, type);
-  };
-});
-document.getElementById('ctxZoneRonde').onclick = () => {
-  const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
-  hideContextMenu();
-  if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'terrain', { round: true });
-};
-document.getElementById('ctxZoneTerrain').onclick = () => {
-  const panel = currentPage().objects.find(o => o.id === S.selectedId && o.type === 'panel');
-  hideContextMenu();
-  if (panel && isSceneTopDownView(panel)) startTraceTool(panel, 'terrain');
-};
-// ─────────────────────────────────────────────────────────────────────────────
 
 document.getElementById('ctxBringForward').onclick = () => { bringForward(); hideContextMenu(); };
 document.getElementById('ctxSendBackward').onclick = () => { sendBackward(); hideContextMenu(); };
@@ -7251,15 +7064,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 canvas.addEventListener('dblclick', (e) => {
-  // Double-click in polyline trace mode (Road, Path, Low Wall, Fence, Hedge, Barrier…): confirms and creates.
-  if (S.traceTool && S.traceTool.pts) { // S.traceTool.pts = all polyline types (≠ terrain)
-    e.preventDefault();
-    // The last point was added by the mousedown of the 2nd click (which is part of the dblclick);
-    // we remove it to avoid a duplicate with the last intentional point.
-    if (S.traceTool.pts.length > 0) S.traceTool.pts.pop();
-    stopTraceTool(true);
-    return;
-  }
   // Per user request, creating a Panel/Bubble in empty space is now done via right-click (cf.
   // canvas.contextmenu above, "!hit" branch) rather than left double-click. Double-click therefore
   // no longer does anything here; opening an existing Element's modal is done via the "Elements"

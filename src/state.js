@@ -137,17 +137,9 @@ export const S = {
   lastWallId:  null,
 
   // ── Active tools ─────────────────────────────────────────────────────
-  // Careful not to confuse "trace" (this field) and "tracé" (with an accent, kept as-is in object
-  // type values, cf. note below): traceTool is the state of the INTERACTIVE mouse-drawing tool
-  // (cf. startTraceTool/stopTraceTool in events.js), used both for Routes/Paths and for the Terrain
-  // Zone tool. Once the drawing is confirmed, it produces a persistent object whose TYPE is
-  // `'tracé'` (Route/Path/low wall/fence/hedge/roadside barrier, cf. drawTracé, tracéBBox,
-  // TRACÉ_DEFAULTS) or `'terrain'` (Terrain Zone) depending on the case, two words that differ only
-  // by an accent, but one names the tool, the other the resulting object. `'tracé'`/`'terrain'` are
-  // left untranslated on purpose: they are literal type-discriminator values written into every
-  // saved Project .json file, so renaming them would break existing Projects (same reasoning as the
-  // `tomes` field above).
-  traceTool:   null,
+  // The persistent objects' types `'tracé'` and `'terrain'` are left untranslated on purpose: they are literal
+  // type-discriminator values written into every saved Project .json file, so renaming them would break
+  // existing Projects (same reasoning as the `tomes` field above).
   measureTool: null,
 
   // ── History ──────────────────────────────────────────────────────────
@@ -175,10 +167,6 @@ export const S = {
   addSubmenuCloseTimer:        null,
   loadSceneSubmenuCloseTimer:  null,
   addSubmenuL2CloseTimer:      null,
-  tracerSubmenuCloseTimer:     null,
-  cheminsSubmenuCloseTimer:    null,
-  mursTracéSubmenuCloseTimer:  null,
-  zoneSubmenuCloseTimer:       null,
   exportPageSubmenuCloseTimer: null,
 
   // ── Element / Persona modal ──────────────────────────────────────────
@@ -404,7 +392,7 @@ export function tr(en, fr) { return S.appLang === 'en' ? en : fr; }
  *     cette ligne fera échouer la suite, au lieu d'ouvrir le menu Projet derrière lui.
  */
 export function modeCanevasActif3D(){
-  return !!(S.imageMovePanelId || S.measureTool || S.traceTool);
+  return !!(S.imageMovePanelId || S.measureTool);
 }
 
 // Cette Case est-elle celle dont on recadre l'image ? Exportée ici, comme isLockedScenePanel et

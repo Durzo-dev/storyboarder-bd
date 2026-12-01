@@ -67,7 +67,7 @@ injecté** → un import direct, seulement si le graphe reste acyclique.
 ## Règle 3 : l'état partagé passe par `S`
 
 `src/state.js` exporte `S`, l'état mutable de l'application (`S.selectedId`, `S.modalTarget`,
-`S.traceTool`, `S.tomes`…). Une dépendance à `S` est invisible dans les signatures : la dire dans le
+`S.measureTool`, `S.tomes`…). Une dépendance à `S` est invisible dans les signatures : la dire dans le
 commentaire de la fonction.
 
 ### La scène 3D partagée : un aperçu passe par `rendreApercu3D`
@@ -115,10 +115,11 @@ Seulement pour un temporaire de calcul dans une portée dense (`_tracéPos`). Il
 
 ### Deux homonymes à connaître
 
-**`trace` (l'outil) et `tracé` (l'objet).** `S.traceTool`, `startTraceTool` désignent l'outil de dessin
-à la souris (Routes, Chemins, zones de Terrain). `tracéBBox`, `drawTracé`, `type: 'tracé'` désignent
-l'objet enregistré (route, chemin, muret, clôture, haie, barrière). Une recherche sur l'un rate
-l'autre : chercher les deux. `'tracé'` est une valeur enregistrée, il ne se renomme pas.
+**`trace` et `tracé`.** `tracéBBox`, `drawTracé`, `type: 'tracé'` désignent l'objet enregistré (route, chemin,
+muret, clôture, haie, barrière, voie) ; quelques noms perdent l'accent (`nomDuTrace`, `traceTexture`). Une
+recherche sur une graphie rate l'autre : chercher les deux. `'tracé'` est une valeur enregistrée, il ne se
+renomme pas. Les Zones et les Tracés se dessinent dans l'éditeur de terrain seulement : une Scène n'a pas
+d'outil de dessin à elle.
 
 **`render` a trois sens** : rendu WebGL (`renderPanelScene3D`), construction du DOM
 (`renderSideElementRow`, `renderTree`), et `renderAll()` qui orchestre les deux. Un `render*` de

@@ -3,7 +3,7 @@
  * 2D canvas rendering for Storyboarder.
  * Extracted from app.js. Refactor step B.11.
  *
- * Exported functions: getPanelPoints, drawTracé, drawTraceToolPreview,
+ * Exported functions: getPanelPoints, drawTracé,
  * drawMeasureToolPreview, drawPanelNumberBadge,
  * drawContent, drawObject, bubbleTailVisible, bubbleEdgePoint,
  * getBubbleTailTip, drawBubble, drawFace, syncPreviewCanvasRes,
@@ -248,66 +248,6 @@ export function drawTracé(c, o){
         c.stroke();
         c.setLineDash([]);
       }
-    }
-  }
-  c.restore();
-}
-
-// Draws the preview of the active tool (line in progress, rectangle in progress).
-export function drawTraceToolPreview(c){
-  if (!S.traceTool) return;
-  c.save();
-  if (S.traceTool.type === 'terrain') {
-    if (!S.traceTool.drawing) { c.restore(); return; }
-    if (S.traceTool.round) {
-      // A round Zone being drawn: its circle, from the centre clicked to the mouse.
-      const def = GROUND_TYPE_DEFS.find(d => d.id === (S.traceTool.terrainType || 'herbe'));
-      const colour = def ? def.swatch : '#6B8E23';
-      const r = Math.hypot(S.traceTool.endX - S.traceTool.startX, S.traceTool.endY - S.traceTool.startY);
-      c.beginPath(); c.arc(S.traceTool.startX, S.traceTool.startY, r, 0, Math.PI * 2);
-      c.globalAlpha = 0.35; c.fillStyle = colour; c.fill();
-      c.globalAlpha = 1; c.strokeStyle = colour; c.lineWidth = 1.5; c.setLineDash([4, 3]); c.stroke(); c.setLineDash([]);
-      c.fillRect(S.traceTool.startX - 2, S.traceTool.startY - 2, 4, 4);
-      c.restore();
-      return;
-    }
-    const rx = Math.min(S.traceTool.startX, S.traceTool.endX);
-    const ry = Math.min(S.traceTool.startY, S.traceTool.endY);
-    const rw = Math.abs(S.traceTool.endX - S.traceTool.startX);
-    const rh = Math.abs(S.traceTool.endY - S.traceTool.startY);
-    const _tPreviewDef = GROUND_TYPE_DEFS.find(d => d.id === (S.traceTool.terrainType || 'herbe'));
-    const _tPreviewColor = _tPreviewDef ? _tPreviewDef.swatch : '#6B8E23';
-    c.globalAlpha = 0.35;
-    c.fillStyle = _tPreviewColor;
-    c.fillRect(rx, ry, rw, rh);
-    c.globalAlpha = 1;
-    c.strokeStyle = _tPreviewColor;
-    c.lineWidth = 1.5;
-    c.setLineDash([4, 3]);
-    c.strokeRect(rx, ry, rw, rh);
-    c.setLineDash([]);
-  } else {
-    const pts = S.traceTool.pts;
-    c.strokeStyle = S.traceTool.color || '#888';
-    c.lineWidth = (S.traceTool.type === 'cloture') ? Math.max(3, (S.traceTool.width || 2) * 1.5) : (S.traceTool.width || 8);
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    c.globalAlpha = 0.65;
-    if (pts.length >= 1) {
-      c.beginPath();
-      c.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
-      if (S.traceTool.preview) c.lineTo(S.traceTool.preview.x, S.traceTool.preview.y);
-      c.stroke();
-    }
-    // Dots on the placed points
-    c.globalAlpha = 1;
-    c.fillStyle = S.traceTool.color || '#888';
-    pts.forEach(p => { c.beginPath(); c.arc(p.x, p.y, 3, 0, Math.PI*2); c.fill(); });
-    // Preview dot
-    if (S.traceTool.preview) {
-      c.fillStyle = '#fff'; c.strokeStyle = S.traceTool.color || '#888'; c.lineWidth = 1.5;
-      c.beginPath(); c.arc(S.traceTool.preview.x, S.traceTool.preview.y, 4, 0, Math.PI*2);
-      c.fill(); c.stroke();
     }
   }
   c.restore();
@@ -621,21 +561,6 @@ export function drawContent(c, page, scale, withSelection, exportBadges){
     }
     c.restore();
   });
-  // Preview of the active tracé tool (same clipping to the owning Panel).
-  if (S.traceTool) {
-    const panel = page.objects.find(p => p.id === S.traceTool.panelId && p.type === 'panel');
-    if (panel) {
-      const pts = panel.pts || getPanelPoints(panel);
-      c.save();
-      c.beginPath();
-      c.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
-      c.closePath();
-      c.clip();
-      drawTraceToolPreview(c);
-      c.restore();
-    }
-  }
   // Preview of the Measure tool (dashed yellow overlay + distance label).
   if (S.measureTool) {
     const _mPanel = page.objects.find(p => p.id === S.measureTool.panelId && p.type === 'panel');

@@ -1,11 +1,10 @@
 /**
  * @file canvas-tools.js
- * The tools that take over the canvas: Tracé, Measure (the Build tool was removed by #454f).
+ * The tool that takes over the canvas: Measure. The Build tool and the Tracé tool were removed: buildings are
+ * made in the building editor, Zones and Paths in the terrain editor, which names a new Path with `nomDuTrace`.
  *
- * What they have in common, and what makes them one module rather than several: each owns a state
- * object in `S` (`S.traceTool`, `S.measureTool`), each takes over the cursor while
- * active, and each is mutually exclusive with the others. Starting one is the same gesture every
- * time, the click then means something different until the tool is stopped.
+ * It owns a state object in `S` (`S.measureTool`) and takes over the cursor while active: the click means
+ * something else until the tool is stopped.
  *
  * WHERE THEY COME FROM. The section of events.js banner-headed "BUILD A BUILDING TOOL". That banner
  * lied, for the third time in this repository: under it sat the Build tool, the Tracé tool, the
@@ -22,17 +21,8 @@
  * silently bind to whatever the DOM held at that instant.
  */
 
-import { TRACÉ_DEFAULTS } from './constants.js';
-import { RAIL_STYLE_DEFAULT, railBedWidth } from './rails.js';
-import { S, currentPage, newId, tr } from './state.js';
-import { tracéBBox } from './utils.js';
-import { computeTracéWorld3D, panelPixelToGroundXZ3D, tracéUpdateScreenPts } from './scene3d.js';
-import { roundZone } from './terrain-plan.js';
+import { S, tr } from './state.js';
 import { drawCurrentPage } from './draw.js';
-
-// The undo stack, injected rather than imported (cf. docs/en/architecture.md rule #2).
-let _snapshot = () => {};
-export function setCanvasToolsCallbacks({ snapshot }) { _snapshot = snapshot; }
 
 // Cursor shown while a tool is active. Set through a helper so the three tools cannot drift apart
 // on this detail, and so a missing #board never throws mid-gesture.
@@ -46,7 +36,7 @@ function setCanvasCursor(valeur){
 // buildApplyAlignSnap, qui ne servaient qu'à lui.
 
 // ════════════════════════════════════════════════════════════
-// TRACÉ tool, roads, paths, low walls, hedges, fences, terrain zones
+// The names of the Paths (the terrain editor gives them to the Paths it lays)
 // ════════════════════════════════════════════════════════════
 
 // Display names, kept next to the only place that assigns them. French because they are shown to
@@ -59,83 +49,6 @@ const TRACÉ_NAMES = {
 const nomDesRails = (railStyle) => (railStyle && railStyle !== 'ballast' ? 'Tramway' : TRACÉ_NAMES.rails);
 /** Le nom donné à un Tracé neuf (aussi par l'éditeur de terrain, #462b). */
 export const nomDuTrace = (type, railStyle = null) => (type === 'terrain' ? 'Terrain' : type === 'rails' ? nomDesRails(railStyle) : TRACÉ_NAMES[type] || 'Tracé');
-
-/** Activates the Tracé tool of the given type on `panel`. Any tracé in progress is dropped. */
-export function startTraceTool(panel, type, { railStyle = null, round = false } = {}){
-  stopTraceTool(false);
-  const def = TRACÉ_DEFAULTS[type] || {};
-  if (type === 'terrain') {
-    // `round`: a ROUND Zone (terrain-plan.js): a click for its centre (start), the mouse moved away for its radius
-    // (end), a second click to lay it.
-    S.traceTool = { type, panelId: panel.id, startX: 0, startY: 0, endX: 0, endY: 0, drawing: false, terrainType: 'herbe', round: !!round };
-  } else {
-    S.traceTool = { type, panelId: panel.id, pts: [], preview: null, color: def.color, width: def.width };
-    // A track's style (rails.js), chosen by the menu's entry: « Railway » or « Tramway ».
-    if (type === 'rails') S.traceTool.railStyle = railStyle || RAIL_STYLE_DEFAULT;
-  }
-  setCanvasCursor('crosshair');
-}
-
-/**
- * Stops the Tracé tool. `save === true` turns what was drawn into an Element; anything else drops
- * it. Both paths clear the tool and the cursor, a tool that stops halfway leaves the canvas in a
- * mode the user cannot get out of.
- */
-export function stopTraceTool(save){
-  if (!S.traceTool) return;
-  if (save) {
-    const page = currentPage();
-    const panel = page.objects.find(o => o.id === S.traceTool.panelId);
-    if (panel) {
-      _snapshot();
-      if (S.traceTool.type === 'terrain' && S.traceTool.round) {
-        // The circle on the ground, from the centre clicked to the point under the second click.
-        const centre = panelPixelToGroundXZ3D(S.traceTool.startX, S.traceTool.startY, panel, page);
-        const rim = panelPixelToGroundXZ3D(S.traceTool.endX, S.traceTool.endY, panel, page);
-        const world = centre && rim ? roundZone(centre, rim) : null;
-        if (world) {
-          const obj = { id: newId(), type: 'tracé', tracéType: 'terrain', name: 'Terrain', panelId: panel.id, terrainType: 'herbe', label: '', world };
-          page.objects.push(obj);
-          tracéUpdateScreenPts(obj, panel, page);   // its box on the page, from its world
-          S.selectedId = obj.id;
-        }
-      } else if (S.traceTool.type === 'terrain') {
-        const rx = Math.min(S.traceTool.startX, S.traceTool.endX);
-        const ry = Math.min(S.traceTool.startY, S.traceTool.endY);
-        const rw = Math.abs(S.traceTool.endX - S.traceTool.startX);
-        const rh = Math.abs(S.traceTool.endY - S.traceTool.startY);
-        // Below ~4 px the zone is a slip of the mouse, not an intention.
-        if (rw > 4 && rh > 4) {
-          const obj = { id: newId(), type: 'tracé', tracéType: 'terrain',
-            name: 'Terrain', panelId: panel.id, x: rx, y: ry, w: rw, h: rh,
-            terrainType: 'herbe', label: '' };
-          page.objects.push(obj);
-          computeTracéWorld3D(obj, panel, page); // store the world XZ coords
-          S.selectedId = obj.id;
-        }
-      } else if (S.traceTool.pts.length >= 2) {
-        const bb = tracéBBox(S.traceTool.pts);
-        const obj = { id: newId(), type: 'tracé',
-          tracéType: S.traceTool.type,
-          name: nomDuTrace(S.traceTool.type, S.traceTool.railStyle),
-          panelId: panel.id, pts: S.traceTool.pts.slice(),
-          color: S.traceTool.color, width: S.traceTool.width,
-          x: bb.x, y: bb.y, w: bb.w, h: bb.h };
-        page.objects.push(obj);
-        computeTracéWorld3D(obj, panel, page); // store the world XZ coords
-        // A track: its style, and the width of that style's bed (not the stroke's).
-        if (obj.tracéType === 'rails') {
-          obj.railStyle = S.traceTool.railStyle;
-          if (obj.world) obj.world.width = railBedWidth(obj.railStyle);
-        }
-        S.selectedId = obj.id;
-      }
-    }
-  }
-  S.traceTool = null;
-  setCanvasCursor('');
-  drawCurrentPage();
-}
 
 // ════════════════════════════════════════════════════════════
 // MEASURE tool, distance on the ground, top-down view only

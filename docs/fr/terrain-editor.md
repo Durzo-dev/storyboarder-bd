@@ -30,9 +30,8 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   changement ; ce qui la dessine ou demande si un point est dedans lit son contour (`outlineOfZone` : 48
   points). Le geste (`roundZone`) : un clic pour le centre, on écarte la souris (le cercle et son rayon sont
   dessinés en direct), un second clic pour la poser, Échap pour l'abandonner ; dans l'outil Zone de l'éditeur
-  (« Ronde », entre « Rectangle » et « Pinceau »). ⚠️ Le menu du clic droit d'une Scène ne montre plus « Tracer »
-  ni « Zone » (masqués : les Zones et les Tracés se font dans cet éditeur) : son entrée « Zone > Zone ronde » et
-  le geste qu'elle lance ne sont pas atteignables.
+  (« Ronde », entre « Rectangle » et « Pinceau »). Le menu du clic droit d'une Scène n'a pas d'entrée « Tracer »
+  ni « Zone » : les Zones et les Tracés se font dans cet éditeur seulement.
   Choisie dans l'éditeur, une Zone non peinte a deux curseurs, largeur et longueur (`resizeZone`) : un cercle
   devient un ovale. Sur une Zone RONDE choisie, la molette change sa taille, d'un dixième par cran, largeur et
   longueur ensemble (`scaleZone` : un cercle reste un cercle, un ovale garde ses proportions, tenu entre le plus
@@ -86,8 +85,7 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   plus haut, pour que le sol ne la traverse pas. La couleur du Tracé, quand ce n'est pas celle par
   défaut du genre, teinte le lit. Créé par l'outil Tracés de l'éditeur de terrain (deux entrées, « Voie ferrée » et
   « Tramway », `SORTES_DE_RAILS`, un seul genre de Tracé ; un clic par virage, puis clic maintenu, Entrée ou clic
-  droit). ⚠️ Les entrées « Tracer > Chemin > Voie ferrée / Tramway » du clic droit d'une Scène
-  (`startTraceTool(panel, 'rails', { railStyle })`) ne sont pas atteignables : ce menu ne montre plus « Tracer » ; sa fenêtre a une liste « Style » à la place de la
+  droit) ; sa fenêtre a une liste « Style » à la place de la
   largeur. Non dessinés : caténaires, quais, aiguillages, barrières de passage à niveau, voie étroite.
 
 ## Les règles qui comptent

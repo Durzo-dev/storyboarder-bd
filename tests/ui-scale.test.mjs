@@ -156,7 +156,7 @@ describe('#417 : la dérive composée est IMPOSSIBLE, pas seulement corrigée', 
     assert.ok(EVENTS.includes('function placerMenu3D('), 'le placeur a disparu d\'events.js');
   });
 
-  test('les vingt-quatre menus flottants passent par le placeur', () => {
+  test('les vingt menus flottants passent par le placeur', () => {
     // Un site oublié ne se verrait qu'à l'usage, et seulement à une échelle autre que 100 %,
     // c'est-à-dire chez les gens qui ont changé le réglage. Le compte est celui de la bascule.
     const appels = (EVENTS.match(/\bplacerMenu3D\(/g) || []).length - 1; // -1 : la déclaration
@@ -165,7 +165,8 @@ describe('#417 : la dérive composée est IMPOSSIBLE, pas seulement corrigée', 
     // du menu de droite, « Modifier » (#454a) ; 20 : celui d'un bâtiment de « Mes modèles » (#454a-4b) ;
     // 21 : celui d'une pièce de l'éditeur de bâtiment (#454b). 22 : celui d'une texture de « Mes textures ».
     // 23 : celui d'un Élément Terrain de la liste, « Modifier » (#462b). 24 : celui d'un groupe d'objets (une terrasse).
-    assert.equal(appels, 24, `${appels} menus positionnés, attendu 24 (16 de la bascule + le Chapitre + la Police + les trois du Bâtiment + la Texture + le Terrain + le groupe)`);
+    // 20 : les quatre sous-menus « Tracer », « Chemin », « Mur » et « Zone » du clic droit sont retirés.
+    assert.equal(appels, 20, `${appels} menus positionnés, attendu 20 (12 de la bascule + le Chapitre + la Police + les trois du Bâtiment + la Texture + le Terrain + le groupe)`);
   });
 });
 
