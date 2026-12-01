@@ -696,7 +696,19 @@ export function pathTextureOf(kind, tags = {}){
 }
 
 /** The ground of a closed way that is a Zone, or null. */
+/**
+ * A ground that is NOT ON THE SURFACE: an underground car park (`parking=underground`), anything below the
+ * street (`layer` or `level` under 0, `location=underground`) or in a tunnel. Laid as a Zone it covered the
+ * square above it (seen: the Place de la Comédie under the asphalt of its car park).
+ */
+export function isUnderground(tags = {}){
+  if (tags.parking === 'underground' || tags.location === 'underground') return true;
+  if (tags.tunnel && tags.tunnel !== 'no') return true;
+  return [tags.layer, tags.level].some(v => v !== undefined && Number(String(v).split(';')[0]) < 0);
+}
+
 export function zoneTypeOf(tags){
+  if (isUnderground(tags)) return null;
   if (tags.amenity === 'parking') return SURFACES[tags.surface] || 'bitume';
   // A pedestrian square is paved, not asphalted, unless its `surface` says otherwise. Mapped as a multipolygon it is
   // an area without `area=yes` (seen: the Place Charles-de-Gaulle around the Arc de Triomphe, left as grass).

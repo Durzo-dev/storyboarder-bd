@@ -64,7 +64,8 @@ Building a Scene from OpenStreetMap: buildings, roads, paths, walls, rivers, gro
   (`int:sol:gravier`) on a gravel path, and dressed stone (`int:facade:pierre`) on every low wall unless its
   material is brick, concrete, wood, metal or plastic (it keeps the low wall's bricks).
 - **Zones** (`zoneTypeOf`): grass, meadow, forest… → `herbe`; park, garden, pitch → `gazon`; farmland,
-  vineyard… → `terre`; sand, beach → `sable`; water → `eau`; parking → `bitume`, a pedestrian square →
+  vineyard… → `terre`; sand, beach → `sable`; water → `eau`; parking → `bitume` (none of them when it is not on the surface, `isUnderground`: an underground car
+  park, a `layer` or `level` under 0, a tunnel; laid as a Zone it covered the square above it), a pedestrian square →
   `béton` (paved; `area=yes`, or a multipolygon, which needs none), a carriageway drawn as an area (`area:highway`)
   → `bitume` for a road, `béton` for a footway; all follow the OSM `surface` when it names one of the grounds (asphalt, gravel…; sett,
   cobblestone and paving stones → `paves`, cobbles, which « Simple » keeps as `béton`).

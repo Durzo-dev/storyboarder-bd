@@ -161,6 +161,16 @@ describe('#457b-2, the pieces', () => {
     assert.equal(zoneTypeOf({ leisure: 'park' }), 'gazon');
     assert.equal(zoneTypeOf({ natural: 'water' }), 'eau');
     assert.equal(zoneTypeOf({ amenity: 'parking' }), 'bitume');
+    // Not on the surface: no Zone (the Parking Comédie, 115 × 99 m under the square, covered it in asphalt).
+    assert.equal(zoneTypeOf({ amenity: 'parking', parking: 'underground', layer: '-1' }), null);
+    assert.equal(zoneTypeOf({ amenity: 'parking', parking: 'underground' }), null, 'the parking kind alone');
+    assert.equal(zoneTypeOf({ amenity: 'parking', layer: '-1' }), null, 'the layer alone');
+    assert.equal(zoneTypeOf({ natural: 'water', location: 'underground' }), null);
+    assert.equal(zoneTypeOf({ natural: 'water', tunnel: 'culvert' }), null);
+    assert.equal(zoneTypeOf({ landuse: 'grass', level: '-1;0' }), null, 'its lowest level');
+    assert.equal(zoneTypeOf({ amenity: 'parking', parking: 'surface', layer: '0' }), 'bitume', 'on the surface');
+    assert.equal(zoneTypeOf({ amenity: 'parking', layer: '1' }), 'bitume', 'a deck above the street is still seen');
+    assert.equal(zoneTypeOf({ natural: 'water', tunnel: 'no' }), 'eau');
     // The Place de l'Étoile (OSM, 25 Nov.): its island a pedestrian MULTIPOLYGON without area=yes, its ring an area:highway.
     assert.equal(zoneTypeOf({ highway: 'pedestrian', type: 'multipolygon', surface: 'sett' }), 'paves', 'left as grass before');
     assert.equal(zoneTypeOf({ highway: 'pedestrian' }), null, 'a closed pedestrian way may be a loop of a street');
