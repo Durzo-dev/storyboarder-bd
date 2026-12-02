@@ -90,7 +90,9 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
   quels balcons le bâtiment a : un balcon individuel fait la largeur de son ouverture plus 20 cm de chaque
   côté ; des ouvertures VOISINES du même mur et du même étage, toutes en « Filant », partagent un seul balcon, de
   la première à la dernière (une ouverture entre elles qui n'est pas filante le coupe en deux ; le balcon prend
-  la profondeur et le garde-corps de sa première ouverture) ; quand TOUTES les ouvertures de façade de l'étage
+  la profondeur et le garde-corps de sa première ouverture (l'éditeur les écrit donc sur TOUTES les ouvertures qui
+  partagent le balcon, quelle que soit celle qu'on retouche, en une étape d'annulation : `runOf`, `setRunBalcony` ;
+  le formulaire de n'importe laquelle montre alors ce qui est dessiné)) ; quand TOUTES les ouvertures de façade de l'étage
   sont filantes, le balcon court sur toute la longueur de chaque mur et fait le tour des angles (`joinCorners` :
   à un angle sortant l'un des deux continue de sa profondeur et le ferme, l'autre s'arrête, ouvert ; à un angle
   rentrant l'un s'arrête avant : deux dalles ne partagent jamais le même endroit). Jamais au rez-de-chaussée ni

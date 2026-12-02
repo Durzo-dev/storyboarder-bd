@@ -88,7 +88,7 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   `railing` (`'bars'`, `'wall'`, `'glass'`), `railingColour`. `balconiesOf(batiment)` says which balconies the
   building has: a single one is its opening's width and 20 cm more on each side; NEIGHBOURING openings of the
   same wall and level that are all « running » share one balcony, from the first to the last (an opening between
-  them that is not running cuts it in two; the run takes the depth and railing of its first opening); when EVERY
+  them that is not running cuts it in two; the run takes the depth and railing of its first opening) (so the editor writes them on ALL the openings that share the balcony, whichever is retouched, in one undo step: `runOf`, `setRunBalcony`; the form of any of them then shows what is drawn); when EVERY
   facade opening of the level is running, the balcony runs the whole length of each wall and round the corners
   (`joinCorners`: at an outer corner one of the two goes on by its depth and closes it, the other stops, open; at
   an inner corner one stops short: no two slabs share a spot). Never on the ground floor nor on a wall between

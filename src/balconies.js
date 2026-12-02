@@ -139,6 +139,47 @@ export function balconiesOf(batiment){
 }
 
 /**
+ * THE OPENINGS THAT SHARE ONE RUNNING BALCONY with the opening `id`: itself and its neighbours of the same wall,
+ * all « running », with no other opening of the wall between them (the rule of balconiesOf); or every facade
+ * opening of the level when they are all « running » (the balcony then goes all round). An opening with a
+ * balcony of its own, or none: itself alone. Unknown id: none.
+ */
+export function runOf(batiment, id){
+  const o = (batiment.ouvertures || []).find(x => x.id === id);
+  if (!o) return [];
+  if (balconyOf(o).kind !== 'running') return [o];
+  const shapes = formesDesPieces(batiment, (levelOf(batiment, o) || {}).id);
+  const wall = (batiment.ouvertures || []).filter(x => x.murId === o.murId).sort((p, q) => p.le - q.le);
+  const facade = (x) => takesBalcony(x.type) && outsideOf(batiment, x, shapes) !== 0;
+  const running = (x) => facade(x) && balconyOf(x).kind === 'running';
+  // All the facade openings of the level running: the balcony goes all round (balconiesOf), it is one.
+  const level = levelOf(batiment, o);
+  const walls = new Set((batiment.murs || []).filter(m => level && m.niveauId === level.id).map(m => m.id));
+  const around = (batiment.ouvertures || []).filter(x => walls.has(x.murId) && facade(x));
+  if (around.length && around.every(running)) return around;
+  const at = wall.indexOf(o);
+  let from = at, to = at;
+  while (from > 0 && running(wall[from - 1])) from--;
+  while (to + 1 < wall.length && running(wall[to + 1])) to++;
+  return wall.slice(from, to + 1);
+}
+
+/**
+ * A RUNNING BALCONY IS ONE BALCONY: its depth, its railing and its colour are set on ALL the openings that share
+ * it (runOf), whichever of them is retouched. They were written on the opening retouched alone, and the balcony
+ * is drawn with its FIRST opening's: set from another one, nothing changed (seen). `changes`: any of
+ * { depth, railing, colour }. Returns the number of openings written.
+ */
+export function setRunBalcony(batiment, id, changes){
+  let n = 0;
+  for (const o of runOf(batiment, id)) {
+    const r = modifierOuverture(batiment, o.id, balconyFields({ ...balconyOf(o), ...changes }, o.type));
+    if (!r.erreur) n++;
+  }
+  return n;
+}
+
+/**
  * Balconies that run the whole length of walls meeting at a corner are joined there, in place: at an OUTER
  * corner one of the two (the first) goes on past the wall's end by its depth, round the corner, and its railing
  * closes that end; the other stops at the wall's end, open. At an INNER corner one stops short by the other's

@@ -57,7 +57,7 @@ import { construireBatiment3D, materiauxBatiment3D } from './batiment-3d.js';
 import { carreDeTexture } from './textures-store-ui.js';
 import { normaliserRevetement, peintureDuRevetement } from './batiment-revetements.js';
 import { trimOf, trimFields, applyTrim, takesSurround, takesShutters, SHUTTER_STATES } from './opening-trim.js';
-import { balconyOf, withBalcony, balconyAllowed, applyBalcony, takesBalcony, BALCONY, RAILINGS, RAILING_COLOURS } from './balconies.js';
+import { balconyOf, withBalcony, balconyAllowed, applyBalcony, setRunBalcony, takesBalcony, BALCONY, RAILINGS, RAILING_COLOURS } from './balconies.js';
 import { sectionDroitePliee, memoriserSectionDroite } from './section-memory.js';
 import { icone } from './icones.js';
 import { ajouterMeuble, meubleSous, aimanterMeuble, tournerMeuble, echelonnerMeuble, supprimerMeuble, empreinteDuMeuble, fichiersDesMeubles,
@@ -1387,7 +1387,11 @@ function sectionHabillage(v, changer, appliquer){
     const niveau = E.batiment.niveaux.find(n => n.id === (v.murId ? (E.batiment.murs.find(m => m.id === v.murId) || {}).niveauId : E.niveauId));
     const permis = balconyAllowed(E.batiment, v, v.murId ? null : niveau);
     const refus = permis ? '' : (niveau && !(niveau.elevation > 1e-6) ? tr('No balcony on the ground floor', 'Pas de balcon au rez-de-chaussée') : tr('No balcony on a wall between two rooms', 'Pas de balcon sur un mur entre deux pièces'));
-    const poser = (plus) => changer(withBalcony(v, { ...balcon, ...plus }));
+    // A running balcony is one balcony: its depth, railing and colour go to all the openings that share it
+    // (balconies.js, setRunBalcony), in one undo step. Its kind is this opening's own.
+    const poser = (plus) => (v.id && balcon.kind === 'running' && !('kind' in plus)
+      ? modifier(b => setRunBalcony(b, v.id, plus))
+      : changer(withBalcony(v, { ...balcon, ...plus })));
     const rangee = (titre, valeurs, actuelle, quoi, actif = true) => {
       const t = document.createElement('span'); t.className = 'batiment-habillage-titre'; t.textContent = titre;
       const d = document.createElement('div'); d.className = 'choix';

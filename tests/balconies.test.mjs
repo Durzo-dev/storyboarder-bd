@@ -12,7 +12,7 @@ import { performance } from 'node:perf_hooks';
 import * as THREE from '../node_modules/three/build/three.module.js';
 import { sourceSansCommentaires } from './helpers/source.mjs';
 import { BALCONY, BALCONY_KINDS, RAILINGS, RAILING_COLOURS, takesBalcony, balconyOf, balconyFields, balconyAllowed, withBalcony,
-  balconiesOf, balconyBoxes, boxesGeometry, applyBalcony } from '../src/balconies.js';
+  balconiesOf, balconyBoxes, boxesGeometry, applyBalcony, runOf, setRunBalcony } from '../src/balconies.js';
 import { creerBatiment, normaliserBatiment } from '../src/batiment.js';
 import { ajouterMur } from '../src/batiment-trace.js';
 import { ajouterEtage } from '../src/batiment-niveaux.js';
@@ -49,6 +49,55 @@ function block(levels = 2, { size = [12, 7] } = {}){
   return { b, byLevel, set };
 }
 const onWall = (list, wall) => list.filter(x => x.murId === wall.id);
+
+describe('a running balcony is ONE balcony: its depth, railing and colour are set on all the openings that share it', () => {
+  test('the openings that share it: the neighbours of the same wall, all running; cut by one that is not', () => {
+    const { b, byLevel, set } = block(2);
+    const [s0, s1, s2, s3] = byLevel[1].south;
+    for (const o of [s0, s1, s3]) set(o, BARS);
+    const ids = (o) => runOf(b, o.id).map(x => x.id);
+    assert.deepEqual(ids(s0), [s0.id, s1.id]);
+    assert.deepEqual(ids(s1), [s0.id, s1.id], 'whichever of them is asked');
+    assert.deepEqual(ids(s3), [s3.id], 'beyond the one that is not running: its own run');
+    assert.deepEqual(ids(s2), [s2.id], 'no balcony: itself alone');
+    set(s2, { ...BARS, kind: 'single' });
+    assert.deepEqual(ids(s2), [s2.id], 'a balcony of its own: itself alone');
+    assert.deepEqual(runOf(b, 'unknown'), []);
+  });
+
+  test('set from ANY of them, the whole balcony changes (it was drawn with the first opening only)', () => {
+    const { b, byLevel, set } = block(2);
+    const [s0, s1, s2] = byLevel[1].south;
+    for (const o of [s0, s1, s2]) set(o, BARS);
+    const drawn = () => { const run = balconiesOf(b).find(x => x.murId === byLevel[1].wall.south.id); return [run.railing, run.depth, run.colour]; };
+    assert.deepEqual(drawn(), ['bars', 0.9, RAILING_COLOURS.bars]);
+    // From the LAST opening of the run, then from the middle one.
+    assert.equal(setRunBalcony(b, s2.id, { railing: 'glass', colour: RAILING_COLOURS.glass }), 3);
+    assert.equal(drawn()[0], 'glass');
+    assert.equal(setRunBalcony(b, s1.id, { depth: 1.5 }), 3);
+    assert.equal(setRunBalcony(b, s0.id, { colour: '#884422' }), 3);
+    assert.deepEqual(drawn(), ['glass', 1.5, '#884422']);
+    // Every opening of the run says the same: the form of any of them shows what is drawn.
+    for (const o of [s0, s1, s2]) assert.deepEqual(balconyOf(b.ouvertures.find(x => x.id === o.id)), { kind: 'running', depth: 1.5, railing: 'glass', colour: '#884422' });
+    // The other level and the other walls are left alone.
+    assert.ok(b.ouvertures.filter(x => ![s0.id, s1.id, s2.id].includes(x.id)).every(x => x.railing !== 'glass'));
+  });
+
+  test('all round a level, the balcony is one: set from the south, the north follows', () => {
+    const { b, byLevel, set } = block(2);
+    const all = [...byLevel[1].south, ...byLevel[1].east, ...byLevel[1].north, ...byLevel[1].west];
+    for (const o of all) set(o, BARS);
+    assert.equal(runOf(b, byLevel[1].south[0].id).length, all.length);
+    assert.equal(setRunBalcony(b, byLevel[1].south[0].id, { railing: 'wall', colour: RAILING_COLOURS.wall }), all.length);
+    assert.ok(balconiesOf(b).every(x => x.railing === 'wall'), 'every side of the level');
+  });
+
+  test('the form writes through it for a running balcony, in one undo step; the kind stays its own', () => {
+    const ui = source('src/batiment-editeur-ui.js');
+    assert.ok(ui.includes("const poser = (plus) => (v.id && balcon.kind === 'running' && !('kind' in plus)"));
+    assert.ok(ui.includes('? modifier(b => setRunBalcony(b, v.id, plus))'));
+  });
+});
 
 describe('a balcony belongs to an opening', () => {
   test('two kinds, three railings; windows, doors and bays may have one, a passage not', () => {
@@ -311,7 +360,7 @@ describe('the form', () => {
     assert.ok(ui.includes("tr('No balcony on the ground floor', 'Pas de balcon au rez-de-chaussée')"));
   });
   test('choosing a balcony writes it with the opening brought down to the floor; « Apply » takes it with the trim, in one step', () => {
-    assert.ok(ui.includes('const poser = (plus) => changer(withBalcony(v, { ...balcon, ...plus }));'));
+    assert.ok(ui.includes(': changer(withBalcony(v, { ...balcon, ...plus })));'));
     assert.ok(ui.includes('const faire = (b) => applyTrim(b, trim, niveauId) + (balcon ? applyBalcony(b, balcon, niveauId) : 0);'));
     const body = ui.slice(ui.indexOf('function appliquerLHabillage('), ui.indexOf('function sectionHabillage('));
     assert.equal(body.match(/modifier\(/g).length, 1);
