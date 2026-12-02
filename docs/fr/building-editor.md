@@ -79,7 +79,8 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
   vraiment. Un lieu réel réaliste les pose aussi. Dessiné sur la face extérieure, le côté sans pièce
   (`outsideOf` : la même question pour le dessin et pour « Appliquer »). Dans l'éditeur : la sous-section
   « Habillage », la dernière du formulaire d'une ouverture, aux deux moments (l'ouverture à poser, l'ouverture
-  choisie) : une case « Encadrement » et sa couleur, « Volets : Aucun / Ouverts / Fermés » et leur couleur,
+  choisie ; le panneau défile jusqu'au formulaire d'une ouverture quand on la choisit, une fois,
+  `montrerLOuvertureChoisie` : il est sous les autres sections, hors de vue) : une case « Encadrement » et sa couleur, « Volets : Aucun / Ouverts / Fermés » et leur couleur,
   puis « Appliquer : À cet étage / À tout le bâtiment » (`applyTrim`) : chaque fenêtre et porte des façades
   prend ce que son type peut avoir (une porte : l'encadrement) ; une porte entre deux pièces, une baie et un
   passage sont laissés ; une seule étape d'annulation, aucune si rien ne changerait.

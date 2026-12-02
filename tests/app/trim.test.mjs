@@ -124,9 +124,29 @@ test('an opening CHOSEN on the plan has the same « Habillage »: set on it alon
   // The Selection tool, a real click on the first window of the south facade on the plan.
   await driven.page.locator('#batimentOutilSelection').click();
   await settle(driven.page, 300);
+  // The panel at its top, as it is when one comes to the plan: the form to come is then far out of sight.
+  const toTop = () => driven.page.locator('#batimentSectionAide').evaluate(el => { let p = el.parentElement; while (p && p.scrollHeight <= p.clientHeight) p = p.parentElement; if (p) p.scrollTop = 0; });
+  await toTop();
+  await settle(driven.page, 300);
   await driven.page.mouse.click(452, 826);
   await settle(driven.page, 600);
   assert.deepEqual(await chosen.locator('.batiment-sous-section > h3').allTextContents(), ['Type', 'Dimensions', 'Habillage']);
+  // The panel has scrolled to it: the title of its section is in sight (it stood 1255 px down a 1000 px window).
+  const inSight = () => driven.page.locator('#batimentSectionSelection').evaluate(el => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), height: window.innerHeight }; });
+  const seen = await inSight();
+  assert.ok(seen.top >= 0 && seen.top < seen.height / 2, `the section's top at ${seen.top} px of ${seen.height}`);
+  // Scrolled back up by hand, then retouched: the panel does not jump again.
+  await toTop();
+  await settle(driven.page, 300);
+  const up = await inSight();
+  assert.ok(up.top > seen.top + 100, `scrolled back up: ${up.top} px`);
+  // (Clicked from the page: a click of the driver would scroll the box into view by itself.)
+  const toggle = () => chosen.locator('input[data-cle="surround"]').evaluate(el => el.click());
+  await toggle();
+  await settle(driven.page, 700);
+  assert.ok(Math.abs((await inSight()).top - up.top) < 40, 'retouched: the panel stays where the hand left it');
+  await toggle();
+  await settle(driven.page, 500);
   assert.deepEqual((await chosen.locator('button[data-valeur]').allTextContents()).map(t => t.trim()).slice(-2), ['À cet étage', 'À tout le bâtiment']);
   // Closed shutters on THIS window: the preview changes.
   await chosen.locator('button[data-valeur="closed"]').click();

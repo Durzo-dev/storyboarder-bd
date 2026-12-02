@@ -78,7 +78,8 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   shutterColour }`), `trimFields(trim, type)` writes them, every one, so that a trim taken off is taken off. A
   realistic real place sets them too. Drawn on the outside face, the side with no room (`outsideOf`: the same
   question for the drawing and for « Apply »). In the editor: the « Trim » sub-section, the last of an opening's
-  form, at both moments (the opening to lay, the opening chosen): a « Surround » box and its colour, « Shutters:
+  form, at both moments (the opening to lay, the opening chosen; the panel scrolls to the form of an opening
+  when one is chosen, once, `montrerLOuvertureChoisie`: it stands under the other sections, out of sight): a « Surround » box and its colour, « Shutters:
   None / Open / Closed » and their colour, then « Apply: To this level / To the whole building »
   (`applyTrim`): every window and door of the facades takes what its type can have (a door: the surround); a
   door between two rooms, a bay and a passage are left; one undo step, none when nothing would change.

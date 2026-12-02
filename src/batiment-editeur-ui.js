@@ -384,6 +384,22 @@ function remplirPanneau(){
     const r = essayerOuverture(E.batiment, ouv.id, c);
     return r.erreur ? { erreur: refusOuverture(r.erreur) } : { ...r, note: noteDeDeplacement(r.deplacement, tr('the opening', 'l\'ouverture')) };
   }, appliquerLHabillage);
+  montrerLOuvertureChoisie(ouv ? ouv.id : null);
+}
+
+/**
+ * The panel SCROLLS to the form of an opening when one is chosen (asked): the form stands under the building's,
+ * the levels', the roof's and the rooms' sections, so it was out of sight (on a window 1000 px high, 1255 px
+ * down). Once per opening chosen, never while its form is refreshed (dragged, retouched): the panel would jump
+ * under the hand.
+ */
+let _openingShown = null;
+function montrerLOuvertureChoisie(id){
+  if (id === _openingShown) return;
+  _openingShown = id;
+  const section = id ? $('batimentSectionSelection') : null;
+  if (!section || !section.scrollIntoView) return;
+  requestAnimationFrame(() => section.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 }
 
 // ── Les revêtements (#454d avec #446e) ───────────────────────────────────────────────────────────
