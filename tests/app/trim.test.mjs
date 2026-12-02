@@ -1,8 +1,8 @@
 // Covers the « Trim » of an opening in the real application's building editor, on a fictitious house: the
 // sub-section shows at the bottom of the form of the opening to lay, its choices are kept, « Apply to the whole
 // building » dresses the facades' windows in the 3D preview, and ONE undo takes it all off.
-// Excludes: the form of an opening chosen on the plan (the same function builds it: tests/opening-trim.test.mjs)
-// and how a trim looks (screenshots, APP_SHOTS_DIR). Run with `npm run test:app`.
+// The same on an opening CHOSEN on the plan by a real click (Selection tool).
+// Excludes: how a trim looks (screenshots, APP_SHOTS_DIR). Run with `npm run test:app`.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,6 +113,36 @@ test('« À tout le bâtiment » dresses the facades in the 3D preview; one undo
   await form().locator('button[data-valeur="building"]').click();
   await settle(driven.page, 900);
   await shot('trim-4-open-shutters.png');
+});
+
+test('an opening CHOSEN on the plan has the same « Habillage »: set on it alone, then « À cet étage », one undo', async () => {
+  const chosen = driven.page.locator('#batimentFormOuverture');
+  // One undo takes the open shutters of the test above off: the facades are bare again.
+  await driven.page.keyboard.press('Control+z');
+  await settle(driven.page, 900);
+  const bare = await shot('trim-5-bare-again.png');
+  // The Selection tool, a real click on the first window of the south facade on the plan.
+  await driven.page.locator('#batimentOutilSelection').click();
+  await settle(driven.page, 300);
+  await driven.page.mouse.click(452, 826);
+  await settle(driven.page, 600);
+  assert.deepEqual(await chosen.locator('.batiment-sous-section > h3').allTextContents(), ['Type', 'Dimensions', 'Habillage']);
+  assert.deepEqual((await chosen.locator('button[data-valeur]').allTextContents()).map(t => t.trim()).slice(-2), ['À cet étage', 'À tout le bâtiment']);
+  // Closed shutters on THIS window: the preview changes.
+  await chosen.locator('button[data-valeur="closed"]').click();
+  await settle(driven.page, 900);
+  const one = await shot('trim-6-one-window.png');
+  const alone = diffImages(bare, one).ratio;
+  assert.ok(alone > 0.0005, `${(alone * 100).toFixed(3)} % of the preview changed for one window`);
+  // « À cet étage »: the other facade windows follow. Real values: 11.4 % of the preview for one window (the
+  // preview is framed again), 18.3 % for the level.
+  await chosen.locator('button[data-valeur="level"]').click();
+  await settle(driven.page, 900);
+  const level = diffImages(bare, await shot('trim-7-level.png')).ratio;
+  assert.ok(level > alone * 1.3, `the level (${(level * 100).toFixed(3)} %) against one window (${(alone * 100).toFixed(3)} %)`);
+  await driven.page.keyboard.press('Control+z');
+  await settle(driven.page, 900);
+  assert.ok(diffImages(one, await shot('trim-8-undone.png')).ratio < alone / 5, 'one undo: this window alone again');
 });
 
 test('nothing was thrown in the page', () => {
