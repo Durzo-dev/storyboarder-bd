@@ -107,7 +107,7 @@ A grouping inside a section (Type, Steps, Dimensions): a **well** (`--creux`), a
 ### Empty states
 
 An empty list says so in one sentence that invites action ("No room yet: close a contour of
-walls"), with a single style, `.empty-hint`: 12 px, grey `--ink-soft`, no italics.
+walls"), with a single style, `.empty-hint`: 12 px, grey `--ink-soft`, no italics. A hint that warns (a flight of steps too steep to be walked) adds `.avertissement`: the same, in `--warn`.
 
 ### No status message in a menu
 

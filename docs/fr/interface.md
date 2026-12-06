@@ -110,7 +110,7 @@ ensemble.
 ### États vides
 
 Une liste vide le dit en une phrase qui invite à agir (« Aucune pièce : fermez un contour de murs »),
-avec un seul style, `.empty-hint` : 12 px, gris `--ink-soft`, sans italique.
+avec un seul style, `.empty-hint` : 12 px, gris `--ink-soft`, sans italique. Un message qui avertit (un escalier trop raide pour être monté) ajoute `.avertissement` : le même, en `--warn`.
 
 ### Pas de message d'état dans un menu
 
