@@ -235,6 +235,44 @@ function distanceToPolyline(p, pts){
   return d;
 }
 
+/**
+ * A PUBLIC-TRANSPORT SHELTER MAPPED AS A BUILDING (a tram stop's long canopy: `building` with `amenity=shelter`,
+ * or a roof on posts over a stop) is NOT a house: built as one it had walls, windows and shutters, across the
+ * platform (seen). It is a shelter object, or a row of them.
+ */
+export function isTransportShelter(tags){
+  if (!tags || !tags.building) return false;
+  if (tags.amenity === 'shelter') return tags.shelter_type === 'public_transport' || tags.wall === 'no';
+  return tags.building === 'roof' && (tags.public_transport === 'platform' || tags.railway === 'platform' || tags.highway === 'platform');
+}
+/** A shelter object's length (m): the « abribus » of the catalogue. */
+export const SHELTER_LENGTH = 4.2;
+/**
+ * THE SHELTERS THAT STAND FOR A SHELTER'S FOOTPRINT: `[{ x, z, rotY }]`, in a row along its longest side, one per
+ * SHELTER_LENGTH (one at least), centred on it, their open side (+z) turned towards the nearest of `lines` (the
+ * roads and the tracks, polylines) within 30 m. `sameModelAs`: the row's centre, from which the model of all of
+ * them is drawn (model-bank.js, realistic-models.js: one canopy, one model). PURE.
+ */
+export function shelterRow(footprint, lines = []){
+  const pts = footprint.length > 1 && Math.hypot(footprint[0].x - footprint[footprint.length - 1].x, footprint[0].z - footprint[footprint.length - 1].z) < 0.01 ? footprint.slice(0, -1) : footprint;
+  if (pts.length < 3) return [];
+  let d = { x: 1, z: 0 }, longest = 0;
+  pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], l = Math.hypot(b.x - a.x, b.z - a.z); if (l > longest) { longest = l; d = { x: (b.x - a.x) / l, z: (b.z - a.z) / l }; } });
+  const along = pts.map(q => q.x * d.x + q.z * d.z), across = pts.map(q => -q.x * d.z + q.z * d.x);
+  const u0 = Math.min(...along), u1 = Math.max(...along), v = (Math.min(...across) + Math.max(...across)) / 2;
+  const at = (u) => ({ x: u * d.x - v * d.z, z: u * d.z + v * d.x });
+  const centre = at((u0 + u1) / 2);
+  let n = { x: -d.z, z: d.x }, d0 = 30;
+  for (const line of lines) {
+    const q = nearestOnPolyline(centre, line);
+    const dist = q ? Math.hypot(q.x - centre.x, q.z - centre.z) : Infinity;
+    if (dist < d0 && dist > 0.01) { d0 = dist; if ((q.x - centre.x) * n.x + (q.z - centre.z) * n.z < 0) n = { x: -n.x, z: -n.z }; }
+  }
+  const count = Math.max(1, Math.round((u1 - u0) / SHELTER_LENGTH)), step = (u1 - u0) / count;
+  const rotY = round(Math.atan2(n.x, n.z));
+  return Array.from({ length: count }, (_, i) => ({ ...roundPoint(at(u0 + step * (i + 0.5))), rotY, sameModelAs: roundPoint(centre) }));
+}
+
 /** The point of a polyline nearest to `p`. */
 export function nearestOnPolyline(p, pts){
   let best = null, d0 = Infinity;
@@ -795,7 +833,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
     ways.push({ id: e.id, tags, pts: pts.map(toLocal) });
   }
   ways.push(...relationWays);
-  const roads = [];
+  const roads = [], tracks = [];
   for (const w of ways) {
     if (w.tags.building) continue;
     const found = pathKindOf(w.tags);
@@ -814,6 +852,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       if (texture) path.traceTexture = texture;
       out.paths.push(path);
       if (kind.kind === 'route' || kind.kind === 'chemin') roads.push(piece);
+      if (kind.railStyle) tracks.push(piece);
       // The pavements drawn with the road: a Path each, beside it (just past its edge).
       if (kind.kind === 'route' && detailed) {
         const sides = sidewalkSides(w.tags);
@@ -882,6 +921,12 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (const p of whole) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
       if (Math.abs((x0 + x1) / 2) > h || Math.abs((z0 + z1) / 2) > h) { out.skipped.outside++; continue; }
+      // A stop's shelter mapped as a building (isTransportShelter): shelter objects, never a house. Its
+      // footprint stays in `osmFootprints`: the survey's building of the same place is not added either.
+      if (isTransportShelter(w.tags)) {
+        if (detailed) for (const s of shelterRow(whole, [...roads, ...tracks])) out.elements.push({ objType: 'abribus', ...s, osmId: w.id });
+        continue;
+      }
       const surveyed = surveys.length ? matchSurvey(whole, surveys, taken) : null;
       const record = known.length ? matchBdnb(whole, known) : null;
       if (record) recordsUsed++;

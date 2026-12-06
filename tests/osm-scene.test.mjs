@@ -373,6 +373,38 @@ describe('OSM translator, street furniture and trees (#477c)', async () => {
     ] }, { centre, halfSize: 100 });
     assert.ok(Math.abs(r2.elements.find(e => e.objType === 'abribus').rotY - Math.PI / 2) < 0.02, 'the road to the east: a quarter turn');
   });
+  test('⚠️ a stop\'s shelter mapped as a BUILDING is a row of shelters, never a house (seen: walls, windows and shutters across a tram platform)', async () => {
+    const { isTransportShelter, shelterRow, SHELTER_LENGTH } = await import('../src/osm-scene.js');
+    assert.equal(isTransportShelter({ building: 'yes', amenity: 'shelter', shelter_type: 'public_transport' }), true);
+    assert.equal(isTransportShelter({ building: 'yes', amenity: 'shelter', wall: 'no' }), true);
+    assert.equal(isTransportShelter({ building: 'roof', public_transport: 'platform' }), true);
+    assert.equal(isTransportShelter({ building: 'yes', amenity: 'shelter', shelter_type: 'picnic_shelter' }), false, 'a hut keeps its walls');
+    assert.equal(isTransportShelter({ building: 'roof' }), false, 'any roof on posts: not a stop');
+    assert.equal(isTransportShelter({ amenity: 'shelter', shelter_type: 'public_transport' }), false, 'not a building: a node, furnitureOf');
+    assert.equal(isTransportShelter({ building: 'apartments' }), false);
+    // A canopy of 21 × 3 m along x, the track 5 m north of it (-z): five shelters in a row, their open side to the track.
+    const canopy = [at(-10.5, -1.5), at(10.5, -1.5), at(10.5, 1.5), at(-10.5, 1.5), at(-10.5, -1.5)];
+    const osm = (extra = []) => ({ elements: [
+      { type: 'way', id: 7, tags: { building: 'yes', amenity: 'shelter', shelter_type: 'public_transport', wall: 'no' }, geometry: canopy.map(([lat, lon]) => ({ lat, lon })) },
+      { type: 'way', id: 8, tags: { railway: 'tram' }, geometry: [at(-50, -5), at(50, -5)].map(([lat, lon]) => ({ lat, lon })) }, ...extra] });
+    const r = translateOsm(osm(), { centre, halfSize: 100 });
+    assert.equal(r.buildings.length, 0, 'no house');
+    const row = r.elements.filter(e => e.objType === 'abribus');
+    assert.equal(row.length, 5, `${row.length} shelters for 21 m (one per ${SHELTER_LENGTH} m)`);
+    assert.deepEqual(row.map(e => Math.round(e.x * 10) / 10), [-8.4, -4.2, 0, 4.2, 8.4]);
+    assert.ok(row.every(e => Math.abs(e.z) < 0.05 && e.osmId === 7));
+    assert.ok(row.every(e => e.sameModelAs.x === 0 && e.sameModelAs.z === 0), 'one canopy, one model: all drawn from its centre');
+    assert.ok(row.every(e => Math.abs(Math.abs(e.rotY) - Math.PI) < 0.02), `open side to the track, north: ${row[0].rotY}`);
+    // The road on the other side, nearer than the track: they turn to it.
+    const south = translateOsm(osm([{ type: 'way', id: 9, tags: { highway: 'primary' }, geometry: [at(-50, 3), at(50, 3)].map(([lat, lon]) => ({ lat, lon })) }]), { centre, halfSize: 100 });
+    assert.ok(south.elements.filter(e => e.objType === 'abribus').every(e => Math.abs(e.rotY) < 0.02));
+    // Simple: neither a house nor furniture (only the trees and the lamps).
+    const simple = translateOsm(osm(), { centre, halfSize: 100, detail: 'simple' });
+    assert.deepEqual([simple.buildings.length, simple.elements.length], [0, 0]);
+    // A short one: one shelter, at its centre; a footprint of two points: none.
+    assert.deepEqual(shelterRow([{ x: 0, z: 0 }, { x: 3, z: 0 }, { x: 3, z: 2 }, { x: 0, z: 2 }]).map(s => [s.x, s.z]), [[1.5, 1]]);
+    assert.deepEqual(shelterRow([{ x: 0, z: 0 }, { x: 3, z: 0 }]), []);
+  });
   test('Simple: only the trees and the lamps', () => {
     const r = translateOsm({ elements: [
       { type: 'node', id: 1, lat: 48, lon: 7, tags: { amenity: 'fountain' } },

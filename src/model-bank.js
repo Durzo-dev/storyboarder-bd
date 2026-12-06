@@ -158,7 +158,9 @@ export function applyBank(elements, { flora = null, rural = false, bank = MODEL_
     if (e.filled) continue;
     const list = bankModelsFor(e.objType, genus, { rural, bank });
     if (!list.length) continue;
-    const m = list[Math.floor(hash(e.x, e.z, 0x9e37) * list.length)];
+    // Drawn from its place; the elements of one row (`sameModelAs`: a stop's shelters) from the row's.
+    const from = e.sameModelAs || e;
+    const m = list[Math.floor(hash(from.x, from.z, 0x9e37) * list.length)];
     e.usage = e.objType;
     e.modelFile = BANK_PREFIX + m.file;
     e.modelName = bankLabel(m, lang, bank);

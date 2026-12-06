@@ -23,7 +23,7 @@ function keep(name, bytes) {
 
 /**
  * What each replayed place must hold at least. Real values (Detailed level): Eguisheim 76 buildings, 78
- * paths, 5 zones, 32 objects; the Comédie 35 buildings, 52 paths, 7 zones, 125 objects (its café terraces). A source that stopped
+ * paths, 5 zones, 32 objects; the Comédie 33 buildings (its two tram shelters are shelters), 52 paths, 7 zones, 133 objects (its café terraces). A source that stopped
  * being read (the survey, the cadastre, the trees) or an extract cut short falls well under.
  */
 const EXPECTED = {

@@ -106,7 +106,7 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    the session), the zone's size (100 to 400 m), the level of detail (`DETAIL_LEVELS`: « Simple », the volumes from OSM,
    default roofs, roads, paths, grounds, relief, trees and lamps; « Detailed », also the IGN survey in France,
    the materials, pavements, road signs, shrubs, benches and the street furniture (`furnitureOf`: fountains,
-   bollards, litter bins, bus shelters turned to face their street; the rows of trees, one every 8 m; a
+   bollards, litter bins, bus shelters turned to face their street (a stop's shelter mapped as a building, a tram stop's canopy, is a row of them along it, of one model, never a house: `isTransportShelter`, `shelterRow`); the rows of trees, one every 8 m; a
    tree's `height`, its object scaled to it); « Realistic », also the facades
    (`facadeStyleOf`, facade-style.js: shutters on a house or a block of four levels or fewer, a stone surround
    on a dwelling's openings, shop windows on the street side of a building holding a shop or a café, the

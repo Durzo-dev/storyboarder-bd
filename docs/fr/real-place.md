@@ -111,7 +111,7 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    gardées pendant la session), la taille de la zone (100 à 400 m), le niveau de détail (`DETAIL_LEVELS` : « Simple », les volumes d'OSM,
    toits par défaut, routes, chemins, sols, relief, arbres et lampadaires ; « Détaillé », en plus le relevé
    de l'IGN en France, les matériaux, trottoirs, panneaux, buissons, bancs et le mobilier urbain (`furnitureOf` : fontaines,
-   bornes, poubelles, abribus tournés vers leur rue ; les alignements d'arbres, un tous les 8 m ; la
+   bornes, poubelles, abribus tournés vers leur rue (l'abri d'un arrêt cartographié comme un bâtiment, la marquise d'un arrêt de tram, est une rangée d'abribus le long de son emprise, d'un seul modèle, jamais une maison : `isTransportShelter`, `shelterRow`) ; les alignements d'arbres, un tous les 8 m ; la
    `height` d'un arbre, son objet mis à cette taille) ; « Réaliste », en plus les
    façades (`facadeStyleOf`, facade-style.js : volets sur une maison ou un immeuble de quatre niveaux au plus,
    encadrement de pierre sur les ouvertures d'un logement, vitrines côté rue d'un bâtiment qui abrite un

@@ -120,7 +120,8 @@ export function applyModels(elements, models){
   for (const e of elements || []) {
     const list = models && models[e.objType];
     if (e.modelFile || e.essence || e.filled || !Array.isArray(list) || !list.length) continue;
-    const m = list[Math.floor(hash(e.x, e.z) * list.length)];
+    const from = e.sameModelAs || e;   // one row, one model (model-bank.js)
+    const m = list[Math.floor(hash(from.x, from.z) * list.length)];
     e.usage = e.objType;
     e.modelFile = m.fichier;
     if (m.nom) e.modelName = m.nom;

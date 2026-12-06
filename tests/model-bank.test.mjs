@@ -80,6 +80,21 @@ describe('the bank given to an import', () => {
     { objType: 'banc', x: 3, z: 3 }, { objType: 'palmier', x: 5, z: 5 },
     { objType: 'arbre', modelFile: 'Oak.glb', x: 9, z: 9 },
   ];
+  test('the elements of one row take ONE model, drawn from the place of the row (seen: the shelters of a tram stop, each of another make)', async () => {
+    const { applyModels } = await import('../src/realistic-models.js');
+    const bank = [1, 2, 3, 4, 5].map(i => ({ file: `abri-${i}.glb`, objType: 'abribus', genera: [], generic: true, ratio: 1 }));
+    const row = () => Array.from({ length: 8 }, (_, i) => ({ objType: 'abribus', x: i * 4.2, z: 0, sameModelAs: { x: 14.7, z: 0 } }));
+    const alone = () => Array.from({ length: 8 }, (_, i) => ({ objType: 'abribus', x: i * 4.2, z: 0 }));
+    const a = row(), b = alone();
+    applyBank(a, { bank }); applyBank(b, { bank });
+    assert.equal(new Set(a.map(e => e.modelFile)).size, 1);
+    assert.ok(new Set(b.map(e => e.modelFile)).size > 1, 'each on its own: several makes (the draw is by place)');
+    const models = { abribus: bank.map(m => ({ fichier: m.file, ratio: 1 })) };
+    const c = row(), d = alone();
+    applyModels(c, models); applyModels(d, models);
+    assert.equal(new Set(c.map(e => e.modelFile)).size, 1);
+    assert.ok(new Set(d.map(e => e.modelFile)).size > 1);
+  });
   test('a tree of its genus; the others drawn from the flora\'s genera of their form; the same at each import', () => {
     const flora = { genusShares: { arbre: { Platanus: 0.5, Bauhinia: 0.5 } } };
     const a = els(), b = els();
