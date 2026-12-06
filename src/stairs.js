@@ -113,10 +113,10 @@ export function stairTreads(pts, heightAt, { width = STAIRS_WIDTH_M, count = nul
 }
 
 /**
- * WHAT A FLIGHT IS LIKE: `{ steps, rise, length, stepRise, going, tooSteep }` (metres): the height it climbs
+ * WHAT A FLIGHT IS LIKE: `{ steps, rise, length, stepRise, going, tooSteep, flat }` (metres): the height it climbs
  * between its two ends, its length, the height and the going of one step. `tooSteep`: its steps are shorter
  * than STEP_GOING_MIN_M (the line is too short for the height: to be drawn longer, or across the slope). A flight
- * of one step (a flat ground) is never too steep. Null under two points.
+ * of one step (a flat ground) is never too steep: it is `flat`, a slab with nothing to climb. Null under two points.
  */
 export function stairsProfile(pts, heightAt, { width = STAIRS_WIDTH_M, count = null } = {}){
   const treads = stairTreads(pts, heightAt, { width, count });
@@ -125,7 +125,7 @@ export function stairsProfile(pts, heightAt, { width = STAIRS_WIDTH_M, count = n
   const ys = treads.map(t => t.y);
   const rise = Math.max(...ys) - Math.min(...ys), steps = treads.length;
   const going = length / steps, stepRise = steps > 1 ? rise / (steps - 1) : 0;
-  return { steps, rise, length, stepRise, going, tooSteep: steps > 1 && going < STEP_GOING_MIN_M - 1e-9 };
+  return { steps, rise, length, stepRise, going, tooSteep: steps > 1 && going < STEP_GOING_MIN_M - 1e-9, flat: steps <= 1 };
 }
 
 /**

@@ -775,12 +775,14 @@ function reglagesDuChoisi(obj){
   }
   // A flight of steps too steep to be walked (stairs.js, stairsProfile): said here, under its width. Its line is
   // too short for the height it climbs: only drawing it longer, or across the slope, mends it.
-  const steep = tooSteepStairs(obj);
-  if (steep) {
+  // On a flat ground it has nothing to climb and is drawn as a slab: said too, as a plain hint (nothing is wrong).
+  const steep = tooSteepStairs(obj), flat = !steep && flatStairs(obj);
+  if (steep || flat) {
     const hint = document.createElement('p');
-    hint.className = 'empty-hint avertissement';
-    hint.dataset.role = 'stairsTooSteep';
-    hint.textContent = tr(`Too steep for steps (${steep.degrees}°, steps ${steep.goingCm} cm deep): draw it longer, or across the slope.`,
+    hint.className = steep ? 'empty-hint avertissement' : 'empty-hint';
+    hint.dataset.role = steep ? 'stairsTooSteep' : 'stairsFlat';
+    hint.textContent = flat ? tr('The ground is flat under these steps: they are drawn as a slab. Give the ground some relief to see them.',
+      'Le terrain est plat sous cet escalier : il est dessiné comme une dalle. Donnez du relief au terrain pour voir ses marches.') : tr(`Too steep for steps (${steep.degrees}°, steps ${steep.goingCm} cm deep): draw it longer, or across the slope.`,
       `Pente trop forte pour un escalier (${steep.degrees}°, marches de ${steep.goingCm} cm de profondeur) : allongez-le ou tracez-le en biais.`);
     if (boite._steep) boite._steep.replaceWith(hint); else boite.appendChild(hint);
     boite._steep = hint;
@@ -805,6 +807,16 @@ function tooSteepStairs(obj){
   const p = stairsProfile(obj.world.pts, (x, z) => hauteurDuRelief(r, x, z), { width: obj.world.width, count: obj.stepCount });
   if (!p || !p.tooSteep) return null;
   return { degrees: Math.round(Math.atan2(p.rise, p.length) * 180 / Math.PI), goingCm: Math.round(p.going * 100) };
+}
+
+/** A flight of steps with nothing to climb (a flat Scene, or a flat ground under it): drawn as a slab. */
+function flatStairs(obj){
+  const sc = T && laScene();
+  if (!sc || !obj || obj.tracéType !== 'escalier' || !obj.world || !Array.isArray(obj.world.pts)) return false;
+  const r = sc.panel.relief;
+  if (reliefPlat(r)) return true;
+  const p = stairsProfile(obj.world.pts, (x, z) => hauteurDuRelief(r, x, z), { width: obj.world.width, count: obj.stepCount });
+  return !!(p && p.flat);
 }
 
 const normaliserDeg = (d) => ((Math.round(d) % 360) + 360) % 360;

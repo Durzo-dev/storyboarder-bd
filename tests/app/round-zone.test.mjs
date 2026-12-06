@@ -138,6 +138,10 @@ test('a flight of steps too steep to be walked is said under « Sélection »; o
   await page.mouse.click(...at(0.2, 0.61));
   await settle(page, 400);
   assert.equal(await hint(), null);
+  // What is said instead: it has nothing to climb and is drawn as a slab; a plain hint, not a warning.
+  const flat = () => page.evaluate(() => { const h = document.querySelector('[data-role="stairsFlat"]'); return h && h.getBoundingClientRect().height > 0 ? [h.textContent, h.className] : null; });
+  assert.deepEqual(await flat(), ['Le terrain est plat sous cet escalier : il est dessiné comme une dalle. Donnez du relief au terrain pour voir ses marches.', 'empty-hint']);
+  if (process.env.APP_SHOTS_DIR) await page.screenshot({ path: process.env.APP_SHOTS_DIR + '/stairs-flat-hint.png', animations: 'disabled' });
   // A hill, with the Relief tool held in place, and a flight from the flat ground up its side.
   await page.locator('#terrainOutilRelief').click();
   await settle(page, 300);
@@ -162,6 +166,7 @@ test('a flight of steps too steep to be walked is said under « Sélection »; o
   assert.match(said || '', /^Pente trop forte pour un escalier \(\d+°, marches de \d+ cm de profondeur\) : allongez-le ou tracez-le en biais\.$/);
   const degrees = Number(said.match(/\((\d+)°/)[1]);
   assert.ok(degrees > 36 && degrees < 90, said);
+  assert.equal(await flat(), null, 'the steep one is not said flat');
 });
 
 test('nothing was thrown in the page', () => {

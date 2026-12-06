@@ -74,7 +74,8 @@ Des champs ajoutés : un fichier ancien se lit tel quel.
   est une dalle. Une volée plus raide que 35° environ a des marches plus courtes que `STEP_GOING_MIN_M` (25 cm) :
   sa ligne est trop courte pour la hauteur à gravir. Elle est dessinée quand même, et l'éditeur le dit dans
   « Sélection » (`stairsProfile`, `tooSteep` : « Pente trop forte pour un escalier… allongez-le ou tracez-le en
-  biais »). Créé par l'outil Tracés de l'éditeur (« Escalier », entre « Trottoir » et « Voie ferrée »),
+  biais ») ; une volée qui n'a rien à gravir (`flat`) est dite aussi, par un simple message (« Le terrain est plat
+  sous cet escalier… »). Créé par l'outil Tracés de l'éditeur (« Escalier », entre « Trottoir » et « Voie ferrée »),
   avec une largeur.
 - **Tracé `riviere`** : `world.pts`, `world.width`, `profondeur`.
 - **Tracé `trottoir`** : `world.pts`, `world.width` (2 m par défaut) ; dessiné en dalle de `TROTTOIR_BORDURE_M` (0,14 m) de haut, sa bordure des deux côtés, dans le grain béton du Sol, plus clair.

@@ -70,7 +70,8 @@ Added fields: an old file reads as it is.
   ground there is nothing to climb: the flight is one slab. A flight steeper than about 35° has steps shorter than
   `STEP_GOING_MIN_M` (25 cm): its line is too short for the height it climbs. It is drawn all the same, and the
   editor says so under « Selection » (`stairsProfile`, `tooSteep`: « Too steep for steps… draw it longer, or across
-  the slope »). Made from the editor's Paths tool (« Steps »,
+  the slope »); a flight with nothing to climb (`flat`) is said too, as a plain hint (« The ground is flat under
+  these steps… »). Made from the editor's Paths tool (« Steps »,
   between « Pavement » and « Railway »), with a width.
 - **`riviere` path**: `world.pts`, `world.width`, `profondeur`.
 - **`trottoir` path**: `world.pts`, `world.width` (2 m by default); drawn as a slab `TROTTOIR_BORDURE_M` (0.14 m) high, its kerb on both sides, in the Ground's concrete grain, lighter.

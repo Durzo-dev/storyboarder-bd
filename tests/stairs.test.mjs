@@ -97,6 +97,11 @@ describe('a flight too steep to be walked is said', () => {
     assert.equal(at(63).tooSteep, true, 'the hill of the first screenshots: 9 cm of going');
     assert.ok(at(63).going < 0.1);
     assert.equal(stairsProfile(line, () => 0).tooSteep, false);
+    // Flat: one step, nothing to climb (a slab); a slope is not.
+    assert.equal(stairsProfile(line, () => 0).flat, true);
+    assert.equal(stairsProfile(line, () => 4).flat, true, 'a flat ground, at any height');
+    assert.equal(at(30).flat, false);
+    assert.equal(at(38).flat, false);
     // A slab 20 cm long on a flat ground: one step, shorter than 25 cm, and still nothing to climb.
     assert.equal(stairsProfile([{ x: 0, z: 0 }, { x: 0.2, z: 0 }], () => 0).tooSteep, false);
     // A number of steps given does not hide it: the steps needed for 18 cm are made, and counted.
@@ -114,6 +119,13 @@ describe('a flight too steep to be walked is said', () => {
     // Taken off when it no longer holds, and not kept across the settings rebuilt.
     has('} else if (boite._steep) { boite._steep.remove(); boite._steep = null; }');
     has('boite.dataset.cle = cle;\n    boite._steep = null;');
+    // A flat ground is said too, as a plain hint, and never with the warning.
+    has('const steep = tooSteepStairs(obj), flat = !steep && flatStairs(obj);');
+    has("hint.className = steep ? 'empty-hint avertissement' : 'empty-hint';");
+    has('if (reliefPlat(r)) return true;');
+    has('return !!(p && p.flat);');
+    has('Le terrain est plat sous cet escalier : il est dessiné comme une dalle. Donnez du relief au terrain pour voir ses marches.');
+    has('The ground is flat under these steps: they are drawn as a slab. Give the ground some relief to see them.');
   });
 });
 
