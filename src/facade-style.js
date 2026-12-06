@@ -13,7 +13,7 @@
  *     windows (size, sill, how close they stand), whether it wears shutters and a surround, and its balconies
  *     (ERA_RULES). The region keeps the colours; without a known year, the facade above, as before.
  *     ⚠️ A STARTING TABLE from general knowledge of French housing, NOT a survey: to be corrected on
- *     screenshots, and by region later (Alsace is not the South at the same date). Timber framing is not part
+ *     screenshots; a region changes a period where street photos showed it (REGION_RULES). Timber framing is not part
  *     of it yet. PURE.
  */
 
@@ -64,8 +64,9 @@ export const PLAIN_SPACING = 2.6;
  *   - after 1975: wide windows, no shutters, no surround; a block of three levels or more has glazed balconies.
  */
 /**
- * Leaf shutters on a building as tall as this at most: 4, and 3 in the periods before 1915 (seen on street
- * photos of Lyon, Montpellier and Paris: a city block of that time has none; its blinds fold into the window).
+ * Leaf shutters on a building as tall as this at most: 4, and 3 from 1850 to 1914 (seen on street photos of
+ * Lyon, Montpellier and Paris: a city block of that time has none; its blinds fold into the window. The older
+ * houses of a small town keep theirs on four levels: seen at Pézenas and Uzès).
  */
 const SHUTTERS_UP_TO = 4, OLD_SHUTTERS_UP_TO = 3;
 /**
@@ -73,9 +74,18 @@ const SHUTTERS_UP_TO = 4, OLD_SHUTTERS_UP_TO = 3;
  * tall window of a building of before 1915 has its own ironwork, on a slab as shallow as a balcony may be.
  */
 const WINDOW_GUARD = Object.freeze({ kind: 'single', railing: 'bars', depth: 0.4 });
+/** A guard on a building of this many levels at least: a house of one floor has a plain window with a sill. */
+const GUARD_FROM = 3;
+/**
+ * WHAT A REGION CHANGES in a period: { window?, guard? (false: none) }. Alsace before 1850: seen on street
+ * photos of Eguisheim and Obernai, a low window on a sill, nearly square, and no ironwork in front of it.
+ */
+const REGION_RULES = Object.freeze({
+  alsace: { '1700-1849': { window: Object.freeze({ largeur: 1, hauteur: 1.25, y: 0.95 }), guard: false } },
+});
 export const ERA_RULES = Object.freeze({
-  'before-1700': { window: { largeur: 0.8, hauteur: 1.1, y: 1 }, spacing: 3.2, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, balconies: [] },
-  '1700-1849': { window: { largeur: 1, hauteur: 1.6, y: 0.8 }, spacing: 2.4, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, guard: WINDOW_GUARD, balconies: [] },
+  'before-1700': { window: { largeur: 0.8, hauteur: 1.1, y: 1 }, spacing: 3.2, shutters: true, surround: true, balconies: [] },
+  '1700-1849': { window: { largeur: 1, hauteur: 1.6, y: 0.8 }, spacing: 2.4, shutters: true, surround: true, guard: WINDOW_GUARD, balconies: [] },
   '1850-1914': { window: { largeur: 1.1, hauteur: 2, y: 0.5 }, spacing: 2.6, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, guard: WINDOW_GUARD, balconies: [
     { from: 5, kind: 'running', railing: 'bars', depth: 0.8, levels: 'noble' },
     { from: 3, kind: 'single', railing: 'bars', depth: 0.6, levels: 'first' }] },
@@ -117,7 +127,8 @@ function hash(seed){
 
 /**
  * The facade of one building: { shutters, shutterColour, surround, shopWindows, era, window, spacing, balcony,
- * guard } (`guard`: the ironwork every upper window of the street side has when it has no balcony, or null).
+ * guard } (`guard`: the ironwork every upper window of the street side has when it has no balcony, or null;
+ * `window` and `guard` are the period's, as its region changes them: REGION_RULES).
  * `type`: its OSM `building` value; `levels`: its number of levels; `lat`, `lon`: where it stands; `seed`: its
  * id (OSM or survey); `shop`: does it hold a shop (an OSM shop inside its footprint, or a commercial use);
  * `year`: the year it was built, when known. A DWELLING of a known era follows ERA_RULES (`era`; `balcony`: the
@@ -125,9 +136,10 @@ function hash(seed){
  * year, has the plain window and no balcony (`era`: null).
  */
 export function facadeStyleOf({ type = 'yes', levels = 1, lat = 46, lon = 2, seed = 0, shop = false, year = null } = {}){
-  const region = REGIONS[regionOf(lat, lon)];
+  const place = regionOf(lat, lon), region = REGIONS[place];
   const dwelling = DWELLINGS.includes(type);
   const era = dwelling ? eraOf(year) : null, rules = era ? ERA_RULES[era] : null;
+  const local = (era && REGION_RULES[place] && REGION_RULES[place][era]) || {};
   const shutters = !WITHOUT_SHUTTERS.includes(type) && levels <= ((rules && rules.shuttersUpTo) || SHUTTERS_UP_TO) && (!rules || rules.shutters);
   return {
     shutters,
@@ -135,9 +147,9 @@ export function facadeStyleOf({ type = 'yes', levels = 1, lat = 46, lon = 2, see
     surround: dwelling && (!rules || rules.surround) ? region.surround : null,
     shopWindows: !!shop,
     era,
-    window: rules ? rules.window : PLAIN_WINDOW,
+    window: rules ? local.window || rules.window : PLAIN_WINDOW,
     spacing: rules ? rules.spacing : PLAIN_SPACING,
     balcony: (rules && rules.balconies.find(r => levels >= r.from)) || null,
-    guard: (rules && rules.guard) || null,
+    guard: (rules && local.guard !== false && levels >= GUARD_FROM && rules.guard) || null,
   };
 }

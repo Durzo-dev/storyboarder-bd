@@ -69,9 +69,10 @@ describe('the facade of a dwelling, by its era', () => {
     assert.match(of(1930).shutterColour, /^#[0-9a-f]{6}$/);
     assert.equal(of(1800, 6, 'apartments').shutters, false);
   });
-  test('⚠️ before 1915, leaf shutters on three levels at most (street photos: no city block has any); after, four', () => {
+  test('⚠️ from 1850 to 1914, leaf shutters on three levels at most (street photos: no city block has any); four otherwise', () => {
     assert.deepEqual([1650, 1800, 1880].map(y => of(y, 3, 'apartments').shutters), [true, true, true]);
-    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 4, 'apartments').shutters), [false, false, false]);
+    // Seen at Pézenas and Uzès: the old houses of a small town, four levels high, wear theirs.
+    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 4, 'apartments').shutters), [true, true, false]);
     assert.deepEqual([1650, 1800, 1880].map(y => of(y, 5, 'apartments').shutters), [false, false, false]);
     assert.equal(of(1930, 4, 'apartments').shutters, true);
     assert.equal(of(1930, 5, 'apartments').shutters, false);
@@ -83,12 +84,30 @@ describe('the facade of a dwelling, by its era', () => {
     assert.equal(of(undefined, 5, 'apartments').guard, null);
     assert.equal(facadeStyleOf({ type: 'church', levels: 2, year: 1880 }).guard, null);
   });
+  test('⚠️ no guard on a house of one floor: from three levels on', () => {
+    assert.deepEqual([1, 2, 3, 4].map(n => !!of(1800, n, 'house').guard), [false, false, true, true]);
+    assert.deepEqual([2, 3].map(n => !!of(1880, n, 'house').guard), [false, true]);
+  });
+  test('⚠️ Alsace before 1850 (seen at Eguisheim and Obernai): a low window on a sill, and no guard however tall', () => {
+    const at = (year, levels, lat, lon) => facadeStyleOf({ type: 'house', levels, lat, lon, seed: 7, year });
+    const alsace = at(1800, 3, 48.04, 7.3), south = at(1800, 3, 43.46, 3.42);
+    assert.deepEqual(alsace.window, { largeur: 1, hauteur: 1.25, y: 0.95 });
+    assert.equal(alsace.guard, null);
+    assert.deepEqual(south.window, ERA_RULES['1700-1849'].window);
+    assert.ok(south.guard);
+    // The other periods of Alsace are the country's: a block of 1880 at Strasbourg has its guards.
+    assert.deepEqual(at(1880, 5, 48.58, 7.75).window, ERA_RULES['1850-1914'].window);
+    assert.ok(at(1880, 5, 48.58, 7.75).guard);
+    assert.deepEqual(at(1650, 3, 48.04, 7.3).window, ERA_RULES['before-1700'].window);
+    // Its window leaves room for two open leaves, as every period's does.
+    assert.ok(ERA_RULES['1700-1849'].spacing >= 2 * alsace.window.largeur + 0.4 - 1e-9);
+  });
   test('a surround until 1914, none after', () => {
     assert.deepEqual([1650, 1800, 1880, 1930, 1960, 2000].map(y => of(y).surround), ['#e3ddd0', '#e3ddd0', '#e3ddd0', null, null, null]);
   });
   test('the region keeps the colours: the same era in Alsace and in the South', () => {
-    const alsace = facadeStyleOf({ type: 'house', levels: 2, lat: 48.04, lon: 7.3, seed: 7, year: 1800 });
-    const south = facadeStyleOf({ type: 'house', levels: 2, lat: 43.6, lon: 3.88, seed: 7, year: 1800 });
+    const alsace = facadeStyleOf({ type: 'house', levels: 2, lat: 48.04, lon: 7.3, seed: 7, year: 1880 });
+    const south = facadeStyleOf({ type: 'house', levels: 2, lat: 43.6, lon: 3.88, seed: 7, year: 1880 });
     assert.equal(alsace.surround, '#b9877a');
     assert.equal(south.surround, '#e8dcc4');
     assert.notEqual(alsace.shutterColour, south.shutterColour);
