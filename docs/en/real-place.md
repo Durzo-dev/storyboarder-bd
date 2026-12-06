@@ -113,9 +113,9 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    region's colours (Alsace, the South, elsewhere) drawn by the building's id; and BY ERA (#477b) when the BDNB
    gives the year a dwelling was built: `eraOf(year)`, six periods (before 1700, 1700-1849, 1850-1914,
    1915-1945, 1946-1975, after 1975), each its window (size, sill), how close the windows stand, whether it
-   wears shutters and a surround, and its balconies by count of levels (`ERA_RULES`, `balconyAt`: the two
+   wears shutters (up to five levels before 1915, `shuttersUpTo`, four after) and a surround, and its balconies by count of levels (`ERA_RULES`, `balconyAt`: the two
    running balconies of a block of 1850-1914 with five levels or more, single ones on the first floor of a
-   smaller one, masonry ones one window in two from 1915, a running one on every floor from 1946, glazed ones
+   smaller one, masonry ones one window in two from 1915, balconies two windows wide with a bare window between them (`group`) on every floor from 1946, glazed ones
    after 1975), ⚠️ a starting table from general knowledge, not a survey; the region keeps the colours; a
    building that is not a dwelling, or whose year is unknown, keeps the facade above. In `generateOpenings`
    (osm-scene.js): a tall window is cut to leave `WINDOW_HEAD` under the ceiling; balconies hang on the street

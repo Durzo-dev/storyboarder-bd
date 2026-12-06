@@ -57,7 +57,8 @@ describe('the facade of a dwelling, by its era', () => {
   });
   test('the window and its spacing are the era\'s', () => {
     assert.deepEqual(of(1650).window, { largeur: 0.8, hauteur: 1.1, y: 1 });
-    assert.equal(of(1650).spacing, 3);
+    assert.deepEqual([1650, 1800, 1880, 1930, 1960, 2000].map(y => of(y).spacing), [3.2, 2.4, 2.6, 3, 3.4, 3.2]);
+    assert.equal(of(2000).window.largeur, 1.5);
     assert.deepEqual(of(1880).window, { largeur: 1.1, hauteur: 2, y: 0.5 });
     assert.deepEqual(of(1960).window, { largeur: 1.6, hauteur: 1.4, y: 0.9 });
     assert.equal(of(1960).era, '1946-1975');
@@ -67,6 +68,13 @@ describe('the facade of a dwelling, by its era', () => {
     assert.equal(of(1960).shutterColour, null);
     assert.match(of(1930).shutterColour, /^#[0-9a-f]{6}$/);
     assert.equal(of(1800, 6, 'apartments').shutters, false);
+  });
+  test('before 1915 the shutters go one level higher: five levels wear them, six do not; after, four at most', () => {
+    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 5, 'apartments').shutters), [true, true, true]);
+    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 6, 'apartments').shutters), [false, false, false]);
+    assert.equal(of(1930, 4, 'apartments').shutters, true);
+    assert.equal(of(1930, 5, 'apartments').shutters, false);
+    assert.equal(of(undefined, 5, 'apartments').shutters, false, 'no known era: the general rule');
   });
   test('a surround until 1914, none after', () => {
     assert.deepEqual([1650, 1800, 1880, 1930, 1960, 2000].map(y => of(y).surround), ['#e3ddd0', '#e3ddd0', '#e3ddd0', null, null, null]);
@@ -121,6 +129,12 @@ describe('where a balcony hangs', () => {
     assert.deepEqual([0, 1, 2].map(bay => !!balconyAt({ ...noble, levels: 'upper' }, 1, 4, bay)), [true, true, true]);
     assert.equal(balconyAt(null, 2, 6), null);
   });
+  test('group: balconies two windows wide, a bare window between them', () => {
+    const grouped = { ...noble, levels: 'upper', group: 2 };
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(bay => !!balconyAt(grouped, 1, 4, bay)), [true, true, false, true, true, false, true]);
+    assert.deepEqual(balconyAt(grouped, 1, 4, 0), { kind: 'running', railing: 'bars', depth: 0.8 }, 'the fields of the rule stay out of the opening');
+    assert.equal(balconyAt(grouped, 0, 4, 0), null);
+  });
 });
 
 describe('at the import (« Realistic »)', () => {
@@ -172,7 +186,7 @@ describe('at the import (« Realistic »)', () => {
     const balconies = balconiesOf(b);
     assert.equal(balconies.length, 2, 'one balcony a floor, from the first window to the last');
   });
-  test('the block of 1960: wide windows further apart, neither shutters nor surround, a running balcony on every upper floor', () => {
+  test('the block of 1960: wide windows further apart, neither shutters nor surround, balconies two windows wide on every upper floor', () => {
     const b = of(realistic, 2);
     assert.ok(windows(b).filter(o => !o.balcony).every(o => o.largeur === 1.6 && o.hauteur === 1.4 && o.y === 0.9));
     assert.ok(windows(b).every(o => !o.volets && !o.encadrement));
@@ -180,7 +194,10 @@ describe('at the import (« Realistic »)', () => {
     const hung = b.ouvertures.filter(o => o.balcony);
     assert.deepEqual([...new Set(hung.map(o => levelOf(b, o)))].sort(), [1, 2, 3]);
     assert.ok(hung.every(o => o.balcony === 'running' && o.balconyDepth === 1 && south(b, o)));
-    assert.equal(balconiesOf(b).length, 3);
+    // Five windows on the street side of each floor: two with a balcony, a bare one, two with a balcony.
+    const front = windows(b).filter(o => south(b, o) && levelOf(b, o) === 2).sort((p, q) => p.le - q.le);
+    assert.deepEqual(front.map(o => !!o.balcony), [true, true, false, true, true]);
+    assert.equal(balconiesOf(b).length, 6, 'two balconies a floor, never one over the whole facade');
   });
   test('a block of 1930 with four levels: masonry balconies, one window in two', () => {
     const t = translateOsm({ elements: [road, way(7, BOXES[2], { 'building:levels': '4' })] }, { centre, halfSize: 75, records: readBdnb([row('c', BOXES[2], 1930)], centre), detail: 'realistic' });

@@ -118,10 +118,10 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    commerce ou un café, couleurs de la région (Alsace, Sud, ailleurs) tirées par l'identifiant du bâtiment ; et
    SELON L'ÉPOQUE (#477b) quand la BDNB donne l'année de construction d'un logement : `eraOf(year)`, six
    périodes (avant 1700, 1700-1849, 1850-1914, 1915-1945, 1946-1975, après 1975), chacune sa fenêtre (taille,
-   allège), l'écart entre fenêtres, des volets ou non, un encadrement ou non, et ses balcons selon le nombre de
+   allège), l'écart entre fenêtres, des volets ou non (jusqu'à cinq niveaux avant 1915, `shuttersUpTo`, quatre ensuite), un encadrement ou non, et ses balcons selon le nombre de
    niveaux (`ERA_RULES`, `balconyAt` : les deux balcons filants d'un immeuble de 1850-1914 à cinq niveaux ou
    plus, des balcons individuels au premier étage d'un plus petit, des balcons maçonnés une fenêtre sur deux à
-   partir de 1915, un filant à chaque étage à partir de 1946, des balcons vitrés après 1975), ⚠️ un tableau de
+   partir de 1915, des balcons larges de deux fenêtres séparés par une fenêtre nue (`group`) à chaque étage à partir de 1946, des balcons vitrés après 1975), ⚠️ un tableau de
    départ tiré de connaissances générales, pas d'un relevé ; la région garde les couleurs ; un bâtiment qui
    n'est pas un logement, ou d'année inconnue, garde la façade ci-dessus. Dans `generateOpenings`
    (osm-scene.js) : une fenêtre haute est coupée pour laisser `WINDOW_HEAD` sous le plafond ; les balcons ne

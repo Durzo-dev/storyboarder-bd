@@ -48,32 +48,34 @@ export const PLAIN_SPACING = 2.6;
 /**
  * WHAT EACH PERIOD SHOWS (a dwelling's facade). `window`: its size and sill (m); `spacing`: a window every so
  * many metres of wall (with shutters, wide enough for two open leaves between two windows: seen, the shutters
- * of neighbours touching); `shutters`, `surround`: does it wear them (a tall block never wears shutters, whatever
- * its era); `balconies`: [{ from, kind, railing, depth, levels, alternate? }], the FIRST rule whose
+ * of neighbours touching); `shutters`, `surround`: does it wear them (a block of more than `shuttersUpTo` levels,
+ * 4 unless said, never wears shutters); `balconies`: [{ from, kind, railing, depth, levels, alternate?, group? }], the FIRST rule whose
  * `from` the building's count of levels reaches applies (the tallest first). `levels`: 'noble' (the second floor and the top
  * one, a Haussmann block's two running balconies), 'first' (the first floor), 'upper' (every floor above the
- * ground); `alternate`: one window in two.
+ * ground); `alternate`: one window in two; `group`: so many windows share a balcony, the next has none.
  *   - before 1700: small windows set far apart, shutters, stone surrounds, no balcony;
  *   - 1700-1849: taller windows, closer, shutters, surrounds, no balcony;
  *   - 1850-1914: tall French windows; a block of five levels or more has its two running balconies of
  *     ironwork, a house of three or four levels single ones on its first floor;
  *   - 1915-1945: wider windows, shutters, no surround; a block of four levels or more has masonry balconies,
  *     one window in two;
- *   - 1946-1975: wide windows, no shutters (roller blinds), no surround; a block of four levels or more has a
- *     running balcony on every floor;
- *   - after 1975: plain windows, no shutters, no surround; a block of three levels or more has glazed balconies.
+ *   - 1946-1975: wide windows far apart, no shutters (roller blinds), no surround; a block of four levels or
+ *     more has balconies two windows wide on every floor;
+ *   - after 1975: wide windows, no shutters, no surround; a block of three levels or more has glazed balconies.
  */
+/** Shutters on a block as tall as this in the periods before 1915 (persiennes on a five-level block), 4 elsewhere. */
+const SHUTTERS_UP_TO = 4, OLD_SHUTTERS_UP_TO = 5;
 export const ERA_RULES = Object.freeze({
-  'before-1700': { window: { largeur: 0.8, hauteur: 1.1, y: 1 }, spacing: 3, shutters: true, surround: true, balconies: [] },
-  '1700-1849': { window: { largeur: 1, hauteur: 1.6, y: 0.8 }, spacing: 2.4, shutters: true, surround: true, balconies: [] },
-  '1850-1914': { window: { largeur: 1.1, hauteur: 2, y: 0.5 }, spacing: 2.6, shutters: true, surround: true, balconies: [
+  'before-1700': { window: { largeur: 0.8, hauteur: 1.1, y: 1 }, spacing: 3.2, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, balconies: [] },
+  '1700-1849': { window: { largeur: 1, hauteur: 1.6, y: 0.8 }, spacing: 2.4, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, balconies: [] },
+  '1850-1914': { window: { largeur: 1.1, hauteur: 2, y: 0.5 }, spacing: 2.6, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, balconies: [
     { from: 5, kind: 'running', railing: 'bars', depth: 0.8, levels: 'noble' },
     { from: 3, kind: 'single', railing: 'bars', depth: 0.6, levels: 'first' }] },
-  '1915-1945': { window: { largeur: 1.2, hauteur: 1.5, y: 0.9 }, spacing: 2.8, shutters: true, surround: false, balconies: [
+  '1915-1945': { window: { largeur: 1.2, hauteur: 1.5, y: 0.9 }, spacing: 3, shutters: true, surround: false, balconies: [
     { from: 4, kind: 'single', railing: 'wall', depth: 0.8, levels: 'upper', alternate: true }] },
-  '1946-1975': { window: { largeur: 1.6, hauteur: 1.4, y: 0.9 }, spacing: 3, shutters: false, surround: false, balconies: [
-    { from: 4, kind: 'running', railing: 'bars', depth: 1, levels: 'upper' }] },
-  'after-1975': { window: { largeur: 1.2, hauteur: 1.35, y: 0.9 }, spacing: 2.8, shutters: false, surround: false, balconies: [
+  '1946-1975': { window: { largeur: 1.6, hauteur: 1.4, y: 0.9 }, spacing: 3.4, shutters: false, surround: false, balconies: [
+    { from: 4, kind: 'running', railing: 'bars', depth: 1, levels: 'upper', group: 2 }] },
+  'after-1975': { window: { largeur: 1.5, hauteur: 1.35, y: 0.9 }, spacing: 3.2, shutters: false, surround: false, balconies: [
     { from: 3, kind: 'single', railing: 'glass', depth: 1.2, levels: 'upper', alternate: true }] },
 });
 
@@ -86,6 +88,8 @@ export function balconyAt(balcony, level, count, bay = 0){
   if (!balcony || level < 1 || level >= count) return null;
   const on = balcony.levels === 'noble' ? level === 2 || level === count - 1 : balcony.levels === 'first' ? level === 1 : true;
   if (!on || (balcony.alternate && bay % 2 === 1)) return null;
+  // In groups: `group` windows share a balcony, the next one has none (it cuts the run: balconies.js).
+  if (balcony.group > 0 && bay % (balcony.group + 1) === balcony.group) return null;
   return { kind: balcony.kind, railing: balcony.railing, depth: balcony.depth };
 }
 
@@ -115,7 +119,7 @@ export function facadeStyleOf({ type = 'yes', levels = 1, lat = 46, lon = 2, see
   const region = REGIONS[regionOf(lat, lon)];
   const dwelling = DWELLINGS.includes(type);
   const era = dwelling ? eraOf(year) : null, rules = era ? ERA_RULES[era] : null;
-  const shutters = !WITHOUT_SHUTTERS.includes(type) && levels <= 4 && (!rules || rules.shutters);
+  const shutters = !WITHOUT_SHUTTERS.includes(type) && levels <= ((rules && rules.shuttersUpTo) || SHUTTERS_UP_TO) && (!rules || rules.shutters);
   return {
     shutters,
     shutterColour: shutters ? region.shutters[hash(seed) % region.shutters.length] : null,
