@@ -778,7 +778,7 @@ function reglagesDuChoisi(obj){
   const steep = tooSteepStairs(obj);
   if (steep) {
     const hint = document.createElement('p');
-    hint.className = 'empty-hint';
+    hint.className = 'empty-hint avertissement';
     hint.dataset.role = 'stairsTooSteep';
     hint.textContent = tr(`Too steep for steps (${steep.degrees}°, steps ${steep.goingCm} cm deep): draw it longer, or across the slope.`,
       `Pente trop forte pour un escalier (${steep.degrees}°, marches de ${steep.goingCm} cm de profondeur) : allongez-le ou tracez-le en biais.`);

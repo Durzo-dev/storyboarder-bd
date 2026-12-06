@@ -1348,6 +1348,13 @@ function appliquerLHabillage(trim, toutLeBatiment, balcon = null){
  * (windows and doors), the shutters (none, open, closed) and their colour (windows), then « Apply » to the
  * level or to the whole building. Null for an opening that takes none (a bay, a passage).
  */
+/** A colour bar with its name before it (« Colour »): a bare bar under a choice did not say what it was (seen). */
+function nommee(barre){
+  const l = document.createElement('label'); l.className = 'batiment-champ batiment-champ-couleur';
+  const t = document.createElement('span'); t.textContent = tr('Colour', 'Couleur');
+  l.append(t, barre);
+  return l;
+}
 function sectionHabillage(v, changer, appliquer){
   if (!takesSurround(v.type) && !takesShutters(v.type) && !takesBalcony(v.type)) return null;
   const trim = trimOf(v);
@@ -1358,7 +1365,7 @@ function sectionHabillage(v, changer, appliquer){
     c.disabled = !actif; c.dataset.cle = quoi;
     // The colour is written when the picker closes: one undo step for one choice.
     c.addEventListener('change', () => ecrire({ [quoi]: c.value }));
-    return c;
+    return nommee(c);
   };
   const contenu = [];
   if (takesSurround(v.type)) {
@@ -1420,7 +1427,7 @@ function sectionHabillage(v, changer, appliquer){
       c.type = 'color'; c.className = 'batiment-revetement-couleur'; c.value = balcon.colour; c.dataset.cle = 'railingColour';
       c.title = tr('Colour of the railing', 'Couleur du garde-corps'); c.setAttribute('aria-label', c.title);
       c.addEventListener('change', () => poser({ colour: c.value }));
-      contenu.push(c);
+      contenu.push(nommee(c));
     }
   }
   if (appliquer) {

@@ -683,6 +683,8 @@ main{ flex:1; display:flex; flex-direction:column; min-width:0; position:relativ
 .right-panel h2,
 .persona-editor-panel h2{ font-family:'Inter',sans-serif; font-size:var(--texte-capitales); font-weight:600; color:var(--ink-soft); margin:0 0 10px; text-transform:uppercase; letter-spacing:.05em; }
 .empty-hint{ font-size:var(--texte-libelle); line-height:1.5; color:var(--ink-soft); font-style:normal; margin:4px 0; }
+/* A hint that warns (a flight of steps too steep to be walked): the warning's colour, not the hint's grey. */
+.empty-hint.avertissement{ color:var(--warn); }
 /* #460h : UN SEUL ÉTAT VIDE (« Aucune Scène pour l'instant », « Aucune pièce : fermez un contour de
    murs »…). Il n'avait pas de règle de base : quatre variantes (sépia dans le panneau droit, gris et
    décalé dans les Images, italique dans l'éditeur de bâtiment, rien du tout dans les Scènes). */
@@ -3013,6 +3015,8 @@ input[type="color"].selecteur-couleur-actif{ outline:2px solid var(--accent); ou
 .batiment-meuble-icone .icone{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 /* Un champ de l'éditeur de bâtiment éteint (l'élévation d'un élément collé au sol) : grisé. */
 .batiment-champ input:disabled{ opacity:.45; cursor:not-allowed; }
+/* A colour bar named on its line (« Colour » then the bar): the bar takes what the name leaves. */
+.batiment-champ-couleur .batiment-revetement-couleur{ flex:1 1 auto; width:auto; min-width:0; margin-top:0; }
 /* L'orientation d'un élément : les axes du repère se cliquent ; les angles se saisissent, l'actif surligné. */
 .batiment-meuble-repere [data-axe]{ cursor:pointer; }
 .batiment-meuble-angles label{ display:flex; flex-direction:column; align-items:center; gap:3px; }
