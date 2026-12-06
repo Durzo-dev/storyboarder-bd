@@ -63,12 +63,20 @@ export const PLAIN_SPACING = 2.6;
  *     more has balconies two windows wide on every floor;
  *   - after 1975: wide windows, no shutters, no surround; a block of three levels or more has glazed balconies.
  */
-/** Shutters on a block as tall as this in the periods before 1915 (persiennes on a five-level block), 4 elsewhere. */
-const SHUTTERS_UP_TO = 4, OLD_SHUTTERS_UP_TO = 5;
+/**
+ * Leaf shutters on a building as tall as this at most: 4, and 3 in the periods before 1915 (seen on street
+ * photos of Lyon, Montpellier and Paris: a city block of that time has none; its blinds fold into the window).
+ */
+const SHUTTERS_UP_TO = 4, OLD_SHUTTERS_UP_TO = 3;
+/**
+ * The guard of a French window (a « balconnet »): seen on street photos of Lyon, Montpellier and Paris, every
+ * tall window of a building of before 1915 has its own ironwork, on a slab as shallow as a balcony may be.
+ */
+const WINDOW_GUARD = Object.freeze({ kind: 'single', railing: 'bars', depth: 0.4 });
 export const ERA_RULES = Object.freeze({
   'before-1700': { window: { largeur: 0.8, hauteur: 1.1, y: 1 }, spacing: 3.2, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, balconies: [] },
-  '1700-1849': { window: { largeur: 1, hauteur: 1.6, y: 0.8 }, spacing: 2.4, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, balconies: [] },
-  '1850-1914': { window: { largeur: 1.1, hauteur: 2, y: 0.5 }, spacing: 2.6, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, balconies: [
+  '1700-1849': { window: { largeur: 1, hauteur: 1.6, y: 0.8 }, spacing: 2.4, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, guard: WINDOW_GUARD, balconies: [] },
+  '1850-1914': { window: { largeur: 1.1, hauteur: 2, y: 0.5 }, spacing: 2.6, shutters: true, shuttersUpTo: OLD_SHUTTERS_UP_TO, surround: true, guard: WINDOW_GUARD, balconies: [
     { from: 5, kind: 'running', railing: 'bars', depth: 0.8, levels: 'noble' },
     { from: 3, kind: 'single', railing: 'bars', depth: 0.6, levels: 'first' }] },
   '1915-1945': { window: { largeur: 1.2, hauteur: 1.5, y: 0.9 }, spacing: 3, shutters: true, surround: false, balconies: [
@@ -108,7 +116,8 @@ function hash(seed){
 }
 
 /**
- * The facade of one building: { shutters, shutterColour, surround, shopWindows, era, window, spacing, balcony }.
+ * The facade of one building: { shutters, shutterColour, surround, shopWindows, era, window, spacing, balcony,
+ * guard } (`guard`: the ironwork every upper window of the street side has when it has no balcony, or null).
  * `type`: its OSM `building` value; `levels`: its number of levels; `lat`, `lon`: where it stands; `seed`: its
  * id (OSM or survey); `shop`: does it hold a shop (an OSM shop inside its footprint, or a commercial use);
  * `year`: the year it was built, when known. A DWELLING of a known era follows ERA_RULES (`era`; `balcony`: the
@@ -129,5 +138,6 @@ export function facadeStyleOf({ type = 'yes', levels = 1, lat = 46, lon = 2, see
     window: rules ? rules.window : PLAIN_WINDOW,
     spacing: rules ? rules.spacing : PLAIN_SPACING,
     balcony: (rules && rules.balconies.find(r => levels >= r.from)) || null,
+    guard: (rules && rules.guard) || null,
   };
 }

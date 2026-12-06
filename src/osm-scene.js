@@ -562,7 +562,8 @@ function generateOpenings(b, doors, style = null){
       if (shopFront) ajouterOuverture(b, wall.id, le, { type: 'baie', largeur: 1.8, hauteur: 2.2, y: 0, coulissant: false, battants: 1 });
       else {
         const window = { type: 'fenetre', ...fitted, ...details('fenetre') };
-        const on = balconyAt(balcony, level, levels.length, i);
+        // No balcony there: the era's window guard, on the same side and never on the ground floor.
+        const on = balconyAt(balcony, level, levels.length, i) || (style && style.guard && level >= 1 && onStreet(wall) ? style.guard : null);
         ajouterOuverture(b, wall.id, le, on ? { ...window, ...withBalcony(window, { ...on, colour: RAILING_COLOURS[on.railing] }) } : window);
       }
     }

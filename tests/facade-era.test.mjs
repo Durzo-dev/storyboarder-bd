@@ -69,12 +69,19 @@ describe('the facade of a dwelling, by its era', () => {
     assert.match(of(1930).shutterColour, /^#[0-9a-f]{6}$/);
     assert.equal(of(1800, 6, 'apartments').shutters, false);
   });
-  test('before 1915 the shutters go one level higher: five levels wear them, six do not; after, four at most', () => {
-    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 5, 'apartments').shutters), [true, true, true]);
-    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 6, 'apartments').shutters), [false, false, false]);
+  test('⚠️ before 1915, leaf shutters on three levels at most (street photos: no city block has any); after, four', () => {
+    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 3, 'apartments').shutters), [true, true, true]);
+    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 4, 'apartments').shutters), [false, false, false]);
+    assert.deepEqual([1650, 1800, 1880].map(y => of(y, 5, 'apartments').shutters), [false, false, false]);
     assert.equal(of(1930, 4, 'apartments').shutters, true);
     assert.equal(of(1930, 5, 'apartments').shutters, false);
     assert.equal(of(undefined, 5, 'apartments').shutters, false, 'no known era: the general rule');
+  });
+  test('a guard of ironwork at the windows of 1700 to 1914, as shallow as a balcony may be; none before nor after', () => {
+    const guard = { kind: 'single', railing: 'bars', depth: 0.4 };
+    assert.deepEqual([1650, 1800, 1880, 1930, 1960, 2000].map(y => of(y, 5, 'apartments').guard), [null, guard, guard, null, null, null]);
+    assert.equal(of(undefined, 5, 'apartments').guard, null);
+    assert.equal(facadeStyleOf({ type: 'church', levels: 2, year: 1880 }).guard, null);
   });
   test('a surround until 1914, none after', () => {
     assert.deepEqual([1650, 1800, 1880, 1930, 1960, 2000].map(y => of(y).surround), ['#e3ddd0', '#e3ddd0', '#e3ddd0', null, null, null]);
@@ -160,7 +167,7 @@ describe('at the import (« Realistic »)', () => {
   test('the block of 1880: tall French windows, surrounds, no shutters (six levels)', () => {
     const b = of(realistic, 1), old = of(plain, 1);
     const plainOnes = windows(b).filter(o => !o.balcony);
-    assert.ok(plainOnes.length > 50);
+    assert.ok(plainOnes.length > 40);
     assert.ok(plainOnes.every(o => o.largeur === 1.1 && o.y === 0.5), 'the era\'s window');
     assert.equal(windows(b).length, windows(old).length, 'as far apart as the plain ones');
     assert.ok(windows(b).every(o => o.encadrement && !o.volets));
@@ -177,14 +184,25 @@ describe('at the import (« Realistic »)', () => {
   });
   test('its two running balconies: second floor and top floor, on the STREET side only, of ironwork', () => {
     const b = of(realistic, 1);
-    const hung = b.ouvertures.filter(o => o.balcony);
+    const hung = b.ouvertures.filter(o => o.balcony === 'running');
     assert.ok(hung.length >= 8, `${hung.length}`);
     assert.ok(hung.every(o => o.balcony === 'running' && o.railing === 'bars' && o.balconyDepth === 0.8 && o.railingColour === RAILING_COLOURS.bars));
     assert.deepEqual([...new Set(hung.map(o => levelOf(b, o)))].sort(), [2, 5]);
     assert.ok(hung.every(o => south(b, o)), 'the side of the street');
     assert.ok(hung.every(o => o.y === 0 && o.hauteur === 2.5), 'the window behind goes down to the floor, its head kept');
     const balconies = balconiesOf(b);
-    assert.equal(balconies.length, 2, 'one balcony a floor, from the first window to the last');
+    assert.equal(balconies.filter(q => q.depth === 0.8).length, 2, 'one balcony a floor, from the first window to the last');
+  });
+  test('⚠️ its other upper windows of the street side each have their guard; none on the ground floor nor at the back', () => {
+    const b = of(realistic, 1);
+    const guards = b.ouvertures.filter(o => o.balcony === 'single');
+    assert.deepEqual([...new Set(guards.map(o => levelOf(b, o)))].sort(), [1, 3, 4]);
+    assert.ok(guards.every(o => south(b, o) && o.balconyDepth === 0.4 && o.railing === 'bars' && o.y === 0));
+    const front = windows(b).filter(o => south(b, o) && levelOf(b, o) >= 1);
+    assert.ok(front.length > 20 && front.every(o => o.balcony), 'every upper window of the street side');
+    assert.ok(windows(b).filter(o => !south(b, o)).every(o => !o.balcony));
+    // The block of 1960 has none: its era has no guard.
+    assert.ok(of(realistic, 2).ouvertures.every(o => o.balcony !== 'single'));
   });
   test('the block of 1960: wide windows further apart, neither shutters nor surround, balconies two windows wide on every upper floor', () => {
     const b = of(realistic, 2);
