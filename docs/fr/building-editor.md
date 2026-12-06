@@ -97,7 +97,7 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
   à un angle sortant l'un des deux continue de sa profondeur et le ferme, l'autre s'arrête, ouvert ; à un angle
   rentrant l'un s'arrête avant : deux dalles ne partagent jamais le même endroit). Jamais au rez-de-chaussée ni
   sur un mur entre deux pièces (`balconyAllowed` ; dans le formulaire les choix sont grisés, la raison en
-  infobulle). L'ouverture derrière un balcon descend au sol (`withBalcony` : `y: 0`, son haut gardé).
+  infobulle). L'ouverture derrière un balcon descend au sol (`withBalcony` : `y: 0`, son haut gardé) et remonte à son allège d'avant (`sillBefore`) quand on retire le balcon.
   « Appliquer » prend le balcon avec l'habillage (`applyBalcony`) et épargne le rez-de-chaussée. Dessinés par
   `construireBalcons` (batiment-3d.js) d'après `balconyBoxes` (une dalle de 15 cm dont le dessus est le sol, un
   garde-corps de 1 m le long du devant et des bouts fermés : deux lisses et un barreau tous les 11 cm au plus, ou

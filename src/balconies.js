@@ -12,7 +12,8 @@
  *     corners.
  *
  * Never on the ground floor, nor on a wall between two rooms. The opening behind a balcony goes down to the
- * floor (a French window): `withBalcony` gives the fields that make it so.
+ * floor (a French window): `withBalcony` gives the fields that make it so, and keeps the sill it had in
+ * `sillBefore` (m): the balcony taken off, the opening goes back up to it (asked).
  *
  * The decisions are here (which balconies a building has, from where to where, the boxes of their slabs and
  * railings); batiment-3d.js makes the meshes.
@@ -33,6 +34,8 @@ export const BALCONY = Object.freeze({ depth: 0.9, depthMin: 0.4, depthMax: 3, s
   barGap: 0.11, bar: 0.02, rail: 0.04, parapet: 0.1 });
 /** The colours of a railing that names none: dark iron; a parapet, a pale render. */
 export const RAILING_COLOURS = Object.freeze({ bars: '#2b2b2e', wall: '#e6dccb', glass: '#2b2b2e' });
+/** The least height (m) an opening must keep when it goes back up to its former sill. */
+const OPENING_LEFT = 0.2;
 /** The openings that may have a balcony. */
 const WITH_BALCONY = ['fenetre', 'porte', 'baie'];
 export const takesBalcony = (type) => WITH_BALCONY.includes(type);
@@ -81,7 +84,15 @@ export function balconyAllowed(batiment, o, level = null){
  */
 export function withBalcony(o, balcony){
   const fields = balconyFields(balcony, o.type);
-  if (fields.balcony && o.y > 0) { fields.y = 0; fields.hauteur = Math.round((o.y + o.hauteur) * 1000) / 1000; }
+  const mm = (v) => Math.round(v * 1000) / 1000;
+  if (fields.balcony && o.y > 0) { fields.sillBefore = o.y; fields.y = 0; fields.hauteur = mm(o.y + o.hauteur); }
+  else if (fields.balcony === false && o.sillBefore > 0) {
+    // The balcony taken off: the opening goes back UP to the sill it had, its top kept where it is now. Not when
+    // it was moved off the floor meanwhile (it is the user's own), nor when nothing of it would be left.
+    const height = mm(o.y + o.hauteur - o.sillBefore);
+    if (!(o.y > 0) && height >= OPENING_LEFT) { fields.y = o.sillBefore; fields.hauteur = height; }
+    fields.sillBefore = undefined;
+  }
   return fields;
 }
 

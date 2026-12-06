@@ -93,7 +93,7 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   (`joinCorners`: at an outer corner one of the two goes on by its depth and closes it, the other stops, open; at
   an inner corner one stops short: no two slabs share a spot). Never on the ground floor nor on a wall between
   two rooms (`balconyAllowed`; in the form the choices are greyed, the reason in their tooltip). The opening
-  behind a balcony goes down to the floor (`withBalcony`: `y: 0`, its top kept). « Apply » takes the balcony
+  behind a balcony goes down to the floor (`withBalcony`: `y: 0`, its top kept) and goes back up to the sill it had (`sillBefore`) when the balcony is taken off. « Apply » takes the balcony
   with the trim (`applyBalcony`) and spares the ground floor. Drawn by `construireBalcons` (batiment-3d.js) from
   `balconyBoxes` (a slab 15 cm thick whose top is the floor, a railing 1 m high along the front and the closed
   ends: two rails and a bar every 11 cm at most, or a parapet, or panes under a rail), ⚠️ ONE MESH PER MATTER FOR

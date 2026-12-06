@@ -122,14 +122,47 @@ describe('a balcony belongs to an opening', () => {
     assert.throws(() => balconyFields({ ...BARS, kind: 'loggia' }, 'fenetre'), /unknown kind/);
     assert.throws(() => balconyFields({ ...BARS, railing: 'rope' }, 'fenetre'), /unknown railing/);
   });
-  test('⚠️ the opening behind a balcony goes down to the floor, its top kept; taking the balcony off leaves it there', () => {
+  test('⚠️ the opening behind a balcony goes down to the floor, its top kept, and remembers the sill it had', () => {
     const o = { type: 'fenetre', y: 0.9, hauteur: 1.4, largeur: 1.1 };
     const f = withBalcony(o, BARS);
-    assert.deepEqual([f.y, f.hauteur], [0, 2.3]);
+    assert.deepEqual([f.y, f.hauteur, f.sillBefore], [0, 2.3, 0.9]);
     const door = withBalcony({ type: 'porte', y: 0, hauteur: 2.05 }, BARS);
-    assert.ok(!('y' in door) && !('hauteur' in door), 'already on the floor');
-    const off = withBalcony({ ...o, ...f }, { ...BARS, kind: 'none' });
-    assert.ok(!('y' in off));
+    assert.ok(!('y' in door) && !('hauteur' in door) && !('sillBefore' in door), 'already on the floor: nothing to remember');
+    // From one kind to the other, the sill remembered is not written over (the opening is on the floor by then).
+    assert.ok(!('sillBefore' in withBalcony({ ...o, ...f }, { ...BARS, kind: 'single' })));
+  });
+  test('the balcony taken off, the opening goes back UP to the sill it had, its top kept where it is now (asked)', () => {
+    const o = { type: 'fenetre', y: 0.9, hauteur: 1.4, largeur: 1.1 };
+    const on = { ...o, ...withBalcony(o, BARS) };
+    const off = withBalcony(on, { ...BARS, kind: 'none' });
+    assert.deepEqual([off.balcony, off.y, off.hauteur, off.sillBefore], [false, 0.9, 1.4, undefined]);
+    // Made taller meanwhile: its top stays where the user put it.
+    assert.deepEqual([0.9, 1.6], (({ y, hauteur }) => [y, hauteur])(withBalcony({ ...on, hauteur: 2.5 }, { ...BARS, kind: 'none' })));
+    // Moved off the floor by hand meanwhile: it is the user's own, left alone, the memory dropped.
+    const moved = withBalcony({ ...on, y: 0.3 }, { ...BARS, kind: 'none' });
+    assert.ok(!('y' in moved) && !('hauteur' in moved) && 'sillBefore' in moved && moved.sillBefore === undefined);
+    // Made so low that nothing of it would be left above its former sill: left alone.
+    const low = withBalcony({ ...on, hauteur: 1 }, { ...BARS, kind: 'none' });
+    assert.ok(!('y' in low) && !('hauteur' in low));
+    // One that never had a balcony, or was on the floor before it: nothing to go back to.
+    assert.ok(!('y' in withBalcony(o, { ...BARS, kind: 'none' })) && !('sillBefore' in withBalcony(o, { ...BARS, kind: 'none' })));
+    assert.ok(!('y' in withBalcony({ type: 'porte', y: 0, hauteur: 2.05, balcony: 'single' }, { ...BARS, kind: 'none' })));
+  });
+  test('in a building: on then off as the form writes it, then by « Apply »; read again in between, it still goes back up', () => {
+    const { b, byLevel, set } = block(2);
+    const o = byLevel[1].south[0], before = [o.y, o.hauteur];
+    assert.ok(before[0] > 0);
+    set(o, BARS);
+    assert.deepEqual([o.y, o.sillBefore], [0, before[0]]);
+    const { batiment } = normaliserBatiment(JSON.parse(JSON.stringify(b)), fr);
+    const again = batiment.ouvertures.find(x => x.id === o.id);
+    assert.ok(modifierOuverture(batiment, again.id, withBalcony(again, { ...BARS, kind: 'none' })).ok);
+    assert.deepEqual([again.y, again.hauteur, again.sillBefore, 'sillBefore' in JSON.parse(JSON.stringify(again))], [...before, undefined, false]);
+    // « Apply » with no balcony takes them all off the level: each goes back up.
+    for (const x of byLevel[1].south) set(x, BARS);
+    assert.ok(applyBalcony(b, { ...BARS, kind: 'none' }, byLevel[1].id) >= 4);
+    assert.ok(byLevel[1].south.every(x => x.y === before[0] && x.hauteur === before[1] && !x.balcony));
+    assert.equal(balconiesOf(b).length, 0);
   });
   test('the building read again keeps its balconies', () => {
     const { b, byLevel, set } = block(2);

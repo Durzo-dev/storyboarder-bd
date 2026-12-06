@@ -1,7 +1,8 @@
 // Covers the balconies in the real application's building editor, on a fictitious two-level house, by real
 // clicks: upstairs (the plan's own level control), a window chosen on the plan takes a balcony of its own, three
 // neighbours « Filant » share one, and that ONE balcony's railing and depth are set from ANY of its windows
-// (the form of another one then shows the same); on the ground floor a balcony is refused.
+// (the form of another one then shows the same); a window whose balcony is taken off goes back up to the size it
+// had; on the ground floor a balcony is refused.
 // Excludes: how a balcony looks (screenshots, APP_SHOTS_DIR) and its geometry (tests/balconies.test.mjs).
 // Run with `npm run test:app`.
 
@@ -18,6 +19,8 @@ const form = () => page.locator('#batimentFormOuverture');
 const WINDOWS = [[452, 826], [874, 826], [1108, 826]];
 const choose = async (i) => { await page.mouse.click(...WINDOWS[i]); await settle(page, 700); };
 const active = (group) => form().locator(`button[data-valeur^="${group}:"].actif`).evaluateAll(bs => bs.map(b => b.dataset.valeur));
+// The chosen opening's width, height and sill (cm), as its form shows them.
+const sizes = () => form().locator('.batiment-sous-section').nth(1).locator('input').evaluateAll(is => is.map(i => i.value));
 const shot = async (name) => {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
@@ -81,8 +84,7 @@ test('upstairs, a window chosen takes a balcony of its own: it goes down to the 
   assert.deepEqual(await active('railing'), ['railing:bars']);
   assert.equal(await form().locator('input[data-cle="balconyDepth"]').inputValue(), '90');
   // The opening behind a balcony goes down to the floor: 130 cm high at 90 cm becomes 220 cm at 0.
-  const sizes = await form().locator('.batiment-sous-section').nth(1).locator('input').evaluateAll(is => is.map(i => i.value));
-  assert.deepEqual(sizes, ['100', '220', '0']);
+  assert.deepEqual(await sizes(), ['100', '220', '0']);
   await shot('balcony-1-single.png');
 });
 
@@ -122,6 +124,8 @@ test('the middle one back to « Aucun » cuts the balcony in two: the others kee
   await choose(1);
   await form().locator('button[data-valeur="kind:none"]').click();
   await settle(page, 800);
+  // Its balcony taken off, the middle window goes back up to the size it had: 130 cm high at 90 cm.
+  assert.deepEqual(await sizes(), ['100', '130', '90']);
   await choose(0);
   await form().locator('button[data-valeur="railing:wall"]').click();
   await settle(page, 800);
