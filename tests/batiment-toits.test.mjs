@@ -12,7 +12,7 @@ import { ajouterRectangle } from '../src/batiment-trace.js';
 import { ajouterEtage, hauteurDesMursDuNiveau } from '../src/batiment-niveaux.js';
 import { actualiserPieces } from '../src/batiment-pieces.js';
 import { encombrementDuBatiment } from '../src/batiment-element.js';
-import { construireBatiment3D, materiauxBatiment3D } from '../src/batiment-3d.js';
+import { construireBatiment3D, ROOF_CLEARANCE, materiauxBatiment3D } from '../src/batiment-3d.js';
 
 const fr = (en, f) => f;
 const proche = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
@@ -127,7 +127,8 @@ describe('sur un bâtiment', () => {
     fixerToit(b, 'n0', { type: 'deux-pans', pente: 40, debord: 0.3 });
     const g = construireBatiment3D(T, b, materiauxBatiment3D(T));
     const boite = new T.Box3().setFromObject(g);
-    proche(boite.max.y, encombrementDuBatiment(b).hauteur, 1e-4);
+    // The pitched roof is drawn a hair above its own plane (off the walls' top edge): ROOF_CLEARANCE.
+    proche(boite.max.y, encombrementDuBatiment(b).hauteur + ROOF_CLEARANCE, 1e-4);
     const coupe = construireBatiment3D(T, b, materiauxBatiment3D(T), { jusquA: 'n0' });
     assert.ok(new T.Box3().setFromObject(coupe).max.y < boite.max.y, 'la coupe ouvre aussi le toit');
   });

@@ -51,10 +51,10 @@ test('its window is the same whichever point its outline starts by', () => {
   for (const f of all) assert.deepEqual([f && +f.x.toFixed(6), f && f.y, f && f.z], [+all[3].x.toFixed(6), all[3].y, all[3].z]);
   assert.ok(all[0].x < 5, `toward the high side: ${all[0].x}`);
 });
-test('⚠️ no wall of a building is drawn in streaks: every face of 2 m² and more has its texture at its real size', async () => {
+test('⚠️ no wall of a building is drawn in streaks: every face has its texture at its real size, the edge of a slab too', async () => {
   await import('./helpers/dom-stub.mjs');
   const THREE = await import('../node_modules/three/build/three.module.js');
-  const { construireBatiment3D, materiauxBatiment3D } = await import('../src/batiment-3d.js');
+  const { construireBatiment3D, materiauxBatiment3D, ROOF_CLEARANCE } = await import('../src/batiment-3d.js');
   const { creerBatiment } = await import('../src/batiment.js');
   const { ajouterMur } = await import('../src/batiment-trace.js');
   const { ajouterEtage } = await import('../src/batiment-niveaux.js');
@@ -67,23 +67,28 @@ test('⚠️ no wall of a building is drawn in streaks: every face of 2 m² and 
   for (const n of b.niveaux) { pts.forEach((p, i) => ajouterMur(b, n.id, p, pts[(i + 1) % pts.length], 0.2)); actualiserPieces(b, n.id, fr); }
   const top = b.niveaux.reduce((p, q) => (q.elevation > p.elevation ? q : p));
   top.toit = { type: 'deux-pans', pente: 45, debord: 0.4, sens: 1, bordure: 'aucune' };
-  let faces = 0, streaks = 0;
+  let faces = 0, streaks = 0, roofs = 0;
   construireBatiment3D(THREE, b, materiauxBatiment3D(THREE)).traverse(m => {
     if (!m.isMesh || !m.geometry.attributes.uv) return;
+    if (m.userData.pitchedRoof) { roofs++; assert.equal(m.position.y, ROOF_CLEARANCE); }
     const p = m.geometry.attributes.position, uv = m.geometry.attributes.uv, ix = m.geometry.index;
     for (let i = 0; i < (ix ? ix.count : p.count); i += 3) {
       const at = (k) => (ix ? ix.getX(i + k) : i + k);
       const P = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, at(k)));
       const U = [0, 1, 2].map(k => new THREE.Vector2().fromBufferAttribute(uv, at(k)));
       const area = new THREE.Vector3().crossVectors(P[1].clone().sub(P[0]), P[2].clone().sub(P[0])).length() / 2;
-      // Under 2 m²: the 20 cm edge of a slab, laid by the extrusion's own rule (askew on a slanted side).
-      if (area < 2) continue;
+      // Slivers aside (a triangulation's needle).
+      if (area < 0.005) continue;
       faces++;
       const drawn = Math.abs((U[1].x - U[0].x) * (U[2].y - U[0].y) - (U[2].x - U[0].x) * (U[1].y - U[0].y)) / 2;
       if (Math.abs(drawn / area - 1) > 0.05) streaks++;
     }
   });
-  // Real values: 132 faces of 2 m² and more, none stretched (4 were, of a gable 6.6 m high: 40 m² in streaks).
-  assert.ok(faces > 100, `${faces} faces`);
+  // Real values: none stretched (4 were, of a gable 6.6 m high: 40 m² in streaks; and the edges of the slabs on
+  // every side that runs askew, laid by the extrusion's own rule).
+  assert.ok(faces > 300, `${faces} faces`);
   assert.equal(streaks, 0);
+  // The pitched roof is laid a hair above the walls' top edge, which its plane passes through (a dotted line).
+  assert.equal(roofs, 1);
+  assert.ok(ROOF_CLEARANCE >= 0.02 && ROOF_CLEARANCE <= 0.05, 'seen: 1 cm still flickers at 60 m, 3 cm does not');
 });

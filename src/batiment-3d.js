@@ -102,6 +102,34 @@ function collecteur(T){
   };
 }
 
+/**
+ * The UVs of an extruded shape (a slab, a parapet), in METRES like every other face of a building. Three's
+ * own rule lays a side by its x or its y alone: on a side that runs askew, the texture was stretched along
+ * it. Here a side is measured ALONG itself; the top and the bottom keep the shape's own coordinates.
+ */
+export function extrusionUV(T){
+  const at = (v, i) => ({ x: v[i * 3], y: v[i * 3 + 1], z: v[i * 3 + 2] });
+  return {
+    generateTopUV: (g, v, a, b, c) => [a, b, c].map(i => new T.Vector2(v[i * 3], v[i * 3 + 1])),
+    generateSideWallUV(g, v, a, b, c, d){
+      const P = [a, b, c, d].map(i => at(v, i));
+      const L = Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y) || 1;
+      const dx = (P[1].x - P[0].x) / L, dy = (P[1].y - P[0].y) / L;
+      return P.map(p => new T.Vector2(p.x * dx + p.y * dy, p.z));
+    },
+  };
+}
+
+/**
+ * Whether a piece of wall (its outline in plan) lies under the walls of the level above (their outlines):
+ * each of its corners, drawn a little toward its middle, stands inside one of them. PURE.
+ */
+export function coveredBy(pts, wallsAbove){
+  const c = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, z: pts.reduce((t, p) => t + p.z, 0) / pts.length };
+  return [c, ...pts.map(p => ({ x: p.x + (c.x - p.x) * 0.1, z: p.z + (c.z - p.z) * 0.1 }))]
+    .every(p => wallsAbove.some(q => pointDansPolygone(p, q)));
+}
+
 /** L'aire signée d'un polygone (x, z) : positive dans le sens trigonométrique. */
 const aireSignee = (pts) => pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p.x * q.z - q.x * p.z; }, 0) / 2;
 
@@ -306,7 +334,7 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
     if (!(epaisseur > 0)) return;
     const forme = new T.Shape(f.points.map(p => new T.Vector2(p.x, -p.z)));
     [...(f.trous || []), ...percees(f, tremies)].forEach(t => forme.holes.push(new T.Path(t.map(p => new T.Vector2(p.x, -p.z)))));
-    const geo = new T.ExtrudeGeometry(forme, { depth: epaisseur, bevelEnabled: false });
+    const geo = new T.ExtrudeGeometry(forme, { depth: epaisseur, bevelEnabled: false, UVGenerator: extrusionUV(T) });
     geo.rotateX(-Math.PI / 2);
     const m = new T.Mesh(geo, matiere);
     m.position.y = y;
@@ -383,6 +411,11 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
     }
     const murs = b.murs.filter(m => m.niveauId === n.id && !cache.murs.has(m.id));
     const formes = polygonesDesMurs(murs);
+    // The walls of the level above, when it is drawn: the top of a wall they stand on is not built (below).
+    const above = tries[tries.indexOf(n) + 1];
+    const wallsAbove = above && visibles.includes(above)
+      ? [...polygonesDesMurs(b.murs.filter(m => m.niveauId === above.id && !cache.murs.has(m.id))).values()] : [];
+    const fullHeight = hauteurDesMursDuNiveau(b, n.id);
     // #454d : un morceau de mur, FACE PAR FACE. Chaque face regarde une pièce (ses murs) ou l'extérieur
     // (la façade du niveau, ou celle du mur) ; le dessus et le dessous gardent la matière du mur.
     let murCourant = null;
@@ -407,7 +440,9 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
           : mats.mur;
         col.mur(mat, a, c, ya, yb, normale);
       }
-      col.plan(mats.mur, pts, yb, true);
+      // THE TOP OF A WALL UNDER ANOTHER WALL is not built: its edge lies exactly on the line where the wall
+      // above starts, and its plain colour flickered there into a dashed light line at every floor of a facade.
+      if (!(Math.abs(y1 - fullHeight) < 1e-6 && coveredBy(pts, wallsAbove))) col.plan(mats.mur, pts, yb, true);
       if (y0 > 0) col.plan(mats.mur, pts, ya, false);   // le dessous d'un linteau, vu par l'ouverture
     };
     murs.forEach(m => {
@@ -558,6 +593,9 @@ export function fenetreDuPignon(points){
   return { x: a.x + d.x * u0, y, z: a.z + d.z * u0, angle: -Math.atan2(d.z, d.x), w, h: GABLE_WINDOW.height };
 }
 
+/** How far above its own plane a pitched roof is drawn (m): off the top edge of the walls it rests on. */
+export const ROOF_CLEARANCE = 0.03;
+
 /**
  * Les toits d'un niveau (#458) : les pans (épaissis : dessous et rive), les pignons qui ferment les
  * murs sous eux (de la matière de la façade), ou, sur un toit plat, son acrotère ou son garde-corps.
@@ -588,7 +626,13 @@ function construireToits(T, b, n, mats, groupe){
             [[0, 0], [L, 0], [L, EPAISSEUR_TOIT], [0, EPAISSEUR_TOIT]], pos, uvs, true);
         }
       });
-      groupe.add(maillage(T, pos, uvs, matToit));
+      // The roof's plane passes exactly through the top outer edge of the walls (its height at the wall's
+      // face is the walls' own): drawn there, the two flickered into a dotted light line along every eave.
+      // The roof is laid a hair above.
+      const roof = maillage(T, pos, uvs, matToit);
+      roof.position.y = ROOF_CLEARANCE;
+      roof.userData.pitchedRoof = true;
+      groupe.add(roof);
       const pp = [], pu = [];
       g.pignons.forEach(p => {
         const { d } = axeDuPignon(p.points);
@@ -617,7 +661,7 @@ function construireToits(T, b, n, mats, groupe){
       [t.ext, ...(t.extTrous || [])].forEach(boucle => {
         const forme = new T.Shape(boucle.map(p => new T.Vector2(p.x, -p.z)));
         forme.holes.push(new T.Path(decaler(boucle, -ACROTERE.epaisseur).map(p => new T.Vector2(p.x, -p.z))));
-        const geo = new T.ExtrudeGeometry(forme, { depth: ACROTERE.hauteur, bevelEnabled: false });
+        const geo = new T.ExtrudeGeometry(forme, { depth: ACROTERE.hauteur, bevelEnabled: false, UVGenerator: extrusionUV(T) });
         geo.rotateX(-Math.PI / 2);
         const m = new T.Mesh(geo, facade);
         m.position.y = t.base;
