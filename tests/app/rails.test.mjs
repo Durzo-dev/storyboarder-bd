@@ -1,6 +1,7 @@
 // Covers a track's window in the real application, on the fixture's three fictitious tracks: it opens with a
 // « Style » list in the width's place, and saving another style changes the track (its style, its bed's width)
 // and what is drawn.
+// A Scene left with its Paths only (no Element) is still drawn.
 // Excludes: drawing a track with the mouse (the tool is the roads' one), and the look of each style (looked
 // at on screenshots, APP_SHOTS_DIR). Run with `npm run test:app`.
 
@@ -78,6 +79,19 @@ test('a road\'s window is unchanged: no « Style » list', async () => {
     return r;
   });
   assert.deepEqual(shown, { style: 'none', width: '' });
+});
+
+test('⚠️ a Scene left with its Paths only is still drawn in 3D (it stayed white: its canvas was drawn for Elements alone)', async () => {
+  const left = await driven.page.evaluate(async () => {
+    const { S } = await import('./state.js');
+    const page = S.scenes[0].pages[0];
+    page.objects = page.objects.filter(o => o.type === 'tracé' || o.type === 'panel');
+    return page.objects.map(o => o.type);
+  });
+  assert.deepEqual(left, ['panel', 'tracé', 'tracé', 'tracé']);
+  const bytes = await preview('rails-4-paths-only.jpg');
+  // Real values: 120 KB drawn (the ground and the three tracks); 6 KB when the picture is all white.
+  assert.ok(bytes.length > 50000, `${bytes.length} bytes`);
 });
 
 test('nothing was thrown in the page', () => {

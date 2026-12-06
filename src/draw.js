@@ -445,8 +445,11 @@ export function drawContent(c, page, scale, withSelection, exportBadges){
       // interdit d'ajouter un Élément à une Case qui porte une image (#403c), mais un fichier de
       // Projet peut porter les deux — édité à la main, ou écrit par une version future. Le dessin ne
       // peut pas montrer les deux : c'est l'image qui gagne, comme partout ailleurs.
+      // A Scene's own canvas is drawn in 3D for its Paths and Zones too: with none of its Elements left (or
+      // not one laid yet), they were drawn nowhere (not in 2D either, see below) and the Scene stayed white (seen).
       const hasElements = !casePorteUneImage3D(o)
-        && page.objects.some(x => (x.type === 'perso' || x.type === 'objet3d') && findOwningPanel(x, page) === o);
+        && page.objects.some(x => ((x.type === 'perso' || x.type === 'objet3d') && findOwningPanel(x, page) === o)
+          || (x.type === 'tracé' && x.panelId === o.id && isLockedScenePanel(o)));
       if (!hasElements) {
         drawObject(c, o, page.style3d, page);
         if (exportBadges) drawPanelNumberBadge(c, o);
