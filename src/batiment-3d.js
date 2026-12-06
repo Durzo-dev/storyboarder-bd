@@ -419,7 +419,7 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
     // #454d : un morceau de mur, FACE PAR FACE. Chaque face regarde une pièce (ses murs) ou l'extérieur
     // (la façade du niveau, ou celle du mur) ; le dessus et le dessous gardent la matière du mur.
     let murCourant = null;
-    const extruder = (pts, y0, y1) => {
+    const extruder = (pts, y0, y1, beside = []) => {
       if (y1 - y0 < 1e-3) return;
       const sens = aireSignee(pts) > 0 ? 1 : -1;
       const ya = n.elevation + y0, yb = n.elevation + y1;
@@ -438,6 +438,15 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
         const mat = mats.revetement
           ? mats.revetement(revetementDeLaFace(b, n.id, murCourant, pieceId), pieceId ? 'mur-int' : 'mur-ext')
           : mats.mur;
+        // A face AGAINST ANOTHER PIECE OF THE SAME WALL (where an opening cuts it): only what the opening lets
+        // see of it, its jamb. The rest lies inside the wall, its edge exactly on the facade, where it showed
+        // as a hairline under and over every jamb.
+        const next = beside.find(q => pointDansPolygone(devant, q.poly));
+        if (next) {
+          const lo = next.open ? Math.max(y0, next.open[0]) : 0, hi = next.open ? Math.min(y1, next.open[1]) : 0;
+          if (hi - lo > 1e-3) col.mur(mat, a, c, n.elevation + lo, n.elevation + hi, normale);
+          continue;
+        }
         col.mur(mat, a, c, ya, yb, normale);
       }
       // THE TOP OF A WALL UNDER ANOTHER WALL is not built: its edge lies exactly on the line where the wall
@@ -457,11 +466,16 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
       // #454a-3c : le mur tranché à ses ouvertures ; sous et au-dessus de chacune, l'allège et le linteau.
       const siennes = (b.ouvertures || []).filter(o => o.murId === m.id);
       const { pleins, percees } = morceauxDuMur(f, m, siennes.map(o => intervalleDe(o, m)));
-      pleins.forEach(q => extruder(q, 0, hauteur));
+      // The pieces beside each one: an opening's piece shows the jamb of a solid one between its sill and its
+      // head; a solid piece shows nothing of an opening's sill or lintel.
+      const openOf = (o) => [Math.min(o.y, hauteur), Math.min(hauteur, o.y + o.hauteur)];
+      const cut = siennes.map((o, i) => (percees[i] ? { poly: percees[i], open: openOf(o) } : null)).filter(Boolean);
+      const solid = pleins.map(q => ({ poly: q, open: null }));
+      pleins.forEach(q => extruder(q, 0, hauteur, cut));
       siennes.forEach((o, i) => {
         if (!percees[i]) return;
-        extruder(percees[i], 0, Math.min(o.y, hauteur));
-        extruder(percees[i], Math.min(hauteur, o.y + o.hauteur), hauteur);
+        extruder(percees[i], 0, Math.min(o.y, hauteur), solid);
+        extruder(percees[i], Math.min(hauteur, o.y + o.hauteur), hauteur, solid);
         if (o.type === 'passage' && o.dessus === 'arche') {
           const arche = construireArche(T, m, o, mats);
           arche.position.y += n.elevation;

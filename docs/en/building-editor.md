@@ -168,7 +168,8 @@ roof, save, place in a Scene.
 - **Do not create one renderer per thumbnail**: WebGL contexts run out; `batiment-vignettes.js` keeps
   a single one.
 - **Do not draw two faces through the same line**: they flicker into a dotted line from a distance. The top
-  of a wall is not built under a wall of the level above (`coveredBy`), and a pitched roof is drawn
+  of a wall is not built under a wall of the level above (`coveredBy`), a face between two pieces of a wall cut by
+  an opening is built as the jamb alone, and a pitched roof is drawn
   `ROOF_CLEARANCE` above the walls' top edge, which its plane passes through.
 - **Do not extrude a shape without `extrusionUV`**: three.js lays the side of an extrusion by its x or its y
   alone, and the texture is stretched on every side that runs askew.

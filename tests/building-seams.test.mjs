@@ -1,5 +1,6 @@
 // Covers the seams of a building drawn in 3D: the top of a wall is not built under a wall of the level above
-// (it flickered into a dashed light line at every floor), and is still built wherever it can be seen.
+// (it flickered into a dashed light line at every floor), and is still built wherever it can be seen; across a
+// wall cut by an opening, only the two jambs are built (a hairline under and over each one).
 // Excludes: the pitched roof's clearance and the slabs' edges (tests/gable-window.test.mjs); what the seams
 // look like (looked at on screenshots of a replayed place).
 
@@ -66,4 +67,29 @@ test('the top stays where it can be seen: an upper level set back, and a buildin
   const same = building(box(0, 0, 8, 5), box(0, 0, 8, 5));
   const mats2 = materiauxBatiment3D(THREE);
   assert.ok(topsAt(construireBatiment3D(THREE, same.b, mats2, { jusquA: same.levels[0].id }), mats2, same.levels[1].elevation) > 4, 'cut: the level above is not drawn');
+});
+
+test('⚠️ where an opening cuts a wall, only its two jambs are built across the wall: nothing under the sill nor over the head', async () => {
+  const { ajouterOuverture } = await import('../src/batiment-ouvertures.js');
+  const { b, levels } = building(box(0, 0, 8, 5));
+  const south = b.murs.find(m => m.a.z === 5 && m.b.z === 5);
+  const r = ajouterOuverture(b, south.id, 0.5, { type: 'fenetre', largeur: 1, hauteur: 1.3, y: 0.9 });
+  assert.ok(r.ouverture);
+  const mats = materiauxBatiment3D(THREE);
+  // The faces that look ALONG the south wall, away from its two ends: by their height span.
+  const spans = [];
+  construireBatiment3D(THREE, b, mats).traverse(m => {
+    if (!m.isMesh || !m.geometry.index || !m.geometry.attributes.normal) return;
+    const p = m.geometry.attributes.position, nor = m.geometry.attributes.normal, ix = m.geometry.index;
+    for (let i = 0; i < ix.count; i += 6) {
+      const ids = [0, 1, 2, 3, 4, 5].map(k => ix.getX(i + k));
+      const a = ids[0];
+      if (Math.abs(nor.getX(a)) < 0.9) continue;
+      const xs = ids.map(k => p.getX(k)), zs = ids.map(k => p.getZ(k)), ys = ids.map(k => p.getY(k));
+      if (Math.min(...xs) < 1 || Math.max(...xs) > 7 || Math.min(...zs) < 4.85 || Math.max(...zs) > 5.15) continue;
+      spans.push([+Math.min(...ys).toFixed(3), +Math.max(...ys).toFixed(3), +xs[0].toFixed(3)]);
+    }
+  });
+  const e = levels[0].elevation;
+  assert.deepEqual(spans.sort((p, q) => p[2] - q[2]), [[e + 0.9, e + 2.2, 3.5], [e + 0.9, e + 2.2, 4.5]]);
 });

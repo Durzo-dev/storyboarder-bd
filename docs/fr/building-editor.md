@@ -177,7 +177,8 @@ poser une porte, ajouter un étage et un escalier, changer le toit, enregistrer,
 - **Ne pas créer un renderer par vignette** : les contextes WebGL s'épuisent ; `batiment-vignettes.js`
   en garde un seul.
 - **Ne pas dessiner deux faces par la même ligne** : de loin, elles scintillent en pointillé. Le dessus d'un
-  mur n'est pas construit sous un mur du niveau du dessus (`coveredBy`), et un toit en pente est dessiné
+  mur n'est pas construit sous un mur du niveau du dessus (`coveredBy`), une face entre deux morceaux d'un mur
+  coupé par une ouverture se réduit au tableau, et un toit en pente est dessiné
   `ROOF_CLEARANCE` au-dessus de l'arête haute des murs, par laquelle son plan passe.
 - **Ne pas extruder une forme sans `extrusionUV`** : three.js pose le côté d'une extrusion d'après son x ou
   son y seul, et la texture s'étire sur chaque côté de biais.
