@@ -126,7 +126,9 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    n'est pas un logement, ou d'année inconnue, garde la façade ci-dessus. Dans `generateOpenings`
    (osm-scene.js) : une fenêtre haute est coupée pour laisser `WINDOW_HEAD` sous le plafond ; les balcons ne
    sont posés que côté rue (les murs qui vont dans le sens d'un mur du rez-de-chaussée portant une porte, à 15°
-   près), jamais au rez-de-chaussée, la fenêtre derrière descendant au sol (`withBalcony`). Mesuré sur les deux
+   près), jamais au rez-de-chaussée, la fenêtre derrière descendant au sol (`withBalcony`). Une fois tous les
+   bâtiments posés, à tous les niveaux de détail, `closePartyWindows` retire les fenêtres d'un mur adossé à un
+   autre bâtiment, aussi haut que monte ce bâtiment (un mur mitoyen n'en a pas ; les portes restent). Mesuré, avant que les murs mitoyens perdent leurs fenêtres, sur les deux
    lieux enregistrés rejoués à ce niveau : la Comédie 593 452 triangles avant, 510 518 avec les époques (17
    bâtiments à balcons ; des fenêtres moins nombreuses et plus grandes), Eguisheim 518 766 avant, 438 938 avec
    (4 bâtiments à balcons). Les colombages ne sont pas encore branchés (un essai, building-editor.md)) ;

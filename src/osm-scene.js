@@ -569,6 +569,45 @@ function generateOpenings(b, doors, style = null){
   }
 }
 
+/** How far in front of a wall a neighbour is looked for (m): past the wall's own half thickness and a gap between two outlines. */
+const PARTY_REACH = 0.6;
+
+/**
+ * NO WINDOW IN A PARTY WALL (seen: a window that showed the inside of the house next door). Each building is
+ * given its openings alone; once they are all laid (`entries`: { building, x, z, footprint } in the place's
+ * metres), a window or a shop window whose wall stands against another building, as high as its sill at least,
+ * is taken off, its balcony with it. Doors stay (an OSM entrance is where it is). Returns how many were taken off.
+ */
+export function closePartyWindows(entries){
+  const boxes = entries.map(e => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const p of e.footprint) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
+    return { x0, z0, x1, z1, top: Math.max(...e.building.niveaux.map(n => n.elevation + n.hauteur)) };
+  });
+  let closed = 0;
+  entries.forEach((e, i) => {
+    const b = e.building;
+    const near = entries.map((o, j) => j).filter(j => j !== i && boxes[j].x0 <= boxes[i].x1 + 1 && boxes[j].x1 >= boxes[i].x0 - 1 && boxes[j].z0 <= boxes[i].z1 + 1 && boxes[j].z1 >= boxes[i].z0 - 1);
+    if (!near.length) return;
+    b.ouvertures = (b.ouvertures || []).filter(o => {
+      if (o.type !== 'fenetre' && o.type !== 'baie') return true;
+      const w = b.murs.find(m => m.id === o.murId);
+      const level = w && b.niveaux.find(n => n.id === w.niveauId);
+      if (!level) return true;
+      const l = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1;
+      const mid = { x: e.x + w.a.x + (w.b.x - w.a.x) * o.le, z: e.z + w.a.z + (w.b.z - w.a.z) * o.le };
+      const n = { x: -(w.b.z - w.a.z) / l * PARTY_REACH, z: (w.b.x - w.a.x) / l * PARTY_REACH };
+      const sill = level.elevation + o.y;
+      // Both sides of the wall: its own inside is in no other building.
+      const against = [{ x: mid.x + n.x, z: mid.z + n.z }, { x: mid.x - n.x, z: mid.z - n.z }]
+        .some(p => near.some(j => boxes[j].top > sill && insidePolygon(p, entries[j].footprint)));
+      if (against) closed++;
+      return !against;
+    });
+  });
+  return closed;
+}
+
 /** A courtyard smaller than this (m²) is a light well: left out. */
 const COURTYARD_MIN = 6;
 /** How far a courtyard keeps from the building's outline (m): closer, its walls would cross the outer ones. */
@@ -1045,6 +1084,7 @@ export function translateOsm(data, { centre, halfSize = ZONE_SIDE_MAX / 2, count
     out.buildings.push({ building, x: round(centreOf.x), z: round(centreOf.z), surveyId: s.id, footprint: fp.map(roundPoint), ...(roofFinishOf({}, facts) ? { roofKnown: true } : {}),
       ...(record && record.year !== null ? { year: record.year } : {}) });
   }
+  out.partyWindows = closePartyWindows(out.buildings);
   if (taken.size) out.surveyAttribution = BDTOPO_ATTRIBUTION;
   if (recordsUsed) out.recordAttribution = BDNB_ATTRIBUTION;
   // How many entrances OSM maps here (#474a: their coverage is measured on real imports, in the log).

@@ -120,8 +120,10 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    building that is not a dwelling, or whose year is unknown, keeps the facade above. In `generateOpenings`
    (osm-scene.js): a tall window is cut to leave `WINDOW_HEAD` under the ceiling; balconies hang on the street
    side only (the walls that run the way of a ground-floor wall holding a door, within 15°), never on the ground
-   floor, the window behind going down to the floor (`withBalcony`). Measured on the two recorded places
-   replayed at this level: the Comédie 593 452 triangles before, 510 518 with the eras (17 buildings with
+   floor, the window behind going down to the floor (`withBalcony`). Once every building is laid, at every level
+   of detail, `closePartyWindows` takes off the windows of a wall that stands against another building, as high
+   as that building goes (a party wall has none; doors stay). Measured on the two recorded places
+   replayed at this level, before the party walls lost their windows: the Comédie 593 452 triangles before, 510 518 with the eras (17 buildings with
    balconies; fewer, larger windows), Eguisheim 518 766 before, 438 938 with (4 buildings with balconies).
    Timber framing is not plugged in yet (a trial, building-editor.md)); what it brings is said under the row), "Create the scene". During the import, the zone's options give way
    to the progress: the step under way (« step n/7 ») centred, its detail (server, bytes) centred under it
