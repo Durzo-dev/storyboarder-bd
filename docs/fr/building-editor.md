@@ -74,7 +74,7 @@ vue de dessus, y vers le haut en 3D, origine libre). C'est l'Élément placé qu
 - **L'habillage d'une ouverture** (`src/opening-trim.js`, pur) : ce qui l'habille en façade. Un encadrement
   (fenêtres et portes) : `encadrement`, `true` ou sa couleur. Des volets (fenêtres) : `volets` (elle en a),
   `voletsFermes` (ils sont fermés, les deux vantaux devant la vitre ; sinon ouverts à plat contre le mur, à côté
-  de la fenêtre), `couleurVolets`. `trimOf(o)` les lit (`{ surround, surroundColour, shutters: 'none' | 'open' |
+  de la fenêtre, chaque vantail d'une demi-fenêtre ou de la place qu'a son côté, `shutterLeaves` : deux fenêtres proches se partagent l'intervalle), `couleurVolets`. `trimOf(o)` les lit (`{ surround, surroundColour, shutters: 'none' | 'open' |
   'closed', shutterColour }`), `trimFields(trim, type)` les écrit, tous, pour qu'un habillage retiré le soit
   vraiment. Un lieu réel réaliste les pose aussi. Dessiné sur la face extérieure, le côté sans pièce
   (`outsideOf` : la même question pour le dessin et pour « Appliquer »). Dans l'éditeur : la sous-section

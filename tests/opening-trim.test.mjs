@@ -169,3 +169,62 @@ describe('the form', () => {
     assert.doesNotMatch(ui.slice(ui.indexOf('function sectionHabillage('), ui.indexOf('function formulaireOuverture(')), /addEventListener\('input'/);
   });
 });
+
+describe('open shutters never overlap: a leaf is as wide as its side has room for', async () => {
+  const { shutterLeaves, SURROUND_WIDTH, SHUTTER_LEAF_MIN } = await import('../src/opening-trim.js');
+  /** One wall of 10 m along x, windows 1 m wide with open shutters at the given places (metres from its end). */
+  const wall = (places, extra = {}) => {
+    const b = { murs: [{ id: 'm', a: { x: 0, z: 0 }, b: { x: 10, z: 0 }, epaisseur: 0.2 }], ouvertures: [] };
+    places.forEach((c, i) => b.ouvertures.push({ id: 'o' + i, murId: 'm', le: c / 10, type: 'fenetre', largeur: 1, hauteur: 1.3, y: 0.9, volets: true, ...extra }));
+    return b;
+  };
+  test('room on both sides: half the window each', () => {
+    const b = wall([5]);
+    assert.deepEqual(shutterLeaves(b, b.ouvertures[0]), { before: 0.5, after: 0.5 });
+  });
+  test('two windows 0.6 m apart, both with shutters: they share the gap (they overlapped by 0.4 m)', () => {
+    const b = wall([4, 5.6]);
+    assert.deepEqual(shutterLeaves(b, b.ouvertures[0]), { before: 0.5, after: 0.28 });
+    assert.deepEqual(shutterLeaves(b, b.ouvertures[1]), { before: 0.28, after: 0.5 });
+    // Their surrounds take their width off the gap: 0.6 - 2 × 0.12 = 0.36 to share.
+    const s = wall([4, 5.6], { encadrement: true });
+    assert.equal(SURROUND_WIDTH, 0.12);
+    assert.equal(shutterLeaves(s, s.ouvertures[0]).after, 0.16);
+  });
+  test('beside an opening without shutters the whole gap is the leaf\'s; beside the wall\'s end, what is left of the wall', () => {
+    const b = wall([4, 5.4]);
+    b.ouvertures[1].volets = false;
+    assert.equal(shutterLeaves(b, b.ouvertures[0]).after, 0.38);
+    const end = wall([0.8]);
+    assert.deepEqual(shutterLeaves(end, end.ouvertures[0]), { before: 0.28, after: 0.5 });
+  });
+  test('no room worth a leaf: none; closed shutters, a door, an unknown wall: none either', () => {
+    const b = wall([4, 5.15]);
+    assert.equal(shutterLeaves(b, b.ouvertures[0]).after, 0, `under ${SHUTTER_LEAF_MIN} m`);
+    const closed = wall([5], { voletsFermes: true });
+    assert.deepEqual(shutterLeaves(closed, closed.ouvertures[0]), { before: 0, after: 0 });
+    assert.deepEqual(shutterLeaves(wall([5]), { murId: 'none', type: 'fenetre', volets: true, le: 0.5, largeur: 1 }), { before: 0, after: 0 });
+  });
+  test('⚠️ drawn: on a facade of close windows no two shutter boxes share a spot', () => {
+    const b = creerBatiment('Essai', fr);
+    ajouterEtage(b, fr);
+    const pts = [{ x: 0, z: 0 }, { x: 8, z: 0 }, { x: 8, z: 5 }, { x: 0, z: 5 }];
+    for (const n of b.niveaux) { pts.forEach((p, i) => ajouterMur(b, n.id, p, pts[(i + 1) % 4], 0.2)); actualiserPieces(b, n.id, fr); }
+    const south = b.murs.find(m => m.niveauId === b.niveaux[1].id && m.a.z === 5 && m.b.z === 5);
+    for (const le of [0.2, 0.4, 0.6, 0.8]) assert.ok(ajouterOuverture(b, south.id, le, { type: 'fenetre', largeur: 1, hauteur: 1.3, y: 0.9, volets: true, couleurVolets: '#123456' }));
+    // The shutters' boxes: the meshes of their colour, 3 cm thick, as intervals along the wall (world x).
+    const spans = [];
+    const g = construireBatiment3D(THREE, b, materiauxBatiment3D(THREE));
+    g.updateMatrixWorld(true);
+    g.traverse(m => {
+      if (!m.isMesh || !m.material || !m.material.color || m.material.color.getHexString() !== '123456') return;
+      const box = new THREE.Box3().setFromObject(m);
+      spans.push([box.min.x, box.max.x]);
+    });
+    // Windows 1.6 m from centre to centre: 0.6 m between them, 0.28 m a leaf; the two end leaves keep 0.5 m.
+    assert.equal(spans.length, 8);
+    spans.sort((p, q) => p[0] - q[0]);
+    for (let i = 1; i < spans.length; i++) assert.ok(spans[i][0] >= spans[i - 1][1] + 0.015, `leaves ${i - 1} and ${i} overlap: ${spans[i - 1][1]} > ${spans[i][0]}`);
+    assert.ok(Math.abs((spans[0][1] - spans[0][0]) - 0.5) < 1e-6 && Math.abs((spans[1][1] - spans[1][0]) - 0.28) < 1e-6);
+  });
+});

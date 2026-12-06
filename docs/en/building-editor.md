@@ -73,7 +73,7 @@ y upwards in 3D, free origin). The placed Element converts to the Scene.
   `y` the sill height. Types: `porte`, `fenetre`, `baie`, `passage`.
 - **An opening's trim** (`src/opening-trim.js`, pure): what dresses it on the facade. A surround (windows and
   doors): `encadrement`, `true` or its colour. Shutters (windows): `volets` (it has some), `voletsFermes`
-  (they are closed, the two leaves over the glass; else opened flat against the wall, beside the window),
+  (they are closed, the two leaves over the glass; else opened flat against the wall, beside the window, each leaf half the window or what its side has room for, `shutterLeaves`: two close windows share the gap),
   `couleurVolets`. `trimOf(o)` reads them (`{ surround, surroundColour, shutters: 'none' | 'open' | 'closed',
   shutterColour }`), `trimFields(trim, type)` writes them, every one, so that a trim taken off is taken off. A
   realistic real place sets them too. Drawn on the outside face, the side with no room (`outsideOf`: the same

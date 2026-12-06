@@ -12,7 +12,7 @@
 import { polygonesDesMurs, morceauxDuMur } from './batiment-geometrie.js';
 import { box3FromObjectSkinAware3D } from './skinned-box-3d.js';
 import { intervalleDe } from './batiment-ouvertures.js';
-import { outsideOf } from './opening-trim.js';
+import { outsideOf, shutterLeaves, SURROUND_WIDTH } from './opening-trim.js';
 import { balconiesOf, balconyBoxes, boxesGeometry } from './balconies.js';
 import { timberOf, timberBoxes, orientedBoxesGeometry } from './timber-framing.js';
 import { formesDesPieces, dansLaFace, pointDansPolygone } from './batiment-pieces.js';
@@ -118,7 +118,7 @@ function boiteUnite(T){
  * qui coulisse, un meneau entre deux battants. Rien pour un passage. Les portes sont dessinées
  * fermées. Construite dans le repère du mur (x le long, y vers le haut, z à travers), puis posée.
  */
-function construireMenuiserie(T, mur, o, mats, exterieur = 1){
+function construireMenuiserie(T, mur, o, mats, exterieur = 1, leaves = null){
   const g = new T.Group();
   const L = Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z) || 1;
   const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
@@ -141,7 +141,7 @@ function construireMenuiserie(T, mur, o, mats, exterieur = 1){
   // (`volets`, opened flat against the wall, `couleurVolets`).
   const peinture = (couleur, repli) => (mats.revetement && couleur ? mats.revetement({ texture: null, couleur }, 'mur-ext') : repli);
   const face = exterieur * (mur.epaisseur / 2);
-  const bord = o.encadrement ? 0.12 : 0;
+  const bord = o.encadrement ? SURROUND_WIDTH : 0;
   if (o.encadrement) {
     const pierre = peinture(typeof o.encadrement === 'string' ? o.encadrement : '#e6dccb', mats.cadre);
     boite(bord, h + 2 * bord, 0.03, -w / 2 - bord / 2, h / 2, face + exterieur * 0.015, pierre);
@@ -153,9 +153,12 @@ function construireMenuiserie(T, mur, o, mats, exterieur = 1){
     const volet = peinture(o.couleurVolets || '#5d7a8c', mats.bois);
     // Open: each leaf flat against the wall, beside the window. Closed (`voletsFermes`): the two leaves over
     // the glass, a thin gap between them.
+    // An open leaf is as wide as its side has room for (opening-trim.js, shutterLeaves): half the window, less
+    // beside a close neighbour or the wall's end.
     for (const cote of [-1, 1]) {
+      const leaf = leaves ? (cote < 0 ? leaves.before : leaves.after) : w / 2;
       if (o.voletsFermes) boite(w / 2 - 0.005, h, 0.03, cote * w / 4, h / 2, face + exterieur * 0.03, volet);
-      else boite(w / 2, h, 0.03, cote * (w / 2 + bord + w / 4 + 0.01), h / 2, face + exterieur * 0.03, volet);
+      else if (leaf > 0) boite(leaf, h, 0.03, cote * (w / 2 + bord + leaf / 2 + 0.01), h / 2, face + exterieur * 0.03, volet);
     }
   }
   boite(ep, h, prof, -w / 2 + ep / 2, h / 2, 0, mats.cadre);
@@ -432,7 +435,7 @@ export function construireBatiment3D(T, b, mats, { jusquA = null, rouge = null, 
         // Which side of the wall is outside: the one with no room in front of it (the wall's local z, see
         // construireMenuiserie, is the normal (-u.z, u.x) of its direction u).
         const exterieur = outsideOf(b, o, formesDuNiveau) || 1;
-        const menuiserie = construireMenuiserie(T, m, o, mats, exterieur);
+        const menuiserie = construireMenuiserie(T, m, o, mats, exterieur, o.volets && !o.voletsFermes ? shutterLeaves(b, o) : null);
         menuiserie.position.y += n.elevation;
         groupe.add(menuiserie);
       });

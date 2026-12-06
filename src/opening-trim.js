@@ -94,3 +94,33 @@ export function applyTrim(batiment, trim, niveauId = null){
   }
   return n;
 }
+
+/** A surround's width (m), and the least width of an open shutter's leaf: narrower, it is not drawn. */
+export const SURROUND_WIDTH = 0.12;
+export const SHUTTER_LEAF_MIN = 0.1;
+/** What a leaf leaves free at its end (m): 1 cm from its window, 1 cm more, so that two leaves that meet show a joint. */
+const LEAF_CLEARANCE = 0.02;
+const openShutters = (o) => !!(o && o.type === 'fenetre' && o.volets && !o.voletsFermes);
+
+/**
+ * THE WIDTHS OF A WINDOW'S OPEN SHUTTERS, leaf by leaf: `{ before, after }` (m; towards the wall's end `a`, towards
+ * `b`). Half the window each, when there is room: a leaf stops at the wall's end and at the next opening of the
+ * wall (its surround with it), and two windows that both have open shutters share what is between them. They
+ * overlapped between windows closer than a window's width (seen); a leaf under SHUTTER_LEAF_MIN is none (0).
+ */
+export function shutterLeaves(batiment, o){
+  const mur = (batiment.murs || []).find(m => m.id === o.murId);
+  if (!mur || !openShutters(o)) return { before: 0, after: 0 };
+  const L = Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z);
+  const edges = (x) => { const c = x.le * L, half = x.largeur / 2 + (x.encadrement ? SURROUND_WIDTH : 0); return [c - half, c + half]; };
+  const [from, to] = edges(o);
+  let before = from, after = L - to;
+  for (const x of batiment.ouvertures || []) {
+    if (x === o || x.murId !== o.murId) continue;
+    const [f, t] = edges(x), shared = openShutters(x) ? 2 : 1;
+    if (t <= from + 1e-9) before = Math.min(before, (from - t) / shared);
+    else if (f >= to - 1e-9) after = Math.min(after, (f - to) / shared);
+  }
+  const leaf = (room) => { const w = Math.min(o.largeur / 2, room - LEAF_CLEARANCE); return w >= SHUTTER_LEAF_MIN ? Math.round(w * 1000) / 1000 : 0; };
+  return { before: leaf(before), after: leaf(after) };
+}
