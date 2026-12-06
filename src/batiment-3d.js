@@ -511,18 +511,31 @@ function maillage(T, pos, uvs, mat){
 export const GABLE_WINDOW = Object.freeze({ minHeight: 2.2, minWidth: 2.5, width: 0.7, height: 1, margin: 0.25 });
 
 /**
- * The window of a gable (`points`: its outline, vertical, base first: points[0] to points[1] on its lowest line), or
+ * THE AXIS OF A GABLE along its wall: `{ a, d, L }` (an end of it, its unit direction in plan, its length). Its
+ * outline is vertical: all its points are on one line in plan. The first two points give it when they span the
+ * whole gable (a triangle on its base); a gable cut from a roof's profile may start anywhere, even by a vertical
+ * edge (seen: its texture then had no width, drawn in streaks), so the two points furthest apart do. PURE.
+ */
+export function axeDuPignon(points){
+  let a = points[0], c = points[1], L = Math.hypot(c.x - a.x, c.z - a.z);
+  for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) {
+    const l = Math.hypot(points[j].x - points[i].x, points[j].z - points[i].z);
+    if (l > L + 1e-9) { a = points[i]; c = points[j]; L = l; }
+  }
+  return { a, L, d: L > 1e-9 ? { x: (c.x - a.x) / L, z: (c.z - a.z) / L } : { x: 1, z: 0 } };
+}
+
+/**
+ * The window of a gable (`points`: its outline, vertical, in any order), or
  * null: under its peak, as wide as GABLE_WINDOW says, with room around it under the roof. `{ x, y, z, angle, w, h }`
  * (y: its sill; angle: its turn about the vertical, as an opening's). PURE.
  */
 export function fenetreDuPignon(points){
   if (!Array.isArray(points) || points.length < 3) return null;
-  const a = points[0], c = points[1];
-  const L = Math.hypot(c.x - a.x, c.z - a.z);
+  const { a, d, L } = axeDuPignon(points);
   if (!(L >= GABLE_WINDOW.minWidth)) return null;
-  const d = { x: (c.x - a.x) / L, z: (c.z - a.z) / L };
   const uv = points.map(q => ({ u: (q.x - a.x) * d.x + (q.z - a.z) * d.z, y: q.y }));
-  const base = Math.min(a.y, c.y);
+  const base = Math.min(...points.map(q => q.y));
   // The outline's top at u: the highest of its edges there.
   const top = (u) => {
     let best = -Infinity;
@@ -575,8 +588,7 @@ function construireToits(T, b, n, mats, groupe){
       groupe.add(maillage(T, pos, uvs, matToit));
       const pp = [], pu = [];
       g.pignons.forEach(p => {
-        const a = p.points[0], c = p.points[1];
-        const L = Math.hypot(c.x - a.x, c.z - a.z) || 1, d = { x: (c.x - a.x) / L, z: (c.z - a.z) / L };
+        const { d } = axeDuPignon(p.points);
         eventail(p.points, p.points.map(q => [q.x * d.x + q.z * d.z, q.y]), pp, pu, true, p.triangles || null);
       });
       if (pp.length) groupe.add(maillage(T, pp, pu, facade));
