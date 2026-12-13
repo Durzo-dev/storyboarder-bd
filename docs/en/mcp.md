@@ -17,6 +17,8 @@ Scenes, import a real place, and see a Scene as an image.
 | `src/mcp-schema.js` | PURE. Checks the arguments against the tool's input schema (a JSON Schema subset), mistakes in words. |
 | `src/mcp-tools.js` | The tools: what the AI reads (name, description, schema) and what they do, through injected gestures. |
 | `src/mcp-read-tools.js` | The reading tools (`read_building`), aggregated by `makeTools` right after `read_scene`. |
+| `src/mcp-building-tools.js` | The tools that correct a building (`set_building`, `set_openings`): the journal's labels in both languages, the answers, `deps.change`. |
+| `src/building-corrections.js` | PURE. The corrections of a building (levels, windows, a door, blind facades, facade finish, roof) built on the editor's own functions, each returning an account; nothing written when anything is invalid. |
 | `src/building-reading.js` | PURE. A building read for the AI: its facades, what each looks at, its openings level by level, the text; the building a point stands in. |
 | `src/scene-reading.js` | PURE. A Scene's Zones, Paths and objects as compact entries (id, kind, name, where, material, tint, height). |
 | `src/mcp-link.js` | The window's side: receives the messages, binds the tools to the application, the AI tab of Settings. |
@@ -26,6 +28,8 @@ Scenes, import a real place, and see a Scene as an image.
 | `tests/mcp.test.mjs` | Schema, protocol, the tools on a real Scene, the framing of a change's images, the wrapper of the writing tools (a stand-in application), the endpoint, the bridge. |
 | `tests/building-reading.test.mjs` | The reading of a building (facades, compass, what they look at, bays, openings), of a Scene's lists, and the camera of a view from a standing point, on buildings made with the editor's own functions. |
 | `tests/mcp-reading.test.mjs` | The reading tools and `scene_preview`'s `from` on a real Scene. |
+| `tests/building-corrections.test.mjs` | The corrections of a building, on buildings made with the editor's own functions and read back with the reading. |
+| `tests/mcp-building-tools.test.mjs` | `set_building` and `set_openings` on a real Scene, through a stand-in `deps.change`. |
 | `tests/ai-changes.test.mjs` | The journal: the cascade both ways, what is restored and deleted, undo. |
 
 ## Turning it on
@@ -115,6 +119,8 @@ the application opens.
 | `list_scenes` | The Project's Scenes: id, name, counts, the real place. |
 | `read_scene` | A Scene's place, ground, relief, credits, paths and zones by kind, and each building, zone, path and object as an entry with its id (`building_list`, `zone_list`, `path_list`, `object_list`; see « Reading a building » below). Each list is cut at `max_items` entries (400); `near` (`x`, `z`, `radius_m`) keeps what lies within the radius; `omitted` says what was left out. |
 | `read_building` | One building facade by facade: levels, finish, roof, and for each facade its id, length, compass direction, what it looks at and its openings level by level. |
+| `set_building` | A building's levels (heights, the total kept on request), facade finish (material, tint) and roof (shape, slope, overhang, edge, covering, tint). See « Correcting a building ». |
+| `set_openings` | Windows (by bays or spacing, size, sill, shutters, surround, balcony), a door (at a bay), or blind facades, on given facades and levels. See « Correcting a building ». |
 | `create_scene_from_place` | Imports a place (name or `lat`/`lon`, `size_m`, `detail`) through the « New scene » window, which the user sees and may cancel (`importerPourIA`). After 40 s it answers that the import goes on (`pending`: a client would time out), the Scene to be found with `list_scenes`. It does not wait for the review of the import (the monuments: the window stays open on it for the user); a new import is refused while that review waits. |
 | `scene_preview` | Opens the Scene, waits until it is built (an import under way, `importEnCours`; not the « New scene » window, which may stay open on a review), returns a JPEG of its view, read from the board's canvas (`boardImage`: drawn even when the window is covered or minimised, the page never throttled, `backgroundThrottling: false`; each frame waited at most 120 ms; `mcp:capture`, a screenshot, only if the canvas cannot be read), at most 1280 px wide. With a `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` in compass degrees, `pitch` in degrees down), the Panel's camera is set to it for this image (`cameraOfView`: the orbit point, `camDist`, `camRotX` the pitch, `camRotY` = −facing) and put back after. With `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), the framing of a photo taken in the street (see « A view from a standing point »). |
 
@@ -245,6 +251,59 @@ call order, `counts()`, `mark(changeId, refused)` and `markAll(refused)` (they r
 changed: more than one means the cascade went on), `validate()`, `onChange(fn)` (a change recorded, a mark,
 a validation, an undo).
 
+## Correcting a building
+
+`set_building` and `set_openings` (`src/mcp-building-tools.js`) are the first tools that write. Each goes through `deps.change` (above): ONE undo
+step and ONE journaled change per call. The decisions are in `src/building-corrections.js` (PURE): the building editor's own functions
+(`supprimerNiveau`, `dupliquerNiveau`, `modifierNiveau`, `ajouterOuverture`, `modifierOuverture`, `fixerToit`, `trimFields`, `withBalcony`), and the reading's own
+`locateFacades` / `bayNumbering` (`building-reading.js`), so that the facade id and the bay number `read_building` gives are the handles a correction takes.
+
+**The flow of a call.** The tool finds the building, runs the whole request on a COPY of its `batiment` (`correctBuilding`): a request that is invalid anywhere is
+refused with a sentence (`CorrectionError`, a `ToolError` for the AI) before anything is written, costing no image and no undo step; one that changes
+nothing says so and is not journaled. Otherwise the label is made from the request and the account, and `deps.change` runs `correctBuilding` on the live
+building (the copy is swapped in place), then `appliquerBatiment` (the editor's own gesture: the element's 2D frame and real height follow the building).
+The answer is text and structured content: the account (what was laid, refused with its reason, replaced, removed, the new levels), and a reminder to call
+`read_building` and `scene_preview`.
+
+**`set_building(scene_id, building_id, { levels?, facade?, roof? })`**, done in that order (volumes, finishes, roof: the order that loses no work):
+
+- `levels`: `{ heights_m: [..] }` (one height per level above ground, ground floor first; the count is its length) or `{ count }`, and `keep_total_height`
+  (default false with `heights_m`: the numbers are what you get; true with `count`: the levels are made equal and the walls rise as high as before). Kept
+  total: the heights are scaled so that the top of the walls stays where it was, the slabs counted. Each height must lie within the editor's bounds (2 to 10 m):
+  refused, with the bounds, before anything is written. Levels above ground only; basements stay. Removing a level removes its walls, openings, rooms and stairs;
+  adding one duplicates the top level with its openings; THE ROOF STAYS ON THE TOP LEVEL (the former top keeps none). The account gives the openings removed or copied.
+- `facade`: `{ material?, colour? }` for the whole building (`b.facade`). `material` is a word as `read_building` reports it (`pierre`), a bundled id
+  (`int:facade:pierre`), a texture of « My textures » (`tex:…`), or `"none"` for the plain colour. A wall with a finish of its own on its outside face loses it (counted).
+- `roof`: `{ shape?, slope_deg?, overhang_m?, edge?, ridge_turn?, covering?, colour? }` on the top level, the editor's own ids and bounds (slope 5 to 60°, overhang
+  0 to 1.5 m: refused, not clamped, as `fixerToit` would silently do). What is not given stays.
+- `textureFor` decides every material: the choices are those the editor offers for the place (`texturesIntegrees()` whose usages include `mur-ext` or `toit`, the
+  registry of « My textures » for `tex:…`). An unknown material is refused with the list of valid ones; a texture that exists but does not serve the place (a ground
+  texture on a wall gives a flat colour) is refused with the sentence that says so and its usages.
+
+**`set_openings(scene_id, building_id, { facades, levels?, windows?, door?, blind? })`**, one thing per call:
+
+- `facades`: ids `f0`… from `read_building`, or `["dressed"]` (the facades that carry openings today: the import leaves party walls blind), or `["all"]`. The last two leave out
+  walls under 1.5 m (counted). `levels`: indexes, 0 the ground floor (a basement −1); omitted, every level above ground. On a level above the ground, a facade's wall is the one with the same
+  two ends; a level cut differently has none there (the account says `no_wall`).
+- `windows`: `bays` (how many per wall) or `spacing_m` (`floor((length − 0.6) / spacing)` windows, evenly spread: the real spacing is in the account), `width_m`, `height_m`, `sill_m`
+  (the editor's defaults for the type), `type` `window` or `bay`, `shutters` (colour; `shutters_closed`), `surround` (colour), `balcony` (`single`/`running`, upper levels only: the
+  opening then goes down to the floor, `withBalcony`), `railing`, `railing_colour`, `skip_bays` (numbers counted from the left). They REPLACE the wall's windows and bays;
+  its doors stay. A window that cannot be laid is counted, not an error: `overlap` (another opening, a door), `too_wide`, `too_tall` (the sill is too high for the level); one
+  too tall for the ceiling is lowered by the editor (`clamped`). A bay takes neither shutters nor surround (refused).
+- `door`: on exactly ONE facade, at `bay` (its number from 1 on the facade's LEFT as seen from outside, as `read_building` numbered the facade BEFORE the call; the door takes
+  the ground-level opening of that bay) or `from_left_m`; `level` (0), `width_m`, `height_m`, `glazed`, `leaves`, `surround`. What stands where it goes (windows, bays, doors) gives way.
+  The building's other doors on its facades are KEPT unless `replace_other_doors`; doors in partitions are never touched. With `windows`, the windows are laid first, then the door.
+- `blind: true`: every opening of the facades on the levels is removed (doors too). It does not go with `windows` or `door`.
+
+**Left and right.** `locateFacades` measures every position from the facade's LEFT end as a person standing outside sees it (`rightward`: whether the wall runs left to right); the
+writing tools convert to the wall's own direction (`runsRight`), so a bay number, `skip_bays` and `from_left_m` mean the same on every wall whichever way it was drawn.
+
+**The label** (`buildingLabel`, `openingsLabel`): English and French, short, numbers written as the language writes them (4,3 in French): « 3 levels → 2 levels (4.3 and 5 m) », « Windows 1.3 × 3 m
+every 3.4 m (level 1) », « Door 1.2 × 2.8 m on f2 », « Dressed stone facade, slate roof ». `group` is the building's name, else « Building <id> »; `ids` is the building.
+
+**Testing.** `tests/building-corrections.test.mjs` (the pure module, on buildings made with the editor's own functions and read back with `read_building`'s reading),
+`tests/mcp-building-tools.test.mjs` (the tools on a real Scene, through a stand-in `deps.change`: labels, group, refusals journal nothing, a call that changes nothing).
+
 ## Extending
 
 Add a tool in `makeTools` (`src/mcp-tools.js`): a name in snake_case, a description that says what it
@@ -266,5 +325,7 @@ by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`; the read
   replaces it, and that is how the journals know the Project changed.
 - A download deleted at « Validate » is not brought back by Ctrl+Z: the objects then restored point to a
   texture or a model no longer there.
+- A building's facade ids are the ranks of its OUTER ground walls: changing the ground floor's walls renumbers them. A bay number is read before the call, not after the windows it lays.
+- An id freed by a removed opening is given again to the next one laid (the editor's own numbering): a test or a review that follows an opening by id must look at its wall.
 - The Panel is not journaled: a change of the Scene's credits or camera stays when the change that made it is
   refused.

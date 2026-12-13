@@ -207,6 +207,7 @@ export function cablerConnexionIA(rappels){
     preview: (scene, camera = null) => sceneImage(scene, camera),
     change: (scene, meta, apply) => _runner.change(scene, meta, apply),
     noteDownload: (scene, download) => _runner.noteDownload(scene.id, download),
+    translate: tr,
   });
   const serverInfo = { name: 'storyboarder', title: 'Storyboarder', version: _rappels.version || '' };
   api.onMcpRequest(async (n, message) => {

@@ -17,6 +17,8 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/mcp-schema.js` | PUR. Vérifie les arguments selon le schéma d'entrée de l'outil (un sous-ensemble de JSON Schema), erreurs en phrases. |
 | `src/mcp-tools.js` | Les outils : ce que l'IA lit (nom, description, schéma) et ce qu'ils font, par des gestes injectés. |
 | `src/mcp-read-tools.js` | Les outils de lecture (`read_building`), réunis par `makeTools` juste après `read_scene`. |
+| `src/mcp-building-tools.js` | Les outils qui corrigent un bâtiment (`set_building`, `set_openings`) : les libellés du journal dans les deux langues, les réponses, `deps.change`. |
+| `src/building-corrections.js` | PUR. Les corrections d'un bâtiment (niveaux, fenêtres, une porte, façades aveugles, finition de façade, toit) construites sur les fonctions de l'éditeur, chacune rendant un compte rendu ; rien d'écrit quand quelque chose est invalide. |
 | `src/building-reading.js` | PUR. Un bâtiment lu pour l'IA : ses façades, ce que chacune regarde, ses ouvertures niveau par niveau, le texte ; le bâtiment où se tient un point. |
 | `src/scene-reading.js` | PUR. Les Zones, Tracés et objets d'une Scène en entrées compactes (id, genre, nom, position, matière, teinte, hauteur). |
 | `src/mcp-link.js` | Le côté fenêtre : reçoit les messages, relie les outils à l'application, l'onglet IA de la Configuration. |
@@ -24,6 +26,8 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/ai-changes.js` | PUR. Le journal des changements de l'IA dans une Scène (marques, cascade, ce que fait « Valider », fidèle à l'annulation) et l'enveloppe par laquelle passe tout outil qui écrit (`makeAiChangeRunner`). |
 | `electron/mcp-clients.js` | Le fichier de réglages de Gemini CLI : l'entrée de Storyboarder ajoutée, le reste gardé. |
 | `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le cadrage des images d'un changement, l'enveloppe des outils qui écrivent (une application de remplacement), le point d'accès, le pont. |
+| `tests/building-corrections.test.mjs` | Les corrections d'un bâtiment, sur des bâtiments faits avec les fonctions de l'éditeur et relus par la lecture. |
+| `tests/mcp-building-tools.test.mjs` | `set_building` et `set_openings` sur une vraie Scène, par un `deps.change` de remplacement. |
 | `tests/building-reading.test.mjs` | La lecture d'un bâtiment (façades, boussole, ce qu'elles regardent, travées, ouvertures), des listes d'une Scène, et la caméra d'une vue depuis un point, sur des bâtiments faits avec les fonctions de l'éditeur. |
 | `tests/mcp-reading.test.mjs` | Les outils de lecture et le `from` de `scene_preview` sur une vraie Scène. |
 | `tests/ai-changes.test.mjs` | Le journal : la cascade dans les deux sens, ce qui est remis et supprimé, l'annulation. |
@@ -123,6 +127,8 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | `list_scenes` | Les Scènes du Projet : id, nom, nombres, le lieu réel. |
 | `read_scene` | Le lieu d'une Scène, son sol, son relief, ses crédits, tracés et zones par sorte, et chaque bâtiment, zone, tracé et objet en une entrée avec son id (`building_list`, `zone_list`, `path_list`, `object_list` ; voir « Lire un bâtiment » plus bas). Chaque liste est coupée à `max_items` entrées (400) ; `near` (`x`, `z`, `radius_m`) garde ce qui est dans le rayon ; `omitted` dit ce qui a été laissé de côté. |
 | `read_building` | Un bâtiment façade par façade : niveaux, finition, toit, et pour chaque façade son id, sa longueur, sa direction de boussole, ce qu'elle regarde et ses ouvertures niveau par niveau. |
+| `set_building` | Les niveaux d'un bâtiment (hauteurs, le total gardé sur demande), la finition de façade (matière, teinte) et le toit (forme, pente, débord, bordure, couverture, teinte). Voir « Corriger un bâtiment ». |
+| `set_openings` | Des fenêtres (par travées ou entraxe, taille, allège, volets, encadrement, balcon), une porte (à une travée), ou des façades aveugles, sur des façades et niveaux donnés. Voir « Corriger un bâtiment ». |
 | `create_scene_from_place` | Importe un lieu (nom ou `lat`/`lon`, `size_m`, `detail`) par la fenêtre « Nouvelle scène », que l'utilisateur voit et peut annuler (`importerPourIA`). Après 40 s, il répond que l'import continue (`pending` : un client abandonnerait), la Scène à retrouver par `list_scenes`. Il n'attend pas la revue de l'import (les monuments : la fenêtre reste ouverte dessus pour l'utilisateur) ; un nouvel import est refusé tant que cette revue attend. |
 | `scene_preview` | Ouvre la Scène, attend qu'elle soit construite (un import en cours, `importEnCours` ; pas la fenêtre « Nouvelle scène », qui peut rester ouverte sur une revue), rend un JPEG de sa vue, lu dans le canevas du plan de travail (`boardImage` : dessiné même fenêtre couverte ou réduite, la page jamais ralentie, `backgroundThrottling: false` ; chaque image attendue 120 ms au plus ; `mcp:capture`, une capture d'écran, seulement si le canevas ne se lit pas), 1280 px de large au plus. Avec une `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` en degrés de boussole, `pitch` en degrés vers le bas), la caméra de la Case y est mise pour cette image (`cameraOfView` : le point d'orbite, `camDist`, `camRotX` l'inclinaison, `camRotY` = −facing) puis remise. Avec `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), le cadrage d'une photo prise dans la rue (voir « Une vue depuis un point »). |
 
@@ -253,6 +259,58 @@ l'ordre des appels, `counts()`, `mark(changeId, refused)` et `markAll(refused)` 
 marque a changé : plus d'un veut dire que la cascade a suivi), `validate()`, `onChange(fn)` (un changement
 noté, une marque, une validation, une annulation).
 
+## Corriger un bâtiment
+
+`set_building` et `set_openings` (`src/mcp-building-tools.js`) sont les premiers outils qui écrivent. Chacun passe par `deps.change` (plus haut) : UNE étape
+d'annulation et UN changement noté par appel. Les décisions sont dans `src/building-corrections.js` (PUR) : les fonctions propres de l'éditeur de bâtiment
+(`supprimerNiveau`, `dupliquerNiveau`, `modifierNiveau`, `ajouterOuverture`, `modifierOuverture`, `fixerToit`, `trimFields`, `withBalcony`), et `locateFacades` /
+`bayNumbering` de la lecture (`building-reading.js`), si bien que l'id de façade et le numéro de travée que donne `read_building` sont les poignées que prend une correction.
+
+**Le déroulé d'un appel.** L'outil trouve le bâtiment et passe toute la demande sur une COPIE de son `batiment` (`correctBuilding`) : une demande invalide quelque part est
+refusée par une phrase (`CorrectionError`, une `ToolError` pour l'IA) avant que rien soit écrit, sans image ni étape d'annulation ; une demande qui ne change rien le dit et n'est
+pas notée. Sinon le libellé se fait d'après la demande et le compte rendu, et `deps.change` passe `correctBuilding` sur le bâtiment vivant (la copie est échangée sur place),
+puis `appliquerBatiment` (le geste de l'éditeur : le cadre 2D de l'élément et sa hauteur réelle suivent le bâtiment). La réponse est du texte et du contenu structuré : le
+compte rendu (ce qui est posé, refusé avec sa raison, remplacé, retiré, les nouveaux niveaux), et un rappel d'appeler `read_building` et `scene_preview`.
+
+**`set_building(scene_id, building_id, { levels?, facade?, roof? })`**, dans cet ordre (volumes, finitions, toit : l'ordre qui ne perd aucun travail) :
+
+- `levels` : `{ heights_m: [..] }` (une hauteur par niveau au-dessus du sol, rez-de-chaussée d'abord ; le nombre est sa longueur) ou `{ count }`, et `keep_total_height`
+  (faux par défaut avec `heights_m` : les nombres donnés sont ce qu'on obtient ; vrai avec `count` : les niveaux sont égaux et les murs montent aussi haut qu'avant). Total gardé :
+  les hauteurs sont mises à l'échelle pour que le haut des murs reste où il était, dalles comprises. Chaque hauteur doit tenir dans les bornes de l'éditeur (2 à 10 m) :
+  refusée, avec les bornes, avant toute écriture. Seulement les niveaux au-dessus du sol ; les sous-sols restent. Retirer un niveau retire ses murs, ouvertures, pièces et escaliers ;
+  en ajouter un duplique le niveau du haut avec ses ouvertures ; LE TOIT RESTE SUR LE NIVEAU DU HAUT (l'ancien n'en garde pas). Le compte rendu dit les ouvertures retirées ou copiées.
+- `facade` : `{ material?, colour? }` pour tout le bâtiment (`b.facade`). `material` est un mot comme `read_building` le rend (`pierre`), un id livré
+  (`int:facade:pierre`), une texture de « Mes textures » (`tex:…`), ou `"none"` pour la couleur unie. Un mur qui a un revêtement propre sur sa face extérieure le perd (compté).
+- `roof` : `{ shape?, slope_deg?, overhang_m?, edge?, ridge_turn?, covering?, colour? }` sur le niveau du haut, les ids et bornes de l'éditeur (pente 5 à 60°, débord 0 à 1,5 m :
+  refusés, pas ramenés aux bornes comme le ferait `fixerToit` en silence). Ce qui n'est pas donné reste.
+- `textureFor` décide de chaque matière : les choix sont ceux que l'éditeur offre pour l'endroit (`texturesIntegrees()` dont les usages comptent `mur-ext` ou `toit`, le registre de
+  « Mes textures » pour `tex:…`). Une matière inconnue est refusée avec la liste des valides ; une texture qui existe mais ne sert pas l'endroit (une texture de sol sur un mur donne un aplat)
+  est refusée avec la phrase qui le dit et ses usages.
+
+**`set_openings(scene_id, building_id, { facades, levels?, windows?, door?, blind? })`**, une chose par appel :
+
+- `facades` : les ids `f0`… de `read_building`, ou `["dressed"]` (les façades qui portent des ouvertures aujourd'hui : l'import laisse les murs mitoyens aveugles), ou `["all"]`. Ces deux
+  derniers laissent de côté les murs de moins de 1,5 m (comptés). `levels` : des indices, 0 le rez-de-chaussée (un sous-sol −1) ; absent, tous les niveaux au-dessus du sol. Sur un niveau au-dessus du sol,
+  le mur d'une façade est celui qui a les mêmes deux bouts ; un niveau découpé autrement n'en a pas là (le compte rendu dit `no_wall`).
+- `windows` : `bays` (combien par mur) ou `spacing_m` (`floor((longueur − 0,6) / entraxe)` fenêtres, réparties également : l'entraxe réel est dans le compte rendu), `width_m`, `height_m`, `sill_m`
+  (les valeurs de l'éditeur pour le type), `type` `window` ou `bay`, `shutters` (couleur ; `shutters_closed`), `surround` (couleur), `balcony` (`single`/`running`, niveaux supérieurs
+  seulement : l'ouverture descend alors jusqu'au sol, `withBalcony`), `railing`, `railing_colour`, `skip_bays` (numéros comptés depuis la gauche). Elles REMPLACENT les fenêtres et baies du mur ;
+  ses portes restent. Une fenêtre qui ne peut pas être posée est comptée, pas une erreur : `overlap` (une autre ouverture, une porte), `too_wide`, `too_tall` (l'allège est trop haute pour le niveau) ;
+  une fenêtre trop haute pour le plafond est abaissée par l'éditeur (`clamped`). Une baie ne prend ni volets ni encadrement (refusé).
+- `door` : sur UNE seule façade, à `bay` (son numéro depuis 1 à GAUCHE de la façade vue de l'extérieur, comme `read_building` a numéroté la façade AVANT l'appel ; la porte prend l'ouverture du
+  rez-de-chaussée de cette travée) ou à `from_left_m` ; `level` (0), `width_m`, `height_m`, `glazed`, `leaves`, `surround`. Ce qui se trouve là où elle va (fenêtres, baies, portes) lui cède la place.
+  Les autres portes du bâtiment sur ses façades sont GARDÉES sauf `replace_other_doors` ; les portes des cloisons ne sont jamais touchées. Avec `windows`, les fenêtres sont posées d'abord, puis la porte.
+- `blind: true` : toutes les ouvertures des façades sur les niveaux sont retirées (les portes aussi). Il ne va pas avec `windows` ni `door`.
+
+**Gauche et droite.** `locateFacades` mesure chaque position depuis le bout GAUCHE de la façade tel que le voit une personne debout dehors (`rightward` : le mur va-t-il de gauche à droite) ; les
+outils d'écriture convertissent vers le sens propre du mur (`runsRight`), si bien qu'un numéro de travée, `skip_bays` et `from_left_m` disent la même chose sur chaque mur, quel que soit son sens de tracé.
+
+**Le libellé** (`buildingLabel`, `openingsLabel`) : anglais et français, court, nombres écrits comme la langue les écrit (4,3 en français) : « 3 niveaux → 2 niveaux (4,3 et 5 m) », « Fenêtres 1,3 × 3 m
+tous les 3,4 m (niveau 1) », « Porte 1,2 × 2,8 m sur f2 », « Façade en pierre de taille, toit en ardoise ». `group` est le nom du bâtiment, sinon « Building <id> » ; `ids` est le bâtiment.
+
+**Tester.** `tests/building-corrections.test.mjs` (le module pur, sur des bâtiments faits avec les fonctions de l'éditeur et relus par la lecture de `read_building`),
+`tests/mcp-building-tools.test.mjs` (les outils sur une vraie Scène, par un `deps.change` de remplacement : libellés, groupe, un refus ne note rien, un appel qui ne change rien).
+
 ## Étendre
 
 Ajouter un outil dans `makeTools` (`src/mcp-tools.js`) : un nom en snake_case, une description qui dit ce
@@ -275,5 +333,7 @@ par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de rempla
   l'ouverture d'un Projet la remplace, et c'est ainsi que les journaux savent que le Projet a changé.
 - Un téléchargement supprimé à « Valider » ne revient pas par Ctrl+Z : les objets alors remis renvoient à une
   texture ou un modèle qui n'est plus là.
+- Les ids de façade d'un bâtiment sont les rangs de ses murs EXTÉRIEURS du rez-de-chaussée : changer les murs du rez-de-chaussée les renumérote. Un numéro de travée se lit avant l'appel, pas après les fenêtres qu'il pose.
+- Un id libéré par une ouverture retirée est redonné à la suivante posée (la numérotation de l'éditeur) : un test ou une revue qui suit une ouverture par son id doit regarder son mur.
 - La Case n'est pas dans le journal : un changement des crédits ou de la caméra de la Scène reste quand le
   changement qui l'a fait est refusé.

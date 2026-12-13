@@ -11,6 +11,7 @@ import { ToolError, toolText } from './mcp-protocol.js';
 import { DETAIL_LEVELS, ZONE_SIDE_MAX } from './osm-scene.js';
 import { estUnBatimentPlace, encombrementDuBatiment } from './batiment-element.js';
 import { makeReadTools } from './mcp-read-tools.js';
+import { makeBuildingTools } from './mcp-building-tools.js';
 import { readSceneThings, LIST_CAP } from './scene-reading.js';
 import { buildingAt } from './building-reading.js';
 import { hauteurDuRelief } from './terrain-relief.js';
@@ -19,7 +20,7 @@ import { WALL_PX_PER_UNIT_3D, PANEL_CAM_DEFAULT_DIST_3D, GROUND_Y_DEFAULT_3D } f
 /** What the AI is told of the server when it connects. */
 export const INSTRUCTIONS = [
   'Storyboarder is a comic storyboarding application. Its Scenes are 3D sets (buildings, roads, grounds, relief, objects) that its Panels film.',
-  'Start with list_scenes or create_scene_from_place; read_scene tells what a Scene holds, read_building reads one building facade by facade; scene_preview shows the Scene as an image, from above or from a standing point in the street.',
+  'Start with list_scenes or create_scene_from_place; read_scene tells what a Scene holds, read_building reads one building facade by facade; scene_preview shows the Scene as an image, from above or from a standing point in the street; set_building and set_openings correct a building (levels, finishes, roof, windows, doors) and the user reviews every change afterwards.',
   'Distances are metres. In a Scene, x points east and z points south, from the centre of the Scene.',
 ].join(' ');
 
@@ -275,7 +276,8 @@ export function framingView(bounds, { fovY, pageAspect, imageAspect }){
  *   - change(scene, meta, apply): EVERY TOOL THAT WRITES goes through it (ai-changes.js, makeAiChangeRunner):
  *     one undo step and one journaled change per call; `apply(objects)` mutates the Scene's objects array in
  *     place and returns the tool's result, a ToolError it throws leaves nothing changed;
- *   - noteDownload(scene, { kind, id }): a texture or a model downloaded for this Scene.
+ *   - noteDownload(scene, { kind, id }): a texture or a model downloaded for this Scene;
+ *   - translate(en, fr): the application's own wording (the names of the levels it makes).
  */
 export function makeTools(deps){
   const tools = [
@@ -397,7 +399,8 @@ export function makeTools(deps){
       },
     },
   ];
-  // The reading tools go right after read_scene.
+  // The reading tools go right after read_scene; the tools that correct a building after scene_preview.
   tools.splice(tools.findIndex(t => t.name === 'read_scene') + 1, 0, ...makeReadTools(deps, { sceneOf, objectsOf }));
+  tools.push(...makeBuildingTools(deps, { sceneOf, objectsOf }));
   return tools;
 }

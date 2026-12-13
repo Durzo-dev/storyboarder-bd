@@ -271,16 +271,63 @@ export function bayNumbering(positions){
 
 
 /**
+ * WHERE EVERY OPENING STANDS ON THE FACADES, in the building's own frame (no position needed): the levels, the ground
+ * level, the facades `{ id, wall, length, outward, rightward }` (`rightward`: the wall runs from the viewer's left to
+ * the viewer's right, seen from outside), and for each facade the openings on it `{ op, level, from_left_m }`, every
+ * position measured from its left end. An opening of an upper level belongs to the facade whose line it stands on and
+ * whose outward side it shares. `elsewhere`, `inPartitions`: openings on no facade, in partitions. The reading and the
+ * writing tools (building-corrections.js) both go through it: one decision for « which facade is f3 », « which bay ».
+ */
+export function locateFacades(b){
+  const levels = niveauxTries(b);
+  const ground = groundLevelOf(b);
+  const indexOf = levelIndexes(levels);
+  const out = { levels, ground, indexOf, facades: [], items: new Map(), elsewhere: 0, inPartitions: 0, partitions: 0 };
+  if (!ground) return out;
+  const outer = outerWallsOf(b, ground);
+  out.partitions = (b.murs || []).filter(m => m.niveauId === ground.id).length - outer.length;
+  out.facades = outer.map(({ wall, length, outward }, k) => {
+    const dir = unit({ x: wall.b.x - wall.a.x, z: wall.b.z - wall.a.z });
+    // Seen from outside, facing the wall, the viewer's right is (n.z, −n.x): the wall runs left to right when its direction goes that way.
+    // (A turn of the whole building changes none of it: both vectors turn together.)
+    return { id: `f${k}`, wall, length, outward, rightward: dot(dir, { x: outward.z, z: -outward.x }) > 0 };
+  });
+  out.items = new Map(out.facades.map(f => [f.id, []]));
+  const outerOf = new Map(levels.map(n => [n.id, n.id === ground.id ? outer : (n.elevation > -EPS ? outerWallsOf(b, n) : [])]));
+  for (const op of b.ouvertures || []) {
+    const wall = (b.murs || []).find(m => m.id === op.murId);
+    const level = wall && levels.find(n => n.id === wall.niveauId);
+    if (!level) continue;
+    if (level.elevation < -EPS) { out.elsewhere++; continue; }
+    const on = outerOf.get(level.id).find(x => x.wall.id === wall.id);
+    if (!on) { out.inPartitions++; continue; }
+    const p = { x: wall.a.x + (wall.b.x - wall.a.x) * op.le, z: wall.a.z + (wall.b.z - wall.a.z) * op.le };
+    let best = null;
+    for (const e of out.facades) {
+      if (dot(e.outward, on.outward) < 0.9) continue;
+      const w = e.wall, u = { x: (w.b.x - w.a.x) / e.length, z: (w.b.z - w.a.z) / e.length };
+      const rel = { x: p.x - w.a.x, z: p.z - w.a.z };
+      const t = dot(rel, u), off = Math.abs(dot(rel, { x: -u.z, z: u.x }));
+      if (off > READING.onFacade || t < -READING.onFacade || t > e.length + READING.onFacade) continue;
+      if (!best || off < best.off) best = { e, t, off };
+    }
+    if (!best) { out.elsewhere++; continue; }
+    const along = best.e.rightward ? best.t : best.e.length - best.t;
+    out.items.get(best.e.id).push({ op, level, from_left_m: round(Math.min(best.e.length, Math.max(0, along)), 2) });
+  }
+  return out;
+}
+
+/**
  * The reading of one placed building. `o`: the Scene's element (objType batiment); `around`: surroundingsOf.
  * Returns { name, position, size, levels, facade_finish, roof, facades, partitions, notes } (see docs/en/mcp.md).
  */
 export function readBuilding(o, around){
   const b = o.batiment;
   const frame = frameOf(o);
-  const levels = niveauxTries(b);
-  const ground = groundLevelOf(b);
+  const located = locateFacades(b);
+  const { levels, ground, indexOf } = located;
   const size = encombrementDuBatiment(b);
-  const indexOf = levelIndexes(levels);
   const out = {
     name: o.name || b.nom || '',
     position: { x: round(o.wxFloor || 0), z: round(o.wzFloor || 0), rotation_deg: round((o.rotY || 0) * 180 / Math.PI, 1) },
@@ -293,60 +340,30 @@ export function readBuilding(o, around){
   if (!ground) { out.notes.push('The building has no level.'); return out; }
 
   // The outer ground walls are the facades.
-  const outer = outerWallsOf(b, ground);
-  out.partitions = (b.murs || []).filter(m => m.niveauId === ground.id).length - outer.length;
-  if (!outer.length) out.notes.push('No closed room on the ground level: the outer walls cannot be told from partitions, so no facade is listed.');
+  out.partitions = located.partitions;
+  if (!located.facades.length) out.notes.push('No closed room on the ground level: the outer walls cannot be told from partitions, so no facade is listed.');
   const own = groundRingsOf(o);
-  const entries = outer.map(({ wall, length, outward }, k) => {
-    const dir = unit({ x: wall.b.x - wall.a.x, z: wall.b.z - wall.a.z });
+  const entries = located.facades.map(({ id, wall, length, outward, rightward }) => {
     const outWorld = frame.vector(outward);
-    // Seen from outside, facing the wall, the viewer's right is (n.z, −n.x): the wall runs left to right when its direction goes that way.
-    const rightward = dot(frame.vector(dir), { x: outWorld.z, z: -outWorld.x }) > 0;
     const a = frame.point(wall.a), c = frame.point(wall.b);
     const [left, right] = rightward ? [a, c] : [c, a];
     const pt = (p) => ({ x: round(p.x), z: round(p.z) });
     const bearing = bearingOf(outWorld);
     const facade = {
-      id: `f${k}`, wall_id: wall.id, length_m: round(length),
+      id, wall_id: wall.id, length_m: round(length),
       faces: compassWord(bearing), faces_degrees: round(bearing, 0),
       centre: pt({ x: (a.x + c.x) / 2, z: (a.z + c.z) / 2 }), ends: { left: pt(left), right: pt(right) },
       ...(length < READING.minorLength ? { minor: true } : {}),
       looks_at: lookAtFacade({ a, b: c, thickness: wall.epaisseur }, outWorld, own, around),
     };
     if (wall.revetement && wall.revetement.exterieur) facade.finish = finishOf(revetementDeLaFace(b, ground.id, wall, null));
-    return { facade, wall, length, outward, rightward };
+    return facade;
   });
+  if (located.inPartitions) out.notes.push(`${located.inPartitions} opening(s) are in partitions (inside doors), not on a facade.`);
+  if (located.elsewhere) out.notes.push(`${located.elsewhere} opening(s) are on no facade (a basement, or a level whose walls do not stand where the ground floor's do).`);
 
-  // Every opening goes to the facade it stands on.
-  const outerOf = new Map(levels.map(n => [n.id, n.id === ground.id ? outer : (n.elevation > -EPS ? outerWallsOf(b, n) : [])]));
-  const items = new Map(entries.map(e => [e.facade.id, []]));
-  let elsewhere = 0, inPartitions = 0;
-  for (const op of b.ouvertures || []) {
-    const wall = (b.murs || []).find(m => m.id === op.murId);
-    const level = wall && levels.find(n => n.id === wall.niveauId);
-    if (!level) continue;
-    if (level.elevation < -EPS) { elsewhere++; continue; }
-    const on = outerOf.get(level.id).find(x => x.wall.id === wall.id);
-    if (!on) { inPartitions++; continue; }
-    const p = { x: wall.a.x + (wall.b.x - wall.a.x) * op.le, z: wall.a.z + (wall.b.z - wall.a.z) * op.le };
-    let best = null;
-    for (const e of entries) {
-      if (dot(e.outward, on.outward) < 0.9) continue;
-      const w = e.wall, u = { x: (w.b.x - w.a.x) / e.length, z: (w.b.z - w.a.z) / e.length };
-      const rel = { x: p.x - w.a.x, z: p.z - w.a.z };
-      const t = dot(rel, u), off = Math.abs(dot(rel, { x: -u.z, z: u.x }));
-      if (off > READING.onFacade || t < -READING.onFacade || t > e.length + READING.onFacade) continue;
-      if (!best || off < best.off) best = { e, t, off };
-    }
-    if (!best) { elsewhere++; continue; }
-    const along = best.e.rightward ? best.t : best.e.length - best.t;
-    items.get(best.e.facade.id).push({ op, level, from_left_m: round(Math.min(best.e.length, Math.max(0, along)), 2) });
-  }
-  if (inPartitions) out.notes.push(`${inPartitions} opening(s) are in partitions (inside doors), not on a facade.`);
-  if (elsewhere) out.notes.push(`${elsewhere} opening(s) are on no facade (a basement, or a level whose walls do not stand where the ground floor's do).`);
-
-  out.facades = entries.map(({ facade }) => {
-    const here = items.get(facade.id);
+  out.facades = entries.map((facade) => {
+    const here = located.items.get(facade.id);
     const bays = bayNumbering(here.map(i => i.from_left_m));
     return { ...facade, openings: here.length, bays: bays.count, ...(here.length ? { levels: readLevels(here, levels, indexOf, bays) } : {}) };
   });
