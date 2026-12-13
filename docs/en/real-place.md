@@ -116,7 +116,7 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    wears shutters (on three levels at most from 1850 to 1914, `shuttersUpTo`: no city block of that time has leaf
    shutters; four otherwise, as the old houses of a small town have) and a surround, the ironwork guard of its windows (`guard`, 1700 to 1914, on a building of three levels or more: every upper
    window of the street side that has no balcony), what its region changes in a period (`REGION_RULES`, by `ruleRegionOf`: Alsace
-   before 1850 has a low window on a sill and no guard; Flanders and Artois before 1915 have no leaf shutters), and its balconies by count of levels (`ERA_RULES`, `balconyAt`: the two
+   before 1850 has a low window on a sill and no guard; Flanders and Artois before 1915, and where the year is not known, have no leaf shutters), and its balconies by count of levels (`ERA_RULES`, `balconyAt`: the two
    running balconies of a block of 1850-1914 with five levels or more, single ones on the first floor of a
    smaller one, masonry ones one window in four from 1915 (`every`, the third of each run of four, none on a short wall: a block of the 1930s has few, in a stack), balconies two windows wide with a bare window between them (`group`) on every floor from 1946, deep glazed ones two windows wide
    after 1975, on every side, not the street side only (`everySide`)), ⚠️ a table from general knowledge, checked against street photos for the city blocks of before 1915

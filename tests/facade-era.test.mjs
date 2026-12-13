@@ -107,9 +107,12 @@ describe('the facade of a dwelling, by its era', () => {
     assert.deepEqual([1650, 1800, 1880].map(y => at(y, 50.64, 3.06).shutters), [false, false, false]);
     assert.equal(at(1800, 50.64, 3.06).shutterColour, null);
     assert.equal(at(1800, 50.29, 2.78).shutters, false, 'Arras');
-    // From 1915 on, and without a known year, as the rest of the country; its guards and its window are the period's.
+    // From 1915 on, as the rest of the country; its guards and its window are the period's.
     assert.equal(at(1930, 50.64, 3.06).shutters, true);
-    assert.equal(at(undefined, 50.64, 3.06).shutters, true);
+    // Without a known year (most of an old centre: seen at Arras): none either; Paris keeps its own.
+    assert.equal(at(undefined, 50.64, 3.06).shutters, false);
+    assert.equal(at(undefined, 48.86, 2.35).shutters, true);
+    assert.deepEqual(at(undefined, 50.64, 3.06).window, PLAIN_WINDOW);
     assert.ok(at(1800, 50.64, 3.06, 3).guard);
     assert.deepEqual(at(1800, 50.64, 3.06).window, ERA_RULES['1700-1849'].window);
     // Paris, Rouen and Strasbourg keep theirs.
