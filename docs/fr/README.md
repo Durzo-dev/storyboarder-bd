@@ -95,6 +95,7 @@ Une section sans objet est omise.
 | [real-place.md](real-place.md) | Une Scène depuis un lieu réel : OpenStreetMap, relief, écran d'import. |
 | [tree-species.md](tree-species.md) | Les essences d'arbres générées (EZ-Tree) : leur fiche, leurs réglages. |
 | [mcp.md](mcp.md) | La connexion d'une IA : un serveur MCP pour l'IA de l'utilisateur, ses outils, sa sécurité. |
+| [correction-guide.md](correction-guide.md) | Le guide qu'une IA lit avant de corriger une Scène importée : ses parties, pourquoi chaque consigne y est, ses tests. |
 
 ---
 

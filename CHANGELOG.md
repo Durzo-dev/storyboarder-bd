@@ -13,6 +13,53 @@ version coûterait plus qu'il ne rapporte.
 
 ---
 
+## v1.18.0
+
+**Votre IA corrige une Scène.** Branchée à Storyboarder, votre IA ne se contente plus de lire une Scène : elle
+peut la rapprocher du lieu réel. Vous lui demandez de corriger un lieu importé, et elle règle les bâtiments
+(niveaux, fenêtres, portes, revêtements, toits), les sols, les arbres et les objets, ajoute ce qui manque (un bâtiment, une haie, une pelouse, un banc), prend
+des textures et des modèles dans les stores, et se compare aux photos de rue du lieu. Chaque changement
+s'applique tout de suite, et vous les revoyez ensuite un par un.
+
+### Ce qui change pour vous
+
+**Ce que l'IA sait faire.** Corriger un bâtiment : le nombre et la hauteur de ses niveaux, ses fenêtres et sa
+porte (par travées), les murs aveugles, la matière et la teinte de ses façades, son toit. Corriger le sol :
+la matière, la teinte et la hauteur des Zones et des Tracés (une place et les rues qui la traversent d'un seul
+geste). Corriger les objets : déplacer, redimensionner (le pied de l'arbre reste en place), changer d'essence
+ou de modèle, retirer, copier, en ajouter. Créer ce que l'import a manqué : un bâtiment (un rectangle ou
+un contour, ses niveaux, son toit, ses matières, percé comme ceux de l'import), un Tracé (route, mur, clôture,
+haie), une Zone ; ce qui sort de la zone de la Scène ou tombe sur un autre bâtiment est refusé. Chercher et télécharger dans les stores : des textures de Poly
+Haven et d'ambientCG, et, si votre compte Sketchfab est connecté, des modèles libres et légers ; ils sont
+crédités dans la Scène. Voir : la Scène de dessus, ou depuis un point de la rue comme une photo, et les photos
+de rue (Panoramax) d'un bâtiment ou d'un point, pour comparer.
+
+**Revoir ses changements.** Une Scène que l'IA a modifiée montre un bandeau « Votre IA a modifié cette Scène :
+N changements à revoir ». « Revoir » ouvre la liste, groupée par bâtiment ou par objet ; survoler un
+changement montre la Scène avant et après. « Refuser » marque un changement (il se reprend par « Garder »),
+« Valider » défait d'un coup les changements refusés et supprime les textures et modèles téléchargés pour la
+Scène que plus rien n'utilise. Ctrl+Z défait un appel entier de l'IA. Le manuel en parle dans « Scène depuis
+un lieu réel » et « Changements de votre IA ».
+
+**Un guide pour l'IA.** L'IA lit, avant de corriger, un guide écrit pour elle : l'ordre des corrections, comment
+compter les niveaux et les travées sur une photo, ce qu'il ne faut pas toucher, quand regarder, quand
+s'arrêter, ce que vous allez revoir.
+
+### Sous le capot
+
+- Les outils de la connexion passent de quatre à une vingtaine, dont : `read_building`, `place_photos`, `set_building`,
+  `set_openings`, `set_ground`, `edit_objects`, `add_object`, `add_building`, `add_path`, `add_zone`, `search_textures`, `use_texture`,
+  `search_models`, `use_model`, `correction_guide`, et `scene_preview` avec une vue `from`.
+- Chaque outil qui écrit passe par `deps.change` (`src/ai-changes.js`) : une étape d'annulation, un
+  changement au journal, les images avant et après ; les décisions de chaque outil sont pures
+  (`building-corrections.js`, `scene-corrections.js`, `ai-store-rules.js`, `street-photos.js`,
+  `mcp-guide.js`) et testées sur de vraies Scènes.
+- La revue : `src/ai-review.js` (décisions pures) et `src/ai-review-ui.js` (bandeau et fenêtre).
+- Un test piloté rejoue une séance de correction entière sur un lieu enregistré
+  (`tests/app/ai-correction-session.test.mjs`) ; `tests/mcp-guide.test.mjs` garde le guide contre les vrais
+  outils.
+- Documentation : `docs/en|fr/mcp.md` mis à jour, `docs/en|fr/correction-guide.md` pour le guide.
+
 ## v1.17.0
 
 **Les modèles de Sketchfab se téléchargent.** On se connecte à son compte Sketchfab depuis le store,

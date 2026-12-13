@@ -4,7 +4,10 @@
 
 Storyboarder does not ship an AI. The user connects their own (Claude Desktop, Gemini CLI…) through the
 Model Context Protocol: the open application is an MCP server, and the AI calls its tools to read the
-Scenes, import a real place, and see a Scene as an image.
+Scenes and their buildings, import a real place, see a Scene as an image (from above, or from a point in the
+street), look at the street photos of the place, and correct a Scene (buildings, ground, objects, textures and
+models of the stores). The user reviews every change afterwards. [The correction guide](correction-guide.md)
+is the text the AI reads before it corrects.
 
 ## What lives where
 
@@ -33,6 +36,7 @@ Scenes, import a real place, and see a Scene as an image.
 | `src/mcp-stores-link.js` | The window's side of them: the application's own searches and downloads, and what « Validate » deletes (`aiDownloads`). |
 | `src/mcp-create-tools.js` | The tools that create (`add_building`, `add_path`, `add_zone`): a dry run on a copy, the journal's labels in both languages, `deps.change` framed on what is created, the answers. |
 | `src/scene-creations.js` | PURE. A building, a Path and a Zone made as the import makes them, and the refusals (outside the zone, on another building, an outline crossing itself, too small). |
+| `src/mcp-guide.js` | PURE. The correction guide (`correction_guide`): its text in parts, written for the tools the application has, and the tool; aggregated by `makeTools` right after `list_scenes`. See [correction-guide.md](correction-guide.md). |
 | `electron/mcp-clients.js` | Gemini CLI's settings file: Storyboarder's entry added, the rest kept. |
 | `tests/mcp.test.mjs` | Schema, protocol, the tools on a real Scene, the framing of a change's images, the wrapper of the writing tools (a stand-in application), the endpoint, the bridge. |
 | `tests/building-reading.test.mjs` | The reading of a building (facades, compass, what they look at, bays, openings), of a Scene's lists, and the camera of a view from a standing point, on buildings made with the editor's own functions. |
@@ -47,6 +51,8 @@ Scenes, import a real place, and see a Scene as an image.
 | `tests/scene-creations.test.mjs` | The creations on a real Scene: outlines, the rectangle's turn, overlaps and party walls, a building read back and corrected, Paths and Zones as the import makes them, every refusal writing nothing. |
 | `tests/mcp-create-tools.test.mjs` | The tools that create: labels, group, the images' framing, refusals; one undo step a call and a creation refused then validated, through the real journal. |
 | `tests/app/ai-stores.test.mjs` | The stores' tools in the real application with simulated stores, and the deletion on its own libraries. |
+| `tests/mcp-guide.test.mjs` | The guide against the real tools: every name and argument it cites, every tool cited, its size, the server's instructions. |
+| `tests/app/ai-correction-session.test.mjs` | A whole correction session through the tools on a replayed place: one change a call, labels in both languages, one undo, a refusal then « Validate ». |
 
 ## Turning it on
 
@@ -133,6 +139,7 @@ the application opens.
 | Tool | Does |
 |---|---|
 | `list_scenes` | The Project's Scenes: id, name, counts, the real place. |
+| `correction_guide` | The guidelines for correcting an imported Scene: the order, how to count, what not to touch, when to look and to stop, what the user reviews. No argument, or a `topic` for one part. READ ONCE BEFORE correcting. See « The correction guide ». |
 | `read_scene` | A Scene's place, ground, relief, credits, paths and zones by kind, and each building, zone, path and object as an entry with its id (`building_list`, `zone_list`, `path_list`, `object_list`; see « Reading a building » below). Each list is cut at `max_items` entries (400); `near` (`x`, `z`, `radius_m`) keeps what lies within the radius; `omitted` says what was left out. |
 | `read_building` | One building facade by facade: levels, finish, roof, and for each facade its id, length, compass direction, what it looks at and its openings level by level. |
 | `place_photos` | For a Scene made from a real place: the street photos around a point (`near`) or of a building's facade (`building_id`, `facade_id`), as pictures with where each was taken from, its date and its Panoramax credit. Four pictures at most. See « Street photos ». |
@@ -149,7 +156,7 @@ the application opens.
 | `search_models` | Searches the bundled models, the user's models and, with their Sketchfab account connected, Sketchfab's free, light, still models. See « The stores ». |
 | `use_model` | Downloads a model `search_models` offered (at most 14 per Scene), credits it to the Scene and returns its file. See « The stores ». |
 | `create_scene_from_place` | Imports a place (name or `lat`/`lon`, `size_m`, `detail`) through the « New scene » window, which the user sees and may cancel (`importerPourIA`). After 40 s it answers that the import goes on (`pending`: a client would time out), the Scene to be found with `list_scenes`. It does not wait for the review of the import (the monuments: the window stays open on it for the user); a new import is refused while that review waits. |
-| `scene_preview` | Opens the Scene, waits until it is built (an import under way, `importEnCours`; not the « New scene » window, which may stay open on a review), returns a JPEG of its view, read from the board's canvas (`boardImage`: drawn even when the window is covered or minimised, the page never throttled, `backgroundThrottling: false`; each frame waited at most 120 ms; `mcp:capture`, a screenshot, only if the canvas cannot be read), at most 1280 px wide. With a `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` in compass degrees, `pitch` in degrees down), the Panel's camera is set to it for this image (`cameraOfView`: the orbit point, `camDist`, `camRotX` the pitch, `camRotY` = −facing) and put back after. With `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), the framing of a photo taken in the street (see « A view from a standing point »). |
+| `scene_preview` | Opens the Scene, waits until it is built (an import under way, `importEnCours`; not the « New scene » window, which may stay open on a review), returns a JPEG of its view, read from the board's canvas (`boardImage`: drawn even when the window is covered or minimised, the page never throttled, `backgroundThrottling: false`; each frame waited at most 120 ms; `mcp:capture`, a screenshot, only if the canvas cannot be read), at most 1280 px wide. With a `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` in compass degrees, `pitch` in degrees down, `field`), the Panel's camera is set to it for this image (`cameraOfView`: the orbit point, `camDist`, `camRotX` the pitch, `camRotY` = −facing) and put back after. With `from` (`x`, `z`, `facing`, `eye_height`, `pitch`, `field`), the framing of a photo taken in the street (see « A view from a standing point »). |
 
 A Scene imported from a place keeps where it comes from on its Panel, `panel.lieu` = `{ lat, lon, size_m,
 detail, country }`.
@@ -331,7 +338,7 @@ Scene list is drawn again (a Scene opened or left) and on a language change.
 
 ## Correcting a building
 
-`set_building` and `set_openings` (`src/mcp-building-tools.js`) are the first tools that write. Each goes through `deps.change` (above): ONE undo
+`set_building` and `set_openings` (`src/mcp-building-tools.js`) correct a building. Each goes through `deps.change` (above): ONE undo
 step and ONE journaled change per call. The decisions are in `src/building-corrections.js` (PURE): the building editor's own functions
 (`supprimerNiveau`, `dupliquerNiveau`, `modifierNiveau`, `ajouterOuverture`, `modifierOuverture`, `fixerToit`, `trimFields`, `withBalcony`), and the reading's own
 `locateFacades` / `bayNumbering` (`building-reading.js`), so that the facade id and the bay number `read_building` gives are the handles a correction takes.
@@ -538,12 +545,16 @@ searches answer from recordings and a download answers « simulation », nothing
 normalised by the stores' own code, and the real journal wrapper around `set_ground` and `add_object`: what « Validate » deletes and never deletes), `tests/app/ai-stores.test.mjs` (the real application with simulated stores: the searches through the real IPC, an owned
 texture laid and refused, and the deletion on the application's own libraries).
 
+## The correction guide
+
+`correction_guide({ topic? })` (`src/mcp-guide.js`, PURE) answers the guidelines an AI follows to bring an imported Scene closer to the real place: how a session goes, the order of the corrections, when and how to look, how to count, materials and colours, trees and objects, what not to touch, when to stop, what the user will review. The whole guide is about 10,000 characters; `topic` (`principles`, `order`, `looking`, `counting`, `finishes`, `objects`, `leave`, `stop`, `review`) gives one part. The server's `INSTRUCTIONS` only say to read it before correcting a Scene, so that what is sent at every connection stays short. The text is written for the tools the application has: it is given their names at each call, and cites a tool that may be absent (the creating ones) only when it is there. Its text, why each guideline is there and its tests: [correction-guide.md](correction-guide.md).
+
 ## Extending
 
 Add a tool in `makeTools` (`src/mcp-tools.js`): a name in snake_case, a description that says what it
 returns and when to use it, a closed `inputSchema` (`additionalProperties: false`), and a `run` that
 throws `ToolError` for what the AI must correct. Anything that needs the window goes through `deps`, given
-by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`; the reading tools are in `src/mcp-read-tools.js` and their decisions in `src/building-reading.js`. A tool that writes goes through `deps.change` (above), never around it.
+by `mcp-link.js`. Cite it in the correction guide (`src/mcp-guide.js`): `tests/mcp-guide.test.mjs` fails for a tool the guide never mentions. Test it in `tests/mcp.test.mjs` with stand-in `deps`; the reading tools are in `src/mcp-read-tools.js` and their decisions in `src/building-reading.js`. A tool that writes goes through `deps.change` (above), never around it.
 
 ## Pitfalls
 

@@ -4,7 +4,10 @@
 
 Storyboarder ne fournit pas d'IA. L'utilisateur branche la sienne (Claude Desktop, Gemini CLI…) par le
 Model Context Protocol : l'application ouverte est un serveur MCP, et l'IA appelle ses outils pour lire
-les Scènes, importer un lieu réel et voir une Scène en image.
+les Scènes et leurs bâtiments, importer un lieu réel, voir une Scène en image (de dessus, ou d'un point de la
+rue), regarder les photos de rue du lieu et corriger une Scène (bâtiments, sol, objets, textures et modèles
+des stores). L'utilisateur revoit ensuite chaque changement. [Le guide de correction](correction-guide.md)
+est le texte que l'IA lit avant de corriger.
 
 ## Ce qui vit où
 
@@ -33,6 +36,7 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/mcp-stores-link.js` | Leur côté fenêtre : les recherches et téléchargements mêmes de l'application, et ce que « Valider » supprime (`aiDownloads`). |
 | `src/mcp-create-tools.js` | Les outils qui créent (`add_building`, `add_path`, `add_zone`) : un essai à blanc sur une copie, les libellés du journal dans les deux langues, `deps.change` cadré sur ce qui est créé, les réponses. |
 | `src/scene-creations.js` | PUR. Un bâtiment, un Tracé et une Zone faits comme l'import les fait, et les refus (hors de la zone, sur un autre bâtiment, un contour qui se croise, trop petit). |
+| `src/mcp-guide.js` | PUR. Le guide de correction (`correction_guide`) : son texte en parties, écrit pour les outils que l'application a, et l'outil ; agrégé par `makeTools` juste après `list_scenes`. Voir [correction-guide.md](correction-guide.md). |
 | `electron/mcp-clients.js` | Le fichier de réglages de Gemini CLI : l'entrée de Storyboarder ajoutée, le reste gardé. |
 | `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le cadrage des images d'un changement, l'enveloppe des outils qui écrivent (une application de remplacement), le point d'accès, le pont. |
 | `tests/building-corrections.test.mjs` | Les corrections d'un bâtiment, sur des bâtiments faits avec les fonctions de l'éditeur et relus par la lecture. |
@@ -47,6 +51,8 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `tests/scene-creations.test.mjs` | Les créations sur une vraie Scène : contours, la rotation du rectangle, chevauchements et murs mitoyens, un bâtiment relu et corrigé, Tracés et Zones comme l'import les fait, chaque refus n'écrivant rien. |
 | `tests/mcp-create-tools.test.mjs` | Les outils qui créent : libellés, groupe, cadrage des images, refus ; une étape d'annulation par appel et une création refusée puis validée, par le vrai journal. |
 | `tests/app/ai-stores.test.mjs` | Les outils des stores dans l'application réelle aux stores simulés, et la suppression sur ses bibliothèques. |
+| `tests/mcp-guide.test.mjs` | Le guide contre les vrais outils : chaque nom et argument cité, chaque outil cité, sa taille, les instructions du serveur. |
+| `tests/app/ai-correction-session.test.mjs` | Une séance de correction entière par les outils sur un lieu rejoué : un changement par appel, libellés dans les deux langues, une annulation, un refus puis « Valider ». |
 
 ## L'activer
 
@@ -141,6 +147,7 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | Outil | Fait |
 |---|---|
 | `list_scenes` | Les Scènes du Projet : id, nom, nombres, le lieu réel. |
+| `correction_guide` | Les consignes pour corriger une Scène importée : l'ordre, comment compter, quoi ne pas toucher, quand regarder et s'arrêter, ce que l'utilisateur revoit. Aucun argument, ou un `topic` pour une partie. À LIRE UNE FOIS AVANT de corriger. Voir « Le guide de correction ». |
 | `read_scene` | Le lieu d'une Scène, son sol, son relief, ses crédits, tracés et zones par sorte, et chaque bâtiment, zone, tracé et objet en une entrée avec son id (`building_list`, `zone_list`, `path_list`, `object_list` ; voir « Lire un bâtiment » plus bas). Chaque liste est coupée à `max_items` entrées (400) ; `near` (`x`, `z`, `radius_m`) garde ce qui est dans le rayon ; `omitted` dit ce qui a été laissé de côté. |
 | `read_building` | Un bâtiment façade par façade : niveaux, finition, toit, et pour chaque façade son id, sa longueur, sa direction de boussole, ce qu'elle regarde et ses ouvertures niveau par niveau. |
 | `place_photos` | Pour une Scène faite d'un lieu réel : les photos de rue autour d'un point (`near`) ou d'une façade de bâtiment (`building_id`, `facade_id`), en images avec d'où chacune a été prise, sa date et son crédit Panoramax. Quatre images au plus. Voir « Les photos de rue ». |
@@ -157,7 +164,7 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | `search_models` | Cherche dans les modèles livrés, ceux de l'utilisateur et, son compte Sketchfab branché, les modèles libres, légers et fixes de Sketchfab. Voir « Les stores ». |
 | `use_model` | Télécharge un modèle offert par `search_models` (14 au plus par Scène), le crédite à la Scène et rend son fichier. Voir « Les stores ». |
 | `create_scene_from_place` | Importe un lieu (nom ou `lat`/`lon`, `size_m`, `detail`) par la fenêtre « Nouvelle scène », que l'utilisateur voit et peut annuler (`importerPourIA`). Après 40 s, il répond que l'import continue (`pending` : un client abandonnerait), la Scène à retrouver par `list_scenes`. Il n'attend pas la revue de l'import (les monuments : la fenêtre reste ouverte dessus pour l'utilisateur) ; un nouvel import est refusé tant que cette revue attend. |
-| `scene_preview` | Ouvre la Scène, attend qu'elle soit construite (un import en cours, `importEnCours` ; pas la fenêtre « Nouvelle scène », qui peut rester ouverte sur une revue), rend un JPEG de sa vue, lu dans le canevas du plan de travail (`boardImage` : dessiné même fenêtre couverte ou réduite, la page jamais ralentie, `backgroundThrottling: false` ; chaque image attendue 120 ms au plus ; `mcp:capture`, une capture d'écran, seulement si le canevas ne se lit pas), 1280 px de large au plus. Avec une `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` en degrés de boussole, `pitch` en degrés vers le bas), la caméra de la Case y est mise pour cette image (`cameraOfView` : le point d'orbite, `camDist`, `camRotX` l'inclinaison, `camRotY` = −facing) puis remise. Avec `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), le cadrage d'une photo prise dans la rue (voir « Une vue depuis un point »). |
+| `scene_preview` | Ouvre la Scène, attend qu'elle soit construite (un import en cours, `importEnCours` ; pas la fenêtre « Nouvelle scène », qui peut rester ouverte sur une revue), rend un JPEG de sa vue, lu dans le canevas du plan de travail (`boardImage` : dessiné même fenêtre couverte ou réduite, la page jamais ralentie, `backgroundThrottling: false` ; chaque image attendue 120 ms au plus ; `mcp:capture`, une capture d'écran, seulement si le canevas ne se lit pas), 1280 px de large au plus. Avec une `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` en degrés de boussole, `pitch` en degrés vers le bas, `field`), la caméra de la Case y est mise pour cette image (`cameraOfView` : le point d'orbite, `camDist`, `camRotX` l'inclinaison, `camRotY` = −facing) puis remise. Avec `from` (`x`, `z`, `facing`, `eye_height`, `pitch`, `field`), le cadrage d'une photo prise dans la rue (voir « Une vue depuis un point »). |
 
 Une Scène importée d'un lieu garde d'où elle vient sur sa Case, `panel.lieu` = `{ lat, lon, size_m,
 detail, country }`.
@@ -340,7 +347,7 @@ chaque fois que la liste des Scènes est redessinée (une Scène ouverte ou quit
 
 ## Corriger un bâtiment
 
-`set_building` et `set_openings` (`src/mcp-building-tools.js`) sont les premiers outils qui écrivent. Chacun passe par `deps.change` (plus haut) : UNE étape
+`set_building` et `set_openings` (`src/mcp-building-tools.js`) corrigent un bâtiment. Chacun passe par `deps.change` (plus haut) : UNE étape
 d'annulation et UN changement noté par appel. Les décisions sont dans `src/building-corrections.js` (PUR) : les fonctions propres de l'éditeur de bâtiment
 (`supprimerNiveau`, `dupliquerNiveau`, `modifierNiveau`, `ajouterOuverture`, `modifierOuverture`, `fixerToit`, `trimFields`, `withBalcony`), et `locateFacades` /
 `bayNumbering` de la lecture (`building-reading.js`), si bien que l'id de façade et le numéro de travée que donne `read_building` sont les poignées que prend une correction.
@@ -547,12 +554,16 @@ les recherches répondent d'après des enregistrements et un téléchargement r�
 normalisées par le code même des stores, et l'enveloppe réelle du journal autour de `set_ground` et `add_object` : ce que « Valider » supprime et ne supprime jamais), `tests/app/ai-stores.test.mjs` (l'application réelle aux stores simulés : les recherches par l'IPC réel, une
 texture possédée posée puis refusée, et la suppression sur les bibliothèques mêmes de l'application).
 
+## Le guide de correction
+
+`correction_guide({ topic? })` (`src/mcp-guide.js`, PUR) répond les consignes qu'une IA suit pour rapprocher une Scène importée du lieu réel : comment se passe une séance, l'ordre des corrections, quand et comment regarder, comment compter, matières et couleurs, arbres et objets, ce qu'il ne faut pas toucher, quand s'arrêter, ce que l'utilisateur va revoir. Le guide entier fait environ 10 000 caractères ; `topic` (`principles`, `order`, `looking`, `counting`, `finishes`, `objects`, `leave`, `stop`, `review`) en donne une partie. Les `INSTRUCTIONS` du serveur disent seulement de le lire avant de corriger une Scène, pour que ce qui part à chaque connexion reste court. Le texte est écrit pour les outils que l'application a : il reçoit leurs noms à chaque appel, et ne cite un outil qui peut manquer (ceux qui créent) que s'il est là. Son texte, pourquoi chaque consigne y est et ses tests : [correction-guide.md](correction-guide.md).
+
 ## Étendre
 
 Ajouter un outil dans `makeTools` (`src/mcp-tools.js`) : un nom en snake_case, une description qui dit ce
 qu'il rend et quand s'en servir, un `inputSchema` fermé (`additionalProperties: false`), et un `run` qui
 lève `ToolError` pour ce que l'IA doit corriger. Ce qui a besoin de la fenêtre passe par `deps`, fourni
-par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de remplacement ; les outils de lecture sont dans `src/mcp-read-tools.js` et leurs décisions dans `src/building-reading.js`. Un outil qui écrit passe par `deps.change` (plus haut), jamais à côté.
+par `mcp-link.js`. Le citer dans le guide de correction (`src/mcp-guide.js`) : `tests/mcp-guide.test.mjs` échoue pour un outil que le guide ne mentionne jamais. Le tester dans `tests/mcp.test.mjs` avec des `deps` de remplacement ; les outils de lecture sont dans `src/mcp-read-tools.js` et leurs décisions dans `src/building-reading.js`. Un outil qui écrit passe par `deps.change` (plus haut), jamais à côté.
 
 ## Pièges
 

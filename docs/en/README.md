@@ -95,6 +95,7 @@ A section with nothing to say is left out.
 | [real-place.md](real-place.md) | A Scene from a real place: OpenStreetMap, relief, import screen. |
 | [tree-species.md](tree-species.md) | The tree species generated (EZ-Tree): their sheets, their settings. |
 | [mcp.md](mcp.md) | The AI connection: an MCP server for the user's AI, its tools and security. |
+| [correction-guide.md](correction-guide.md) | The guide an AI reads before correcting an imported Scene: its parts, why each guideline is there, its tests. |
 
 ---
 

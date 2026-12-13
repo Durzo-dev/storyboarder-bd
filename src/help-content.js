@@ -160,6 +160,7 @@ export const HELP_MANUAL_EN = [
     'A café with seats outside gets its terrace (tables, chairs, parasols), one set in the list of Elements: click its header to move or delete it whole, right-click it to turn it or take it apart.',
     'In France the IGN also gives the buildings\' heights, roofs and materials, the woods with their species, the orchards, heaths and hedges, and the ground to the metre.',
     'The map and relief credits (OpenStreetMap, and the relief\'s source) follow the Scene into the panels that load it, and appear in the credits of the export.',
+    "Once imported, your AI (Settings, AI tab) can bring the Scene closer to the real place: correct the buildings (levels, windows, doors, finishes, roofs), the grounds, the trees and objects, add objects, take textures and models from the stores, and compare with the street photos. Each change is applied at once and reviewed afterwards: see « Your AI's changes ».",
   ]},
   { id: 'revue_ia', title: 'Your AI\'s changes', paragraphs: [
     'An AI connected to Storyboarder (Settings, AI tab) can change a Scene: each of its changes is applied at once, and can be undone with Ctrl+Z like any other.',
@@ -476,6 +477,7 @@ export const HELP_MANUAL_FR = [
     "Un café avec des places dehors reçoit sa terrasse (tables, chaises, parasols), un seul ensemble dans la liste des Éléments : un clic sur son en-tête pour la déplacer ou la supprimer en bloc, un clic droit pour la tourner ou la dissocier.",
     "En France, l'IGN donne aussi la hauteur, le toit et les matériaux des bâtiments, les bois avec leur essence, les vergers, landes et haies, et le relief au mètre près.",
     "Les crédits de la carte et du relief (OpenStreetMap, et la source du relief) suivent la Scène dans les Cases qui la chargent, et figurent dans les crédits de l'export.",
+    "Une fois importée, votre IA (Configuration, onglet IA) peut rapprocher la Scène du lieu réel : corriger les bâtiments (niveaux, fenêtres, portes, revêtements, toits), les sols, les arbres et les objets, ajouter des objets, prendre textures et modèles dans les stores, et comparer aux photos de rue. Chaque changement s'applique aussitôt et se revoit ensuite : voir « Changements de votre IA ».",
   ]},
   { id: 'revue_ia', title: 'Changements de votre IA', paragraphs: [
     'Une IA branchée à Storyboarder (Configuration, onglet IA) peut modifier une Scène : chacun de ses changements est appliqué aussitôt, et se défait par Ctrl+Z comme tout autre.',
