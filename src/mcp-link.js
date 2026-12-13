@@ -14,6 +14,7 @@ import { makeAiChangeRunner } from './ai-changes.js';
 import { listModels } from './model-store.js';
 import { importerPourIA, importEnCours } from './real-place-ui.js';
 import { connectionTexts, iaPrete } from './mcp-status.js';
+import { streetPhotoView } from './street-photo-image.js';
 
 const $ = (id) => document.getElementById(id);
 /**
@@ -221,6 +222,8 @@ export function cablerConnexionIA(rappels){
     noteDownload: (scene, download) => _runner.noteDownload(scene.id, download),
     translate: tr,
     ownedModels: () => listModels(),
+    streetPhotos: (bbox) => window.storyboarderAPI.realPlaceStreetPhotos(bbox),
+    photoView: (photo, camera) => streetPhotoView(window.storyboarderAPI, photo, camera),
   });
   const serverInfo = { name: 'storyboarder', title: 'Storyboarder', version: _rappels.version || '' };
   api.onMcpRequest(async (n, message) => {

@@ -25,10 +25,11 @@ import { readBdTopo } from './building-survey.js';
 import { bdnbBox, readBdnb } from './bdnb.js';
 import { realisticNeeds, applyRealisticTextures } from './realistic-textures.js';
 import { facadesOf, bestView, samplePoints, wallColour } from './facade-colour.js';
+import { photoCredit } from './street-photos.js';
 import { buildStepLabel } from './scene-loading.js';
 import { wireSearchField } from './search-field.js';
 import { sceneContentOf, IMPORT_STEPS, importProgress, downloadDetail } from './real-place-import.js';
-import { projector } from './geo-local.js';
+import { projector, zoneBbox } from './geo-local.js';
 import { aerialPhotoPlan, AERIAL_CREDIT } from './aerial-photo.js';
 import { classGrid, readAerialPhoto } from './aerial-reading.js';
 import { monumentsOf, modelFound, searchFor } from './monuments.js';
@@ -461,13 +462,12 @@ async function importer({ pourIA = false } = {}){
   try {
     await etape('map');
     const { toGeo } = projector(centre);
-    const nw = toGeo({ x: -halfSize, z: -halfSize }), se = toGeo({ x: halfSize, z: halfSize });
     // The longest step, with no known total: the line under the steps says which server, for how long,
     // and what has arrived, every second.
     V.download = { p: null, since: Date.now() };
     const tick = setInterval(montrerLeTelechargement, 1000);
     let extrait;
-    const bbox = { south: se.lat, west: nw.lon, north: nw.lat, east: se.lon };
+    const bbox = zoneBbox(centre, halfSize);
     try { extrait = await api.realPlaceOsm(bbox); }
     finally { clearInterval(tick); if (V === moi) { V.download = null; montrerLeTelechargement(); } }
     if (arrete()) return annule;
@@ -1086,7 +1086,8 @@ async function couleursDesFacades(translated, bbox, centre, avance, arrete){
       const b = it.entry.building;
       b.facade = { texture: (b.facade && b.facade.texture) || null, couleur: c.colour };
       colores++;
-      credits.add(tr(`Street photos: Panoramax (${photo.instance}, ${photo.license})`, `Photos de rue : Panoramax (${photo.instance}, ${photo.license})`));
+      const credit = photoCredit(photo);
+      credits.add(tr(credit.en, credit.fr));
     }
   }
   avance(1);

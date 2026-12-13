@@ -17,6 +17,10 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/mcp-schema.js` | PUR. Vérifie les arguments selon le schéma d'entrée de l'outil (un sous-ensemble de JSON Schema), erreurs en phrases. |
 | `src/mcp-tools.js` | Les outils : ce que l'IA lit (nom, description, schéma) et ce qu'ils font, par des gestes injectés. |
 | `src/mcp-read-tools.js` | Les outils de lecture (`read_building`), réunis par `makeTools` juste après `read_scene`. |
+| `src/mcp-photo-tools.js` | L'outil des photos (`place_photos`), réuni par `makeTools` juste après les outils de lecture : les vérifications, les photos de la zone (gardées dix minutes), les images l'une après l'autre, la réponse. |
+| `src/street-photos.js` | PUR. Quelles photos de rue, dans quel ordre, combien, et le cadrage de chacune : les photos dans le repère de la Scène, le crédit, les façades d'une lecture, la photo suivante pour une façade (`bestView`) ou autour d'un point, la caméra sur une façade. |
+| `src/street-photo-view.js` | PUR. Une photo redessinée comme une caméra le demande (360° ou plate, son inclinaison défaite) sur de simples tableaux RGBA ; une vue ramenée à l'intérieur d'une photo plate. |
+| `src/street-photo-image.js` | Le côté fenêtre d'une image : les octets de la photo, décodés sur un canvas, redessinés, encodés en JPEG. |
 | `src/mcp-building-tools.js` | Les outils qui corrigent un bâtiment (`set_building`, `set_openings`) : les libellés du journal dans les deux langues, les réponses, `deps.change`. |
 | `src/building-corrections.js` | PUR. Les corrections d'un bâtiment (niveaux, fenêtres, une porte, façades aveugles, finition de façade, toit) construites sur les fonctions de l'éditeur, chacune rendant un compte rendu ; rien d'écrit quand quelque chose est invalide. |
 | `src/building-reading.js` | PUR. Un bâtiment lu pour l'IA : ses façades, ce que chacune regarde, ses ouvertures niveau par niveau, le texte ; le bâtiment où se tient un point. |
@@ -27,6 +31,8 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `electron/mcp-clients.js` | Le fichier de réglages de Gemini CLI : l'entrée de Storyboarder ajoutée, le reste gardé. |
 | `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le cadrage des images d'un changement, l'enveloppe des outils qui écrivent (une application de remplacement), le point d'accès, le pont. |
 | `tests/building-corrections.test.mjs` | Les corrections d'un bâtiment, sur des bâtiments faits avec les fonctions de l'éditeur et relus par la lecture. |
+| `tests/street-photos.test.mjs` | Les décisions sur les photos et le redessin, sur des photos synthétiques dont l'image dit d'où vient chaque pixel. |
+| `tests/mcp-photo-tools.test.mjs` | `place_photos` sur une vraie Scène, par des remplaçants des photos de la zone et de l'image d'une photo. |
 | `tests/mcp-building-tools.test.mjs` | `set_building` et `set_openings` sur une vraie Scène, par un `deps.change` de remplacement. |
 | `tests/building-reading.test.mjs` | La lecture d'un bâtiment (façades, boussole, ce qu'elles regardent, travées, ouvertures), des listes d'une Scène, et la caméra d'une vue depuis un point, sur des bâtiments faits avec les fonctions de l'éditeur. |
 | `tests/mcp-reading.test.mjs` | Les outils de lecture et le `from` de `scene_preview` sur une vraie Scène. |
@@ -127,6 +133,7 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | `list_scenes` | Les Scènes du Projet : id, nom, nombres, le lieu réel. |
 | `read_scene` | Le lieu d'une Scène, son sol, son relief, ses crédits, tracés et zones par sorte, et chaque bâtiment, zone, tracé et objet en une entrée avec son id (`building_list`, `zone_list`, `path_list`, `object_list` ; voir « Lire un bâtiment » plus bas). Chaque liste est coupée à `max_items` entrées (400) ; `near` (`x`, `z`, `radius_m`) garde ce qui est dans le rayon ; `omitted` dit ce qui a été laissé de côté. |
 | `read_building` | Un bâtiment façade par façade : niveaux, finition, toit, et pour chaque façade son id, sa longueur, sa direction de boussole, ce qu'elle regarde et ses ouvertures niveau par niveau. |
+| `place_photos` | Pour une Scène faite d'un lieu réel : les photos de rue autour d'un point (`near`) ou d'une façade de bâtiment (`building_id`, `facade_id`), en images avec d'où chacune a été prise, sa date et son crédit Panoramax. Quatre images au plus. Voir « Les photos de rue ». |
 | `set_building` | Les niveaux d'un bâtiment (hauteurs, le total gardé sur demande), la finition de façade (matière, teinte) et le toit (forme, pente, débord, bordure, couverture, teinte). Voir « Corriger un bâtiment ». |
 | `set_openings` | Des fenêtres (par travées ou entraxe, taille, allège, volets, encadrement, balcon), une porte (à une travée), ou des façades aveugles, sur des façades et niveaux donnés. Voir « Corriger un bâtiment ». |
 | `set_ground` | La matière, la teinte et la hauteur de Zones et de Tracés, choisis par ids ou par un filtre nom/genre (une place et ses routes en un appel). Voir « Corriger le sol et les objets ». |
@@ -196,6 +203,26 @@ l'horizontale (15 à 110 ; 65 par défaut, une photo de téléphone), converti e
 champ propre à la Case, et il n'est pas enregistré.
 
 Le `look_at_height` d'une `view` et le `eye_height` d'un `from` sont tous deux au-dessus du SOL en leur point (`groundYAt` : le sol du monde plus le relief à cet endroit).
+
+### Les photos de rue
+
+`place_photos(scene_id, { building_id?, facade_id?, near?, max_photos? })` (`src/mcp-photo-tools.js`) montre à l'IA les photos prises dans les rues d'une Scène faite d'un lieu réel, pour y comparer la Scène. Ce sont celles de Panoramax, les mêmes que l'import lit pour colorer les façades.
+
+**D'où elles viennent.** Le `panel.lieu` de la Scène donne son centre et sa taille ; les photos de toute la zone sont demandées avec la boîte que l'import demande à ses sources (`zoneBbox`, `geo-local.js`) par `deps.streetPhotos` (le `streetPhotos` du processus principal : place, cap du centre, champ, inclinaison, adresse de l'image, licence, instance, date ; le processus principal ne va chercher d'images que chez les hôtes de cette liste). La liste est gardée dix minutes pour l'appel suivant. Une Scène sans `lieu`, une zone sans photo, un point ou une façade que personne n'a photographiés : une phrase (pas d'`isError`) qui le dit et dit quoi appeler ensuite (`reason` : `not_a_real_place`, `no_photo_in_zone`, `no_photo_near`, `facade_not_photographed`, `no_facade`, `pictures_unavailable`). Panoramax injoignable, un id faux, `building_id` et `near` ensemble ou aucun des deux, un `facade_id` sans son bâtiment : une `ToolError`.
+
+**Quelles photos.**
+
+- `near: { x, z, radius_m?, facing? }` (mètres depuis le centre de la Scène, x à l'est, z au sud ; rayon 40 par défaut, 150 au plus) : la photo la plus proche d'abord (la plus récente quand deux sont aussi proches), puis les suivantes, jamais à moins de 12 m d'une photo déjà donnée (les photos d'une voiture se suivent tous les quelques mètres). Chacune regarde le point ; une photo 360° à moins de 6 m du point garde sa propre direction, et `facing` (degrés de boussole) remplace la direction d'une photo 360°. 3 images par défaut.
+- `building_id` (et `facade_id`, comme `read_building` le donne) : `bestView` (`facade-colour.js`) sur les façades du bâtiment, avec les contours des voisins à moins de 60 m comme ce qui peut s'interposer : la photo prise à 4 à 35 m du mur, en face (à 75° de l'équerre au plus), le mur dans son champ, la plus proche et la plus frontale d'abord, sans bâtiment sur la ligne de visée. Sans `facade_id`, les façades qu'une rue peut voir : 3 m ou plus, ni mur mitoyen ni façade de cour (le `looks_at` de `read_building`). L'image suivante est la meilleure photo suivante à 12 m au moins de la première. 1 image par défaut.
+- `max_photos` : 1 à 4, le plafond de la réponse. Une photo dont l'image ne se télécharge pas (`deps.photoView` rend null) est passée pour la suivante, 12 essais au plus ; moins d'images que demandé se dit, avec la raison.
+
+**L'image.** `deps.photoView(photo, camera)` (`street-photo-image.js`) va chercher la photo (`realPlaceStreetPhoto`), la décode sur un canvas et la redessine (`renderView`, `street-photo-view.js`) en image plate de 768 × 512 pour une caméra `{ yaw, pitch, field }` placée là où la photo a été prise : yaw en degrés de boussole, pitch en degrés vers le HAUT, field en degrés horizontaux (30 à 110). Une photo 360° (équirectangulaire, son centre à son `yaw`) se redessine quelle que soit la direction ; son inclinaison (`pers:pitch`, `pers:roll` : le centre de la caméra au-dessus de l'horizon, penchée dans le sens horaire) est défaite, pour que les verticales soient verticales. Une photo plate (un sténopé, de niveau, le long de son `yaw`) se redessine dans son propre champ : la vue est tournée vers la direction de la photo, mise de niveau et resserrée jusqu'à ce que chaque pixel soit celui de la photo (`fitToPhoto`), et la caméra réellement employée revient avec l'image. Un JPEG de qualité 0,8 : 60 à 80 Ko, donc quatre images avec leurs mots font environ 0,3 Mo.
+
+Sur une façade (`cameraOnFacade`) la caméra est centrée sur ce qu'on voit du mur, du pied à un mètre au-dessus de l'égout, avec une marge ; le champ est ce qu'il faut pour cela, 30° au moins et 110° (une photo plate : son propre champ) au plus. Un mur plus large est coupé à son milieu (`whole_facade: false`). Un point (`cameraToward`) : 80° de large, de niveau.
+
+**Ce qui revient.** Pour chaque image une image et un texte, puis un texte de fin ; le contenu structuré est `{ photos: [...] }`, chacune `{ photo_id, kind ('360' ou 'flat'), taken_at: { x, z }, distance_m, date (le jour, null si inconnu), licence, instance, credit, compare_with: { scene_preview: { from } }, building_id?, facade_id?, seen_from_degrees_off_square?, whole_facade? }`. `credit` est la ligne de crédit de la Scène (`photoCredit` : « Photos de rue : Panoramax (instance, licence) » en français pour la Scène, l'anglais dans la réponse), écrite aussi dans le texte sous chaque image. `from` est exactement ce que `scene_preview` prend (`x`, `z`, `eye_height` 2,5 m, la caméra d'une photo de rue, `facing`, `pitch` vers le BAS, `field`), pour voir la Scène du même endroit et comparer. L'application ne garde aucun auteur pour une photo (le compte d'un contributeur peut être une adresse e-mail) : le crédit est l'instance et la licence.
+
+**Tester.** `tests/street-photos.test.mjs` (les décisions et le redessin, sur des photos dont les pixels disent d'où ils viennent : le milieu, un quart de tour, le haut et le bas, la couture, les bords du sténopé, l'inclinaison et le roulis dans les deux sens, du noir hors d'une photo plate), `tests/mcp-photo-tools.test.mjs` (l'outil sur une vraie Scène : les ordres, le plafond, l'écart, les phrases, la mémoire, un voisin sur la ligne de visée).
 
 ## Un changement fait par l'IA
 
@@ -425,6 +452,7 @@ par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de rempla
   l'ouverture d'un Projet la remplace, et c'est ainsi que les journaux savent que le Projet a changé.
 - Un téléchargement supprimé à « Valider » ne revient pas par Ctrl+Z : les objets alors remis renvoient à une
   texture ou un modèle qui n'est plus là.
+- L'inclinaison d'une photo de rue est celle de la caméra (`pers:pitch`, `pers:roll`, lus par le `streetPhotos` du processus principal) ; une photo qui n'en a pas est prise de niveau. La lecture des couleurs de l'import (`samplePoints`) prend toutes les photos de niveau.
 - Les ids de façade d'un bâtiment sont les rangs de ses murs EXTÉRIEURS du rez-de-chaussée : changer les murs du rez-de-chaussée les renumérote. Un numéro de travée se lit avant l'appel, pas après les fenêtres qu'il pose.
 - Un id libéré par une ouverture retirée est redonné à la suivante posée (la numérotation de l'éditeur) : un test ou une revue qui suit une ouverture par son id doit regarder son mur.
 - La Case n'est pas dans le journal : un changement des crédits ou de la caméra de la Scène reste quand le

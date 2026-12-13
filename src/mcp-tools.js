@@ -13,6 +13,7 @@ import { estUnBatimentPlace, encombrementDuBatiment } from './batiment-element.j
 import { makeReadTools } from './mcp-read-tools.js';
 import { makeBuildingTools } from './mcp-building-tools.js';
 import { makeSceneTools } from './mcp-scene-tools.js';
+import { makePhotoTools } from './mcp-photo-tools.js';
 import { readSceneThings, LIST_CAP } from './scene-reading.js';
 import { buildingAt } from './building-reading.js';
 import { hauteurDuRelief } from './terrain-relief.js';
@@ -21,7 +22,7 @@ import { WALL_PX_PER_UNIT_3D, PANEL_CAM_DEFAULT_DIST_3D, GROUND_Y_DEFAULT_3D } f
 /** What the AI is told of the server when it connects. */
 export const INSTRUCTIONS = [
   'Storyboarder is a comic storyboarding application. Its Scenes are 3D sets (buildings, roads, grounds, relief, objects) that its Panels film.',
-  'Start with list_scenes or create_scene_from_place; read_scene tells what a Scene holds, read_building reads one building facade by facade; scene_preview shows the Scene as an image, from above or from a standing point in the street; set_building and set_openings correct a building (levels, finishes, roof, windows, doors) and the user reviews every change afterwards.',
+  'Start with list_scenes or create_scene_from_place; read_scene tells what a Scene holds, read_building reads one building facade by facade; place_photos gives the street photos of a real place to compare with; scene_preview shows the Scene as an image, from above or from a standing point in the street; set_building and set_openings correct a building (levels, finishes, roof, windows, doors) and the user reviews every change afterwards.',
   'Distances are metres. In a Scene, x points east and z points south, from the centre of the Scene.',
 ].join(' ');
 
@@ -474,7 +475,7 @@ export function makeTools(deps){
     },
   ];
   // The reading tools go right after read_scene; the tools that correct a building after scene_preview, then those that correct the ground and the objects.
-  tools.splice(tools.findIndex(t => t.name === 'read_scene') + 1, 0, ...makeReadTools(deps, { sceneOf, objectsOf }));
+  tools.splice(tools.findIndex(t => t.name === 'read_scene') + 1, 0, ...makeReadTools(deps, { sceneOf, objectsOf }), ...makePhotoTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeBuildingTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeSceneTools(deps, { sceneOf, objectsOf }));
   return tools;

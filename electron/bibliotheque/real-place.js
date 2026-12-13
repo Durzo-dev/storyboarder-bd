@@ -438,7 +438,7 @@ async function bdnb(box){
 
 /**
  * STREET PHOTOS (#474c): Panoramax's federated catalogue (no key; study: durzo-docs facades-photos.md). The
- * photos of a zone, reduced to what choosing one needs: place, bearing of its centre, field, the URL of its
+ * photos of a zone, reduced to what choosing one needs: place, bearing of its centre, field, tilt (pitch, roll), the URL of its
  * standard picture (2 048 px wide), licence and instance (the credit; never the contributor's account, which
  * can be an e-mail address). Their picture hosts are remembered: streetPhoto only fetches from them.
  */
@@ -460,7 +460,7 @@ async function streetPhotos(bbox){
     const via = (f.links || []).find(l => l.rel === 'via');
     _photoHosts.add(new URL(sd).host);
     photos.push({ id: String(f.id), lon: Number(c[0]), lat: Number(c[1]), yaw, fov: Number.isFinite(fov) && fov > 0 ? fov : 360,
-      url: sd, license: String(p.license || ''), instance: (via && via.instance_name) || new URL(sd).host, date: String(p.datetime || '') });
+      pitch: Number(p['pers:pitch']) || 0, roll: Number(p['pers:roll']) || 0, url: sd, license: String(p.license || ''), instance: (via && via.instance_name) || new URL(sd).host, date: String(p.datetime || '') });
   }
   console.info(`[real-place] panoramax: ${photos.length} photos in ${Date.now() - started} ms`);
   return { photos };

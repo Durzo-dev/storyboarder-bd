@@ -21,7 +21,7 @@ const NEAREST = 4, FARTHEST = 35;
  */
 const MOST_OBLIQUE = 75;
 /** The camera's height above the street (metres): a car's roof or a raised hand. */
-const CAMERA_HEIGHT = 2.5;
+export const CAMERA_HEIGHT = 2.5;
 
 const wrap180 = (a) => ((a + 180) % 360 + 360) % 360 - 180;
 /** The compass bearing (degrees) from a to b, x east and z south. */

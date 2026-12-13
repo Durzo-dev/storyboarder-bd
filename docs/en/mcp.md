@@ -17,6 +17,10 @@ Scenes, import a real place, and see a Scene as an image.
 | `src/mcp-schema.js` | PURE. Checks the arguments against the tool's input schema (a JSON Schema subset), mistakes in words. |
 | `src/mcp-tools.js` | The tools: what the AI reads (name, description, schema) and what they do, through injected gestures. |
 | `src/mcp-read-tools.js` | The reading tools (`read_building`), aggregated by `makeTools` right after `read_scene`. |
+| `src/mcp-photo-tools.js` | The photo tool (`place_photos`), aggregated by `makeTools` right after the reading tools: the checks, the zone's photos (kept ten minutes), the pictures one after the other, the answer. |
+| `src/street-photos.js` | PURE. Which street photos, in which order, how many, and the view each is cut to: the photos in the Scene's frame, the credit, the facades of a reading, the next photo for a facade (`bestView`) or around a point, the camera on a facade. |
+| `src/street-photo-view.js` | PURE. A photo redrawn as a camera asks (360° or flat, its tilt undone) on plain RGBA arrays; a view brought inside a flat photo. |
+| `src/street-photo-image.js` | The window's side of a picture: the photo's bytes, decoded on a canvas, redrawn, encoded as a JPEG. |
 | `src/mcp-building-tools.js` | The tools that correct a building (`set_building`, `set_openings`): the journal's labels in both languages, the answers, `deps.change`. |
 | `src/building-corrections.js` | PURE. The corrections of a building (levels, windows, a door, blind facades, facade finish, roof) built on the editor's own functions, each returning an account; nothing written when anything is invalid. |
 | `src/building-reading.js` | PURE. A building read for the AI: its facades, what each looks at, its openings level by level, the text; the building a point stands in. |
@@ -29,6 +33,8 @@ Scenes, import a real place, and see a Scene as an image.
 | `tests/building-reading.test.mjs` | The reading of a building (facades, compass, what they look at, bays, openings), of a Scene's lists, and the camera of a view from a standing point, on buildings made with the editor's own functions. |
 | `tests/mcp-reading.test.mjs` | The reading tools and `scene_preview`'s `from` on a real Scene. |
 | `tests/building-corrections.test.mjs` | The corrections of a building, on buildings made with the editor's own functions and read back with the reading. |
+| `tests/street-photos.test.mjs` | The photo decisions and the redrawing, on synthetic photos whose pictures say where each pixel comes from. |
+| `tests/mcp-photo-tools.test.mjs` | `place_photos` on a real Scene, through stand-ins for the zone's photos and a photo's picture. |
 | `tests/mcp-building-tools.test.mjs` | `set_building` and `set_openings` on a real Scene, through a stand-in `deps.change`. |
 | `tests/ai-changes.test.mjs` | The journal: the cascade both ways, what is restored and deleted, undo. |
 
@@ -119,6 +125,7 @@ the application opens.
 | `list_scenes` | The Project's Scenes: id, name, counts, the real place. |
 | `read_scene` | A Scene's place, ground, relief, credits, paths and zones by kind, and each building, zone, path and object as an entry with its id (`building_list`, `zone_list`, `path_list`, `object_list`; see « Reading a building » below). Each list is cut at `max_items` entries (400); `near` (`x`, `z`, `radius_m`) keeps what lies within the radius; `omitted` says what was left out. |
 | `read_building` | One building facade by facade: levels, finish, roof, and for each facade its id, length, compass direction, what it looks at and its openings level by level. |
+| `place_photos` | For a Scene made from a real place: the street photos around a point (`near`) or of a building's facade (`building_id`, `facade_id`), as pictures with where each was taken from, its date and its Panoramax credit. Four pictures at most. See « Street photos ». |
 | `set_building` | A building's levels (heights, the total kept on request), facade finish (material, tint) and roof (shape, slope, overhang, edge, covering, tint). See « Correcting a building ». |
 | `set_openings` | Windows (by bays or spacing, size, sill, shutters, surround, balcony), a door (at a bay), or blind facades, on given facades and levels. See « Correcting a building ». |
 | `set_ground` | The material, tint and height of Zones and Paths, chosen by ids or by a name/kind filter (a square and its roads in one call). See « Correcting the ground and the objects ». |
@@ -192,6 +199,26 @@ degrees (15 to 110; 65 by default, a phone's photo), turned into the camera's ve
 Panel's own field, and is not saved.
 
 A `view`'s `look_at_height` and a `from`'s `eye_height` are both above the GROUND at their point (`groundYAt`: the world's ground plus the relief there).
+
+### Street photos
+
+`place_photos(scene_id, { building_id?, facade_id?, near?, max_photos? })` (`src/mcp-photo-tools.js`) shows the AI the photos taken in the streets of a Scene made from a real place, to compare the Scene with. They are Panoramax's, the same the import reads to colour the facades.
+
+**Where they come from.** The Scene's `panel.lieu` gives its centre and size; the photos of the whole zone are asked with the box the import asks its sources for (`zoneBbox`, `geo-local.js`) through `deps.streetPhotos` (the main process's `streetPhotos`: place, bearing of the centre, field, tilt, picture address, licence, instance, date; the main process only fetches pictures from the hosts that list named). The list is kept ten minutes for the next call. A Scene with no `lieu`, a zone with no photo, a point or a facade nobody photographed: a sentence (no `isError`) that says so and what to call next (`reason`: `not_a_real_place`, `no_photo_in_zone`, `no_photo_near`, `facade_not_photographed`, `no_facade`, `pictures_unavailable`). Panoramax unreachable, a wrong id, both or neither of `building_id` and `near`, a `facade_id` without its building: a `ToolError`.
+
+**Which photos.**
+
+- `near: { x, z, radius_m?, facing? }` (metres from the Scene's centre, x east, z south; radius 40 by default, 150 at most): the nearest photo first (the more recent when two are as near), then the next ones, never within 12 m of a photo already given (a car's photos follow each other every few metres). Each looks at the point; a 360° photo under 6 m from it keeps its own direction, and `facing` (compass degrees) overrides the direction of a 360° photo. 3 pictures by default.
+- `building_id` (and `facade_id`, as `read_building` gives it): `bestView` (`facade-colour.js`) over the building's facades, with the outlines of the neighbours within 60 m as what may stand in between: the photo 4 to 35 m from the wall, in front of it (within 75° of square), with the wall in its field, nearest and squarest first, with no building across the sight line. Without `facade_id`, the facades a street can see: 3 m or more, neither a party wall nor a courtyard's (`read_building`'s `looks_at`). The next picture is the next best photo at least 12 m from the first. 1 picture by default.
+- `max_photos`: 1 to 4, the answer's cap. A photo whose picture does not download (`deps.photoView` gives null) is passed over for the next one, 12 tries at most; fewer pictures than asked is said with why.
+
+**The picture.** `deps.photoView(photo, camera)` (`street-photo-image.js`) fetches the photo (`realPlaceStreetPhoto`), decodes it on a canvas and redraws it (`renderView`, `street-photo-view.js`) as a flat picture of 768 × 512 for a camera `{ yaw, pitch, field }` standing where the photo was taken: yaw is compass degrees, pitch degrees UP, field horizontal degrees (30 to 110). A 360° photo (equirectangular, its centre at its `yaw`) is redrawn whatever the direction; its tilt (`pers:pitch`, `pers:roll`: the camera's centre above the horizon, rolled clockwise) is undone, so that verticals are vertical. A flat photo (a pinhole, level, along its `yaw`) is redrawn inside its own field: the view is turned toward the photo's direction, levelled and narrowed until every pixel is the photo's (`fitToPhoto`), and the camera really used comes back with the picture. A JPEG at quality 0.8: 60 to 80 KB, so four pictures with their words are about 0.3 MB.
+
+On a facade (`cameraOnFacade`) the camera is centred on what is seen of the wall, from its foot to one metre above its eaves, with a margin; the field is what that needs, 30° at least and 110° (a flat photo: its own field) at most. A wall wider than that is cut to its middle (`whole_facade: false`). A point (`cameraToward`): 80° wide, level.
+
+**What comes back.** For each picture an image and a text, then one closing text; the structured content is `{ photos: [...] }`, each `{ photo_id, kind ('360' or 'flat'), taken_at: { x, z }, distance_m, date (the day, null when unknown), licence, instance, credit, compare_with: { scene_preview: { from } }, building_id?, facade_id?, seen_from_degrees_off_square?, whole_facade? }`. `credit` is the Scene's own line (`photoCredit`: « Street photos: Panoramax (instance, licence) »), written in the text under each picture too. `from` is exactly what `scene_preview` takes (`x`, `z`, `eye_height` 2.5 m, the camera of a street photo, `facing`, `pitch` DOWN, `field`), to see the Scene from the same place and compare. The application keeps no author for a photo (a contributor's account can be an e-mail address): the credit is the instance and the licence.
+
+**Testing.** `tests/street-photos.test.mjs` (the decisions and the redrawing, on photos whose pixels say where they come from: the middle, a quarter turn, up and down, the seam, the pinhole's edges, the tilt and the roll both ways, black outside a flat photo), `tests/mcp-photo-tools.test.mjs` (the tool on a real Scene: the orders, the cap, the spacing, the sentences, the cache, a neighbour across the sight line).
 
 ## A change by the AI
 
@@ -416,6 +443,7 @@ by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`; the read
   replaces it, and that is how the journals know the Project changed.
 - A download deleted at « Validate » is not brought back by Ctrl+Z: the objects then restored point to a
   texture or a model no longer there.
+- A street photo's tilt is the camera's own (`pers:pitch`, `pers:roll`, read by the main process's `streetPhotos`); a photo without it is taken as level. The import's colour reading (`samplePoints`) takes every photo as level.
 - A building's facade ids are the ranks of its OUTER ground walls: changing the ground floor's walls renumbers them. A bay number is read before the call, not after the windows it lays.
 - An id freed by a removed opening is given again to the next one laid (the editor's own numbering): a test or a review that follows an opening by id must look at its wall.
 - The Panel is not journaled: a change of the Scene's credits or camera stays when the change that made it is

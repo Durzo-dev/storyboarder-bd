@@ -18,3 +18,13 @@ export function projector(centre){
     toGeo: (q) => ({ lat: centre.lat - q.z / kz, lon: centre.lon + q.x / kx }),
   };
 }
+
+/**
+ * The geographic box of a square zone of `halfSize` metres around `centre` ({ south, west, north, east }, degrees): the
+ * box a real place's sources are asked for (the import, and the street photos an AI asks for later: the same box).
+ */
+export function zoneBbox(centre, halfSize){
+  const { toGeo } = projector(centre);
+  const nw = toGeo({ x: -halfSize, z: -halfSize }), se = toGeo({ x: halfSize, z: halfSize });
+  return { south: se.lat, west: nw.lon, north: nw.lat, east: se.lon };
+}
