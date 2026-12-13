@@ -56,12 +56,13 @@ function objectNoun(type){
   const en = OBJECT_TYPE_LABELS_EN[type], fr = OBJECT_TYPE_LABELS[type];
   return { en: lower(en || type), fr: lower(fr || type), fem: FEMININE_OBJECTS.has(type) };
 }
-const pathNoun = (kind) => { const [en, fr, fem] = PATH_NOUN[kind] || [kind, kind, false]; return { en, fr, fem }; };
+/** A Path kind (or "zone") as a label's noun: { en, fr, fem } (fem: the French noun is feminine). */
+export const pathNoun = (kind) => { const [en, fr, fem] = PATH_NOUN[kind] || [kind, kind, false]; return { en, fr, fem }; };
 
 // ── The journal's labels ────────────────────────────────────────────────────────────────────────
 
 /** What a texture or ground kind is called, in the language: a bundled one by name, a texture of « My textures » by its name. */
-function materialName(kind, value, lang){
+export function materialName(kind, value, lang){
   if (kind === 'zone') {
     const d = GROUND_TYPE_DEFS.find(x => x.id === value);
     return d ? (lang === 'fr' ? d.label : d.labelEn || d.label) : value;

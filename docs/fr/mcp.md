@@ -31,6 +31,8 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/ai-store-rules.js` | PUR. Ce qu'une IA peut prendre aux stores et ce qu'il en devient : les plafonds par Scène, si une texture sert une place, les modèles Sketchfab offerts, la ligne de crédit, et les téléchargements que « Valider » peut supprimer. |
 | `src/mcp-store-tools.js` | Les outils qui vont chercher aux stores (`search_textures`, `use_texture`, `search_models`, `use_model`), par les gestes des stores dans `deps.stores`. |
 | `src/mcp-stores-link.js` | Leur côté fenêtre : les recherches et téléchargements mêmes de l'application, et ce que « Valider » supprime (`aiDownloads`). |
+| `src/mcp-create-tools.js` | Les outils qui créent (`add_building`, `add_path`, `add_zone`) : un essai à blanc sur une copie, les libellés du journal dans les deux langues, `deps.change` cadré sur ce qui est créé, les réponses. |
+| `src/scene-creations.js` | PUR. Un bâtiment, un Tracé et une Zone faits comme l'import les fait, et les refus (hors de la zone, sur un autre bâtiment, un contour qui se croise, trop petit). |
 | `electron/mcp-clients.js` | Le fichier de réglages de Gemini CLI : l'entrée de Storyboarder ajoutée, le reste gardé. |
 | `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le cadrage des images d'un changement, l'enveloppe des outils qui écrivent (une application de remplacement), le point d'accès, le pont. |
 | `tests/building-corrections.test.mjs` | Les corrections d'un bâtiment, sur des bâtiments faits avec les fonctions de l'éditeur et relus par la lecture. |
@@ -42,6 +44,8 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `tests/ai-changes.test.mjs` | Le journal : la cascade dans les deux sens, ce qui est remis et supprimé, l'annulation. |
 | `tests/ai-store-rules.test.mjs` | Les décisions des stores : plafonds, usages, modèles offerts, ligne de crédit, ce qui est cité. |
 | `tests/mcp-store-tools.test.mjs` | Les outils des stores sur une vraie Scène avec un remplaçant des stores, et ce que « Valider » supprime par le vrai journal. |
+| `tests/scene-creations.test.mjs` | Les créations sur une vraie Scène : contours, la rotation du rectangle, chevauchements et murs mitoyens, un bâtiment relu et corrigé, Tracés et Zones comme l'import les fait, chaque refus n'écrivant rien. |
+| `tests/mcp-create-tools.test.mjs` | Les outils qui créent : libellés, groupe, cadrage des images, refus ; une étape d'annulation par appel et une création refusée puis validée, par le vrai journal. |
 | `tests/app/ai-stores.test.mjs` | Les outils des stores dans l'application réelle aux stores simulés, et la suppression sur ses bibliothèques. |
 
 ## L'activer
@@ -145,6 +149,9 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | `set_ground` | La matière, la teinte et la hauteur de Zones et de Tracés, choisis par ids ou par un filtre nom/genre (une place et ses routes en un appel). Voir « Corriger le sol et les objets ». |
 | `edit_objects` | Déplacer, redimensionner (le pied reste), tourner, changer l'essence ou le modèle de, ou retirer des objets (arbres, mobilier urbain, modèles), par ids ou par filtre. Voir « Corriger le sol et les objets ». |
 | `add_object` | Ajoute un objet intégré, un arbre d'une essence, un modèle ou des copies d'un objet à des positions données dans la zone de la Scène. Voir « Corriger le sol et les objets ». |
+| `add_building` | Ajoute un bâtiment sur un rectangle ou un contour, avec ses niveaux, son toit, sa finition et ses ouvertures, fait comme l'import en fait un ; refusé hors de la zone, sur un autre bâtiment ou sur un contour qui se croise. Voir « Créer ». |
+| `add_path` | Ajoute un Tracé (route, chemin, trottoir, muret, clôture, haie, barrière, rivière, rails, escalier) le long de points, avec sa largeur ou sa hauteur, sa matière et sa couleur. Voir « Créer ». |
+| `add_zone` | Ajoute une Zone (un sol) dans un contour, avec sa matière et sa teinte. Voir « Créer ». |
 | `search_textures` | Cherche chez Poly Haven et ambientCG une texture qui sert une place (`use`) ; celles que l'utilisateur a déjà viennent d'abord. Voir « Les stores ». |
 | `use_texture` | Télécharge une texture (1k, 6 au plus par Scène), la crédite à la Scène et rend son id `tex:…` et ses usages ; refuse celle qui ne sert pas la place. Voir « Les stores ». |
 | `search_models` | Cherche dans les modèles livrés, ceux de l'utilisateur et, son compte Sketchfab branché, les modèles libres, légers et fixes de Sketchfab. Voir « Les stores ». |
@@ -242,8 +249,8 @@ ensuite les changements de l'IA, chacun refusable. Tout outil qui écrit passe p
 
 - `meta` : `label` (`{ en, fr }`, la ligne de la revue), `group` (le nom sous lequel elle se range ; par défaut
   le nom du seul objet touché, sinon celui de la Scène), `ids` (les objets que l'appel va changer) et `area`
-  (`{ minX, maxX, minZ, maxZ }`, en mètres, où il va créer quelque chose) : ces deux-là ne servent qu'à cadrer
-  les images.
+  (`{ minX, maxX, minZ, maxZ }`, en mètres, où il va créer quelque chose) et `created` (l'état des objets que l'appel
+  va créer, tel qu'un essai à blanc les a faits) : ceux-là ne servent qu'à cadrer les images.
 - `apply(objects)` : modifie SUR PLACE le tableau vivant des objets de la Scène (push, splice, les champs d'un
   objet), de façon synchrone s'il le peut, et rend le résultat de l'outil, que `change` rend. Il refuse par
   une `ToolError`. Il ne dit pas ce qu'il a touché : l'enveloppe le trouve.
@@ -438,6 +445,65 @@ y est ajouté). La réponse est un texte et un contenu structuré (le compte ren
 
 **Tester.** `tests/scene-corrections.test.mjs` (le module pur sur une vraie Scène : le pied, les filtres, les usages, les bornes, les refus), `tests/mcp-scene-tools.test.mjs` (les outils par un `deps.change` de remplacement :
 libellés dans les deux langues, groupes, `area`, un refus n'écrit rien et ne journalise rien) ; la Scène est `tests/helpers/ground-scene.mjs`.
+
+## Créer
+
+`add_building`, `add_path` et `add_zone` (`src/mcp-create-tools.js`) font ce qui manque à une Scène. Chacun passe par `deps.change` (plus haut) : UNE étape
+d'annulation et UN changement journalisé par appel. Les décisions sont dans `src/scene-creations.js` (PUR), faites des fonctions mêmes de l'import, pour que ce que
+l'IA crée soit ce que l'import d'un lieu réel aurait fait.
+
+**Le déroulé d'un appel.** L'outil fait l'objet sur une COPIE des objets de la Scène (toutes les vérifications, son id, son état) : une demande invalide où que ce
+soit est refusée par une phrase (`SceneCorrectionError`, un `ToolError` pour l'IA), sans image ni étape d'annulation. Puis `deps.change` reçoit `ids` (celui du nouvel
+objet) et `created` (son état, qui cadre les images comme `framingView` cadre tout changement : un bâtiment de trois quarts, une Zone ou une route de dessus, un mur
+ou une haie incliné) et le refait sur les objets vivants avec le même id. La réponse est du texte et du contenu structuré (le compte rendu).
+
+**Où.** En mètres depuis le centre de la Scène, x à l'est, z au sud, comme `read_scene` les donne. Chaque point doit être dans la zone de la Scène (`inZone`,
+`zoneText`, `scene-corrections.js` : `panel.lieu.size_m` de côté, sinon ±1000 m). Ce qui est créé tient sur le sol : un bâtiment est posé par `placeOnGround` avec
+l'aimant du Sol, comme un bâtiment importé, et le relief sous lui est aplani par le dessin ; un Tracé et une Zone suivent le relief comme les autres.
+
+**`add_building(scene_id, { outline | centre, width_m, depth_m, rotation_deg?, levels?, roof?, facade?, openings?, name? })`**
+
+- L'emprise : `outline` (3 à 200 points dans l'ordre, une répétition du premier à la fin retirée) ou un rectangle (`footprintOf`) : `centre`, `width_m` selon x
+  et `depth_m` selon z (1,5 à 300 m), `rotation_deg` qui le tourne dans le sens des aiguilles d'une montre vu de dessus (0 : la largeur va vers l'est ; 90 : vers le
+  sud). Le rectangle est tourné dans ses coins, pas par le `rotY` de l'élément (0, comme un bâtiment importé) : `read_building` lit droit les directions de ses façades.
+- Refusé, avant tout : un point hors de la zone ; deux points de suite identiques ; un contour qui se croise (`selfCrossing` : deux côtés non voisins se croisent,
+  se touchent ou se recouvrent, la phrase les nomme) ; une emprise de moins de 4 m² ou de moins de `BUILDING_MIN_WIDTH` (1,5 m) de large en moyenne (`meanWidth`),
+  les limites mêmes de l'import ; un contour que `cleanFootprint` réduit à rien ; une emprise SUR un autre bâtiment (`overlappingBuildings`).
+- **Sur un autre bâtiment.** Un bâtiment couvre les pièces de son rez-de-chaussée qui ne sont pas des cours (`groundShapesOf`, `building-reading.js` : l'anneau de
+  chaque pièce et ses trous, si bien que la cour d'un îlot est un sol libre). Le nouveau contour est échantillonné tous les 0,2 m sur la boîte de chaque pièce
+  (250 000 points au plus, le pas élargi au-delà) ; un point dans les deux compte par sa distance au NOUVEAU contour. Plus profond que `PARTY_REACH` (0,6 m) est
+  refusé, en nommant le bâtiment et la profondeur. Un bâtiment peut donc se tenir CONTRE un autre (les contours de deux bâtiments d'un import se rejoignent à
+  moins que cela), jamais dessus : 0,5 m dans un voisin est accepté, 1 m refusé (testé).
+- **Fait comme l'import en fait un.** `buildingOf` (`osm-scene.js`) avec des étiquettes à la manière d'OSM (`building=yes`, `building:levels`, `height`,
+  `roof:shape`, `name`) : des murs le long du contour nettoyé à chaque niveau, le toit de sa forme à la pente de la région (`rulesFor(panel.lieu.country)`), une
+  porte au milieu du mur du rez-de-chaussée le plus proche d'une route ou d'un chemin de la Scène, des fenêtres au pas de l'import, et dans une Scène réaliste le
+  style de façade de la région. Ses fenêtres contre un voisin sont retirées (`closePartyWindows`, les emprises des voisins données, jamais écrites : seul le
+  nouveau bâtiment change). Puis `correctBuilding` (`building-corrections.js`, ce que lance `set_building`) donne les `levels.heights_m` exactes, la `facade` et les
+  autres champs de `roof` ; le bâtiment est posé au milieu de la boîte de son contour (`creerElementBatiment`, `placeOnGround`).
+- `levels` : `heights_m` (2 à 10 m chacun, rez-de-chaussée d'abord) ou `count` (à la hauteur de l'import) ; sans lui, les niveaux de l'import pour un bâtiment
+  ordinaire. Avec `heights_m`, le bâtiment est d'abord fait à sa hauteur la PLUS BASSE (pour que l'import loge chaque fenêtre sous son plafond), puis chaque niveau
+  mis à sa hauteur.
+- `roof` et `facade` comme `set_building` les prend ; `roof.shape` est donnée à l'import comme son `roof:shape` OSM (un toit plat reçoit ainsi la couverture grise
+  de l'import). `openings` : `import` (par défaut) ou `none` (murs aveugles et pas de porte, à poser par `set_openings`).
+- Le compte rendu : id, nom, position, taille, niveaux, toit, façade, ouvertures (fenêtres, portes), `party_windows_closed`. Le libellé : « Bâtiment ajouté,
+  2 niveaux, toit à deux pans, façade beige clair » (la façade seulement si elle est demandée, sa couleur nommée, `colourName`) ; `group` : son nom.
+
+**`add_path(scene_id, { kind, points, width_m?, height_m?, material?, colour?, rail_style?, name? })`** : `pathObject` (`real-place-import.js`), comme l'import pose un
+Tracé. `points` : 2 à 500, dans la zone, jamais deux fois le même de suite, 1 m de long au moins. `width_m` pour les genres qui ont une largeur dans la fenêtre du
+terrain (`WIDTH_KINDS` : route, chemin, trottoir, riviere, escalier ; `LARGEUR_TRACE_M`, 0,2 à 30 m ; par défaut `LARGEUR_PAR_DEFAUT_M`) ; la largeur d'une voie
+ferrée est celle de son style (`rail_style`, `RAIL_STYLES`). `material`, `colour` et `height_m` sont posés par `correctGround` sur le seul nouveau Tracé : ce que
+`set_ground` accepte et refuse. Son nom par défaut est celui de l'application (`nomDuTrace`). Libellé : « Clôture ajoutée, 24 m, 1,8 m de haut, noire ».
+
+**`add_zone(scene_id, { outline, material, colour?, name? })`** : `zoneObject` avec le sol de l'import : le masque de cases de 1 m dans le contour (`maskOfPolygon`,
+`mondeDuMasque`) et son contour exact (`outlineOfRing`). `outline` : 3 à 500 points, dans la zone, sans se croiser, couvrant une case au moins. `material`
+(obligatoire) par `resolveZoneMaterial`, `colour` par `correctGround` (l'eau n'en prend pas). Elle est mise juste après la dernière Zone de la Scène (sur les autres
+Zones, sous les Tracés), sinon avant son premier Tracé. Libellé : « Zone de pavés ajoutée, 320 m², teinte gris clair » / « Cobbles zone added… ».
+
+**Tester.** `tests/scene-creations.test.mjs` (le module pur sur Eguisheim : les vérifications du contour, la rotation du rectangle, un bâtiment relu par
+`read_building` et corrigé par les fonctions de `set_building` et `set_openings`, contre un voisin à 0,5 m et refusé à 1 m avec ses fenêtres retirées, dans une cour,
+Tracés et Zones comme les objets de l'import, chaque refus laissant les objets tels quels), `tests/mcp-create-tools.test.mjs` (libellés, groupe, `ids` et `created`,
+des refus qui n'appellent aucun changement ; par le vrai journal : une étape d'annulation par appel, un bâtiment et une Zone refusés puis validés ont disparu et le
+reste est comme avant).
 
 ## Les stores
 

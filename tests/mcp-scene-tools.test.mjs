@@ -278,6 +278,9 @@ describe('MCP, the tools that correct the ground and the objects, on a real Scen
     assert.equal(colourName('#7a5230', 'en'), 'brown');
     assert.equal(colourName('#3a7a3a', 'fr', { fem: true, n: 2 }), 'vertes');
     assert.equal(colourName('#c8a24a', 'en'), 'yellow');
+    // A sand-coloured stone is beige, a saturated pale yellow stays yellow (saturation 0.46 and 1; the limit is 0.6).
+    assert.equal(colourName('#e6d8bc', 'en'), 'pale beige');
+    assert.equal(colourName('#ffe680', 'en'), 'pale yellow');
     assert.equal(colourName('#ffffff', 'fr', { fem: true, n: 2 }), 'blanches');
     const fence = { id: 'f', type: 'tracé', tracéType: 'cloture', name: '' };
     assert.deepEqual(groundLabel({ height_m: 1.2 }, { material: undefined }, [fence]), { en: 'Fence 1.2 m', fr: 'Clôture de 1,2 m' });

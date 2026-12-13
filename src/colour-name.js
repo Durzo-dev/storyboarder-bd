@@ -25,7 +25,7 @@ export function colourName(hexColour, lang, { fem = false, n = 2 } = {}){
   else if (s < 0.1) key = 'grey';
   else if (h < 15 || h >= 345) key = l < 0.35 ? 'brown' : 'red';
   else if (h < 35) key = (l < 0.4 || (s < 0.4 && l < 0.5)) ? 'brown' : (s < 0.45 && l > 0.6) ? 'beige' : 'orange';
-  else if (h < 70) key = (s < 0.45 && l > 0.6) ? 'beige' : l < 0.35 ? 'brown' : 'yellow';
+  else if (h < 70) key = (s < 0.6 && l > 0.6) ? 'beige' : l < 0.35 ? 'brown' : 'yellow';
   else if (h < 165) key = 'green';
   else if (h < 200) key = 'turquoise';
   else if (h < 255) key = 'blue';

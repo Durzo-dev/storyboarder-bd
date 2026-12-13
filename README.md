@@ -4,7 +4,7 @@
 
 > 🇫🇷 [Version française](README.fr.md)
 
-**Version 1.17.229**
+**Version 1.17.230**
 
 **Comic book storyboarding application**: a desktop tool to create, organize and visualize comic book pages with real-time 3D scene rendering.
 
@@ -30,6 +30,7 @@ Previous versions and release notes: [all releases](https://github.com/Durzo-dev
 - 🏠 **Building editor**: walls, rooms, openings, stairs, levels and basements, finishes, furniture, roofs and courtyards
 - 📦 **3D models**: glTF import, a model library, online models (Sketchfab with your account, Poly Haven), at 1k, 2k or original size, articulated models you can pose
 - 🧩 **Textures**: a store (Poly Haven, ambientCG, your folders) for grounds, roads, walls and finishes
+- 🤖 **Your AI, connected**: your own AI (Claude Desktop, Gemini…) reads your Scenes, and corrects a Scene from a real place (buildings, grounds, objects, textures and models from the stores, street photos); you review each of its changes
 - 📚 **Reader & export**: read a volume like a book, export pages as PNG or PDF
 - 💾 **Application**: readable JSON projects, auto-save, undo, built-in updates, offline use, dark and light themes, built-in manual
 

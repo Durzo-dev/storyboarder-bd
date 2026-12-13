@@ -26,7 +26,8 @@ const metresList = (list, lang) => {
   const w = lang === 'fr' ? 'et' : 'and', xs = list.map(v => num(v, lang));
   return `${xs.length > 1 ? `${xs.slice(0, -1).join(', ')} ${w} ${xs[xs.length - 1]}` : xs[0]} m`;
 };
-const SHAPE = { en: { plat: 'flat', 'un-pan': 'shed', 'deux-pans': 'gable', 'quatre-pans': 'hipped' }, fr: { plat: 'plat', 'un-pan': 'à un pan', 'deux-pans': 'à deux pans', 'quatre-pans': 'à quatre pans' } };
+/** A roof shape in a label's words, by language and the editor's id. */
+export const SHAPE = { en: { plat: 'flat', 'un-pan': 'shed', 'deux-pans': 'gable', 'quatre-pans': 'hipped' }, fr: { plat: 'plat', 'un-pan': 'à un pan', 'deux-pans': 'à deux pans', 'quatre-pans': 'à quatre pans' } };
 const EDGE = { en: { aucune: 'no edge', acrotere: 'parapet', 'garde-corps': 'railing' }, fr: { aucune: 'sans bordure', acrotere: 'acrotère', 'garde-corps': 'garde-corps' } };
 
 /** What a material is called in a label: a bundled texture by name, a texture of « My textures » by its id, "none" a plain colour. */
@@ -37,7 +38,8 @@ function materialName(id, lang){
   return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
-const facadePhrase = (account, lang) => {
+/** « pale beige facade », « façade en pierre »: an account's `facade` ({ texture, colour }) in a label's words. */
+export const facadePhrase = (account, lang) => {
   const f = account.facade, name = materialName(f.texture, lang);
   if (name) return lang === 'fr' ? `façade en ${name}` : `${name} facade`;
   return f.colour ? (lang === 'fr' ? `façade ${colourName(f.colour, 'fr', { fem: true, n: 1 })}` : `${colourName(f.colour, 'en')} facade`) : (lang === 'fr' ? 'façade unie' : 'plain facade');

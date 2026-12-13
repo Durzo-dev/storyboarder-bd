@@ -230,7 +230,8 @@ export function makeAiChangeRunner(env){
   /**
    * One writing call. `meta`: { label: { en, fr }, group (optional: the name of the one object touched, else
    * the Scene's), ids (optional: the objects the call is about to change, to frame the images on), area
-   * (optional: { minX, maxX, minZ, maxZ } metres, where the call will create something) }. `apply(objects)`
+   * (optional: { minX, maxX, minZ, maxZ } metres, where the call will create something), created (optional: the
+   * states of the objects the call will create, as a dry run made them, to frame the images on) }. `apply(objects)`
    * mutates the Scene's live objects array IN PLACE (push, splice, edit an object), synchronously if it can,
    * and returns the tool's result, returned here. A ToolError (or any error) it throws leaves nothing changed:
    * the objects are put back, the undo step dropped, no change journaled. The objects it touched are found by
@@ -250,7 +251,8 @@ export function makeAiChangeRunner(env){
     if (why) throw new ToolError(why);
     await env.open(sceneId);
     reconcile();
-    const focusOf = () => (env.sceneObjects(sceneId) || []).filter(o => (meta.ids || []).includes(o.id));
+    // What the call creates is not in the Scene yet: its states (`created`) frame the images with what it changes.
+    const focusOf = () => [...(env.sceneObjects(sceneId) || []).filter(o => (meta.ids || []).includes(o.id)), ...(meta.created || [])];
     const view = env.view(focusOf(), meta.area || null, sceneId);
     const imageBefore = await env.image(sceneId, view);
     const objects = env.sceneObjects(sceneId);

@@ -333,8 +333,10 @@ export function zoneHalf(panel){
   const side = panel && panel.lieu && Number(panel.lieu.size_m) > 0 ? Number(panel.lieu.size_m) : SCENE_LIMITS.fallbackSide;
   return side / 2;
 }
-const inZone = (panel, x, z) => Math.abs(x) <= zoneHalf(panel) + 1e-9 && Math.abs(z) <= zoneHalf(panel) + 1e-9;
-const zoneText = (panel) => (panel && panel.lieu && Number(panel.lieu.size_m) > 0 ? `the Scene's zone, ${Number(panel.lieu.size_m)} m a side: x and z from ${-zoneHalf(panel)} to ${zoneHalf(panel)}` : `x and z within ±${zoneHalf(panel)} m of the centre`);
+/** Is (x, z) on the Scene's ground (zoneHalf)? */
+export const inZone = (panel, x, z) => Math.abs(x) <= zoneHalf(panel) + 1e-9 && Math.abs(z) <= zoneHalf(panel) + 1e-9;
+/** The Scene's zone in words, for a refusal. */
+export const zoneText = (panel) => (panel && panel.lieu && Number(panel.lieu.size_m) > 0 ? `the Scene's zone, ${Number(panel.lieu.size_m)} m a side: x and z from ${-zoneHalf(panel)} to ${zoneHalf(panel)}` : `x and z within ±${zoneHalf(panel)} m of the centre`);
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 function checkAt(panel, x, z, name){

@@ -4,7 +4,7 @@
 
 > 🇬🇧 [English version](README.md)
 
-**Version 1.17.229**
+**Version 1.17.230**
 
 **Application de découpage de Bandes Dessinées** : outil de storyboard pour créer, organiser et visualiser des planches de BD avec rendu 3D des scènes.
 
@@ -30,6 +30,7 @@ Versions précédentes et notes de version : [toutes les releases](https://githu
 - 🏠 **Éditeur de bâtiment** : murs, pièces, ouvertures, escaliers, niveaux et sous-sols, revêtements, mobilier, toits et cours
 - 📦 **Modèles 3D** : import glTF, bibliothèque de modèles, modèles en ligne (Sketchfab avec votre compte, Poly Haven), en 1k, 2k ou d'origine, modèles articulés que l'on pose
 - 🧩 **Textures** : un store (Poly Haven, ambientCG, vos dossiers) pour les sols, routes, murets et revêtements
+- 🤖 **Votre IA, branchée** : votre propre IA (Claude Desktop, Gemini…) lit vos Scènes et corrige une Scène depuis un lieu réel (bâtiments, sols, objets, textures et modèles des stores, photos de rue) ; vous revoyez chacun de ses changements
 - 📚 **Lecteur & export** : lire un Tome comme un livre, exporter les Planches en PNG ou PDF
 - 💾 **Application** : Projets JSON lisibles, sauvegarde automatique, annulation, mises à jour intégrées, hors ligne, thèmes sombre et clair, manuel intégré
 

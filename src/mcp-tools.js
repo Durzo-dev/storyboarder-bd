@@ -14,6 +14,7 @@ import { makeReadTools } from './mcp-read-tools.js';
 import { makeBuildingTools } from './mcp-building-tools.js';
 import { makeSceneTools } from './mcp-scene-tools.js';
 import { makeStoreTools } from './mcp-store-tools.js';
+import { makeCreateTools } from './mcp-create-tools.js';
 import { makePhotoTools } from './mcp-photo-tools.js';
 import { readSceneThings, LIST_CAP } from './scene-reading.js';
 import { buildingAt } from './building-reading.js';
@@ -24,6 +25,7 @@ import { WALL_PX_PER_UNIT_3D, PANEL_CAM_DEFAULT_DIST_3D, GROUND_Y_DEFAULT_3D } f
 export const INSTRUCTIONS = [
   'Storyboarder is a comic storyboarding application. Its Scenes are 3D sets (buildings, roads, grounds, relief, objects) that its Panels film.',
   'Start with list_scenes or create_scene_from_place; read_scene tells what a Scene holds, read_building reads one building facade by facade; place_photos gives the street photos of a real place to compare with; scene_preview shows the Scene as an image, from above or from a standing point in the street; set_building and set_openings correct a building (levels, finishes, roof, windows, doors) and the user reviews every change afterwards.',
+  'add_building, add_path and add_zone create what a Scene lacks (refused where it would stand on a building or outside the Scene).',
   'Distances are metres. In a Scene, x points east and z points south, from the centre of the Scene.',
 ].join(' ');
 
@@ -480,6 +482,7 @@ export function makeTools(deps){
   tools.splice(tools.findIndex(t => t.name === 'read_scene') + 1, 0, ...makeReadTools(deps, { sceneOf, objectsOf }), ...makePhotoTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeBuildingTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeSceneTools(deps, { sceneOf, objectsOf }));
+  tools.push(...makeCreateTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeStoreTools(deps, { sceneOf, objectsOf }));
   return tools;
 }

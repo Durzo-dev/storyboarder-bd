@@ -101,7 +101,7 @@ describe('MCP, the tools on a real Scene', () => {
     preview: async (s, camera) => { previews.push(s.id); lastCamera = camera; return { data: 'AAAA', mimeType: 'image/jpeg' }; },
   });
   test('the ten tools, each with a description and a closed schema', () => {
-    assert.deepEqual(tools.map(t => t.name), ['list_scenes', 'read_scene', 'read_building', 'place_photos', 'create_scene_from_place', 'scene_preview', 'set_building', 'set_openings', 'set_ground', 'edit_objects', 'add_object', 'search_textures', 'use_texture', 'search_models', 'use_model']);
+    assert.deepEqual(tools.map(t => t.name), ['list_scenes', 'read_scene', 'read_building', 'place_photos', 'create_scene_from_place', 'scene_preview', 'set_building', 'set_openings', 'set_ground', 'edit_objects', 'add_object', 'add_building', 'add_path', 'add_zone', 'search_textures', 'use_texture', 'search_models', 'use_model']);
     for (const t of tools) { assert.ok(t.description.length > 40, t.name); assert.equal(t.inputSchema.additionalProperties, false, t.name); }
   });
   test('list_scenes: what each Scene holds, and its place', async () => {

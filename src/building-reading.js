@@ -109,6 +109,20 @@ export function groundRingsOf(o){
   return [...formesDesPieces(o.batiment, ground.id).values()].map(f => f.points.map(frame.point));
 }
 
+/**
+ * What a placed building covers of the ground, in the Scene's frame: each room of its ground level that is not a courtyard,
+ * `{ ring, holes }` (a room around a courtyard has the courtyard as a hole). A point is covered when it is inside a ring and
+ * in none of its holes.
+ */
+export function groundShapesOf(o){
+  const ground = groundLevelOf(o.batiment);
+  if (!ground) return [];
+  const frame = frameOf(o);
+  const vides = new Set((o.batiment.pieces || []).filter(p => p.niveauId === ground.id && p.vide).map(p => p.id));
+  return [...formesDesPieces(o.batiment, ground.id)].filter(([id]) => !vides.has(id))
+    .map(([, f]) => ({ ring: f.points.map(frame.point), holes: (f.trous || []).map(t => t.map(frame.point)) }));
+}
+
 const boxOf = (pts) => pts.reduce((r, p) => ({ x0: Math.min(r.x0, p.x), x1: Math.max(r.x1, p.x), z0: Math.min(r.z0, p.z), z1: Math.max(r.z1, p.z) }),
   { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
 const near = (a, b, r) => a.x0 - r <= b.x1 && a.x1 + r >= b.x0 && a.z0 - r <= b.z1 && a.z1 + r >= b.z0;

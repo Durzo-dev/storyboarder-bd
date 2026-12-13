@@ -31,6 +31,8 @@ Scenes, import a real place, and see a Scene as an image.
 | `src/ai-store-rules.js` | PURE. What an AI may take from the stores and what becomes of it: the caps per Scene, whether a texture serves a place, the Sketchfab models offered, the credit line, and which downloads « Validate » may delete. |
 | `src/mcp-store-tools.js` | The tools that fetch from the stores (`search_textures`, `use_texture`, `search_models`, `use_model`), through the stores' gestures in `deps.stores`. |
 | `src/mcp-stores-link.js` | The window's side of them: the application's own searches and downloads, and what « Validate » deletes (`aiDownloads`). |
+| `src/mcp-create-tools.js` | The tools that create (`add_building`, `add_path`, `add_zone`): a dry run on a copy, the journal's labels in both languages, `deps.change` framed on what is created, the answers. |
+| `src/scene-creations.js` | PURE. A building, a Path and a Zone made as the import makes them, and the refusals (outside the zone, on another building, an outline crossing itself, too small). |
 | `electron/mcp-clients.js` | Gemini CLI's settings file: Storyboarder's entry added, the rest kept. |
 | `tests/mcp.test.mjs` | Schema, protocol, the tools on a real Scene, the framing of a change's images, the wrapper of the writing tools (a stand-in application), the endpoint, the bridge. |
 | `tests/building-reading.test.mjs` | The reading of a building (facades, compass, what they look at, bays, openings), of a Scene's lists, and the camera of a view from a standing point, on buildings made with the editor's own functions. |
@@ -42,6 +44,8 @@ Scenes, import a real place, and see a Scene as an image.
 | `tests/ai-changes.test.mjs` | The journal: the cascade both ways, what is restored and deleted, undo. |
 | `tests/ai-store-rules.test.mjs` | The stores' decisions: caps, usages, offered models, credit line, what is cited. |
 | `tests/mcp-store-tools.test.mjs` | The stores' tools on a real Scene with a stand-in for the stores, and what « Validate » deletes through the real journal. |
+| `tests/scene-creations.test.mjs` | The creations on a real Scene: outlines, the rectangle's turn, overlaps and party walls, a building read back and corrected, Paths and Zones as the import makes them, every refusal writing nothing. |
+| `tests/mcp-create-tools.test.mjs` | The tools that create: labels, group, the images' framing, refusals; one undo step a call and a creation refused then validated, through the real journal. |
 | `tests/app/ai-stores.test.mjs` | The stores' tools in the real application with simulated stores, and the deletion on its own libraries. |
 
 ## Turning it on
@@ -137,6 +141,9 @@ the application opens.
 | `set_ground` | The material, tint and height of Zones and Paths, chosen by ids or by a name/kind filter (a square and its roads in one call). See « Correcting the ground and the objects ». |
 | `edit_objects` | Move, resize (the foot stays), turn, change the species or the model of, or remove objects (trees, street furniture, models), by ids or a filter. See « Correcting the ground and the objects ». |
 | `add_object` | Adds a built-in object, a tree of a species, a model or copies of an object at given positions inside the Scene's zone. See « Correcting the ground and the objects ». |
+| `add_building` | Adds a building on a rectangle or an outline, with its levels, roof, finish and openings, made as the import makes one; refused outside the zone, on another building, or on an outline that crosses itself. See « Creating ». |
+| `add_path` | Adds a Path (road, path, pavement, wall, fence, hedge, barrier, river, rails, steps) along points, with its width or height, material and colour. See « Creating ». |
+| `add_zone` | Adds a Zone (a ground) inside an outline, with its material and tint. See « Creating ». |
 | `search_textures` | Searches Poly Haven and ambientCG for a texture that serves a place (`use`); those the user already has come first. See « The stores ». |
 | `use_texture` | Downloads a texture (1k, at most 6 per Scene), credits it to the Scene and returns its `tex:…` id and usages; refuses one that does not serve the place. See « The stores ». |
 | `search_models` | Searches the bundled models, the user's models and, with their Sketchfab account connected, Sketchfab's free, light, still models. See « The stores ». |
@@ -238,7 +245,8 @@ afterwards, refusing any of them. Every writing tool goes through `deps.change(s
 
 - `meta`: `label` (`{ en, fr }`, the review's line), `group` (the name it shows under; by default the name of
   the one object touched, else the Scene's), `ids` (the objects the call is about to change) and `area`
-  (`{ minX, maxX, minZ, maxZ }`, metres, where it will create something): both only frame the images.
+  (`{ minX, maxX, minZ, maxZ }`, metres, where it will create something) and `created` (the states of the objects the call
+  will create, as a dry run made them): these only frame the images.
 - `apply(objects)`: mutates the Scene's live objects array IN PLACE (push, splice, an object's fields),
   synchronously when it can, and returns the tool's result, which `change` returns. It refuses with a
   `ToolError`. It does not say what it touched: the wrapper finds it.
@@ -430,6 +438,63 @@ a removed object is spliced out, a created one pushed). The answer is text and s
 
 **Testing.** `tests/scene-corrections.test.mjs` (the pure module on a real Scene: foot, filters, usages, bounds, refusals), `tests/mcp-scene-tools.test.mjs` (the tools through a stand-in `deps.change`: labels in both languages, groups,
 `area`, a refusal writes nothing and journals nothing); the Scene is `tests/helpers/ground-scene.mjs`.
+
+## Creating
+
+`add_building`, `add_path` and `add_zone` (`src/mcp-create-tools.js`) make what a Scene lacks. Each goes through `deps.change` (above): ONE undo step and ONE
+journaled change per call. The decisions are in `src/scene-creations.js` (PURE), made of the import's own functions, so that what the AI creates is what the import
+of a real place would have made.
+
+**The flow of a call.** The tool makes the object on a COPY of the Scene's objects (every check, its id, its state): a request invalid anywhere is refused with a
+sentence (`SceneCorrectionError`, a `ToolError` for the AI), costing no image and no undo step. Then `deps.change` gets `ids` (the new object's) and `created`
+(its state, which frames the images as `framingView` does any change: a building from three-quarters, a Zone or a road from above, a wall or a hedge tilted) and makes it again on the live objects with the same id. The
+answer is text and structured content (the account).
+
+**Where.** Metres from the Scene's centre, x east, z south, as `read_scene` gives them. Every point must lie inside the Scene's zone (`inZone`, `zoneText`,
+`scene-corrections.js`: `panel.lieu.size_m` a side, else ±1000 m). What is created stands on the ground: a building is laid by `placeOnGround` with the Ground's
+magnet, as an imported one, and the relief under it is flattened by the drawing; a Path and a Zone follow the relief as any other.
+
+**`add_building(scene_id, { outline | centre, width_m, depth_m, rotation_deg?, levels?, roof?, facade?, openings?, name? })`**
+
+- The ground: `outline` (3 to 200 points in order, a closing repeat dropped) or a rectangle (`footprintOf`): `centre`, `width_m` along x and `depth_m` along z
+  (1.5 to 300 m), `rotation_deg` turning it clockwise seen from above (0: the width runs east; 90: south). The rectangle is turned in its corners, not by the
+  element's `rotY` (0, as an imported building), so `read_building` reads its facades' directions straight.
+- Refused, before anything: a point outside the zone; two points in a row the same; an outline that crosses itself (`selfCrossing`: two sides that are not
+  neighbours meet, touch or overlap, the sentence names them); ground under 4 m² or under `BUILDING_MIN_WIDTH` (1.5 m) wide on average (`meanWidth`), the
+  import's own limits; an outline that `cleanFootprint` reduces to nothing; ground ON another building (`overlappingBuildings`).
+- **On another building.** A building covers the rooms of its ground level that are not courtyards (`groundShapesOf`, `building-reading.js`: each room's ring
+  and its holes, so the courtyard of a block is free ground). The new outline is sampled every 0.2 m over each room's box (at most 250,000 points, the step
+  widened beyond); a point inside both counts by its distance to the NEW outline. Deeper than `PARTY_REACH` (0.6 m) is refused, naming the building and how
+  deep. So a building may stand AGAINST another (the outlines of two buildings of an import meet within that), never on it: 0.5 m into a neighbour is
+  accepted, 1 m refused (tested).
+- **Made as the import makes one.** `buildingOf` (`osm-scene.js`) with OSM-like tags (`building=yes`, `building:levels`, `height`, `roof:shape`, `name`):
+  walls along the cleaned outline on every level, the roof of its shape at the region's slope (`rulesFor(panel.lieu.country)`), a door in the middle of the
+  ground wall nearest a road or path of the Scene, windows at the import's step, and in a realistic Scene the region's facade style. Its windows standing
+  against a neighbour are taken off (`closePartyWindows`, the neighbours' footprints given, never written: only the new building changes). Then
+  `correctBuilding` (`building-corrections.js`, what `set_building` runs) gives the exact `levels.heights_m`, the `facade` and the other `roof` fields; the
+  building is laid at the middle of its outline's box (`creerElementBatiment`, `placeOnGround`).
+- `levels`: `heights_m` (2 to 10 m each, ground floor first) or `count` (at the import's height); without it, the import's levels for an ordinary building.
+  With `heights_m` the building is first made at its LOWEST height (so that the import fits every window under its ceiling), then each level set to its height.
+- `roof` and `facade` as `set_building` takes them; `roof.shape` is given to the import as its OSM `roof:shape` (so a flat roof gets the import's grey
+  covering). `openings`: `import` (default) or `none` (blind walls and no door, to lay with `set_openings`).
+- The account: id, name, where, size, levels, roof, facade, openings (windows, doors), `party_windows_closed`. The label: « Building added, 2 levels, gable
+  roof, pale beige facade » (the facade only when asked, its colour named, `colourName`); `group`: its name.
+
+**`add_path(scene_id, { kind, points, width_m?, height_m?, material?, colour?, rail_style?, name? })`**: `pathObject` (`real-place-import.js`), as the import lays
+a Path. `points`: 2 to 500, inside the zone, no two in a row the same, 1 m long at least. `width_m` for the kinds that have a width in the terrain window
+(`WIDTH_KINDS`: route, chemin, trottoir, riviere, escalier; `LARGEUR_TRACE_M`, 0.2 to 30 m; by default `LARGEUR_PAR_DEFAUT_M`); a track's width is its style's
+(`rail_style`, `RAIL_STYLES`). `material`, `colour` and `height_m` are set by `correctGround` on the new Path alone: what `set_ground` accepts and refuses. Its name by
+default is the application's (`nomDuTrace`). Label: « Fence added, 24 m, 1.8 m high, black ».
+
+**`add_zone(scene_id, { outline, material, colour?, name? })`**: `zoneObject` with the import's ground: the mask of 1 m cells inside the outline (`maskOfPolygon`,
+`mondeDuMasque`) and its exact outline (`outlineOfRing`). `outline`: 3 to 500 points, inside the zone, not crossing itself, covering one cell at least. `material`
+(required) by `resolveZoneMaterial`, `colour` by `correctGround` (water takes none). It is put right after the Scene's last Zone (over the other Zones, under the Paths),
+else before its first Path. Label: « Cobbles zone added, 320 m², pale grey tint » / « Zone de pavés ajoutée… ».
+
+**Testing.** `tests/scene-creations.test.mjs` (the pure module on Eguisheim: the outline's checks, the rectangle's turn, a building read back by `read_building` and
+corrected by `set_building`'s and `set_openings`' functions, against a neighbour at 0.5 m and refused at 1 m with its windows left out, in a courtyard, Paths and
+Zones as the import's objects, each refusal leaving the objects as they were), `tests/mcp-create-tools.test.mjs` (labels, group, `ids` and `created`, refusals that
+call no change; through the real journal: one undo step a call, a building and a Zone refused then validated are gone and the rest is as before).
 
 ## The stores
 
