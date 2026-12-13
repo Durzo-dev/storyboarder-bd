@@ -16,11 +16,16 @@ Scenes, import a real place, and see a Scene as an image.
 | `src/mcp-protocol.js` | PURE. JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call`. Stateless. |
 | `src/mcp-schema.js` | PURE. Checks the arguments against the tool's input schema (a JSON Schema subset), mistakes in words. |
 | `src/mcp-tools.js` | The tools: what the AI reads (name, description, schema) and what they do, through injected gestures. |
+| `src/mcp-read-tools.js` | The reading tools (`read_building`), aggregated by `makeTools` right after `read_scene`. |
+| `src/building-reading.js` | PURE. A building read for the AI: its facades, what each looks at, its openings level by level, the text; the building a point stands in. |
+| `src/scene-reading.js` | PURE. A Scene's Zones, Paths and objects as compact entries (id, kind, name, where, material, tint, height). |
 | `src/mcp-link.js` | The window's side: receives the messages, binds the tools to the application, the AI tab of Settings. |
 | `src/mcp-status.js` | PURE. What the AI tab says: the connection, and each client's state. |
 | `src/ai-changes.js` | PURE. The journal of the AI's changes to a Scene (marks, cascade, what « Validate » does, kept true to undo) and the wrapper every writing tool goes through (`makeAiChangeRunner`). |
 | `electron/mcp-clients.js` | Gemini CLI's settings file: Storyboarder's entry added, the rest kept. |
 | `tests/mcp.test.mjs` | Schema, protocol, the tools on a real Scene, the framing of a change's images, the wrapper of the writing tools (a stand-in application), the endpoint, the bridge. |
+| `tests/building-reading.test.mjs` | The reading of a building (facades, compass, what they look at, bays, openings), of a Scene's lists, and the camera of a view from a standing point, on buildings made with the editor's own functions. |
+| `tests/mcp-reading.test.mjs` | The reading tools and `scene_preview`'s `from` on a real Scene. |
 | `tests/ai-changes.test.mjs` | The journal: the cascade both ways, what is restored and deleted, undo. |
 
 ## Turning it on
@@ -108,15 +113,76 @@ the application opens.
 | Tool | Does |
 |---|---|
 | `list_scenes` | The Project's Scenes: id, name, counts, the real place. |
-| `read_scene` | A Scene's place, ground, relief, credits, paths and zones by kind, every building (position, size, levels, roof, facade colour). |
+| `read_scene` | A Scene's place, ground, relief, credits, paths and zones by kind, and each building, zone, path and object as an entry with its id (`building_list`, `zone_list`, `path_list`, `object_list`; see « Reading a building » below). Each list is cut at `max_items` entries (400); `near` (`x`, `z`, `radius_m`) keeps what lies within the radius; `omitted` says what was left out. |
+| `read_building` | One building facade by facade: levels, finish, roof, and for each facade its id, length, compass direction, what it looks at and its openings level by level. |
 | `create_scene_from_place` | Imports a place (name or `lat`/`lon`, `size_m`, `detail`) through the « New scene » window, which the user sees and may cancel (`importerPourIA`). After 40 s it answers that the import goes on (`pending`: a client would time out), the Scene to be found with `list_scenes`. It does not wait for the review of the import (the monuments: the window stays open on it for the user); a new import is refused while that review waits. |
-| `scene_preview` | Opens the Scene, waits until it is built (an import under way, `importEnCours`; not the « New scene » window, which may stay open on a review), returns a JPEG of its view, read from the board's canvas (`boardImage`: drawn even when the window is covered or minimised, the page never throttled, `backgroundThrottling: false`; each frame waited at most 120 ms; `mcp:capture`, a screenshot, only if the canvas cannot be read), at most 1280 px wide. With a `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` in compass degrees, `pitch` in degrees down), the Panel's camera is set to it for this image (`cameraOfView`: the orbit point, `camDist`, `camRotX` the pitch, `camRotY` = −facing) and put back after. |
+| `scene_preview` | Opens the Scene, waits until it is built (an import under way, `importEnCours`; not the « New scene » window, which may stay open on a review), returns a JPEG of its view, read from the board's canvas (`boardImage`: drawn even when the window is covered or minimised, the page never throttled, `backgroundThrottling: false`; each frame waited at most 120 ms; `mcp:capture`, a screenshot, only if the canvas cannot be read), at most 1280 px wide. With a `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` in compass degrees, `pitch` in degrees down), the Panel's camera is set to it for this image (`cameraOfView`: the orbit point, `camDist`, `camRotX` the pitch, `camRotY` = −facing) and put back after. With `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), the framing of a photo taken in the street (see « A view from a standing point »). |
 
 A Scene imported from a place keeps where it comes from on its Panel, `panel.lieu` = `{ lat, lon, size_m,
 detail, country }`.
 
 Every tool's arguments are checked before `run`; a mistake, an unknown id or a failed import comes back
 as the tool's result with `isError: true` and a sentence the AI can act on, never as a crash.
+
+### Reading a building
+
+`read_building(scene_id, building_id)` answers in text and in structured content (`building-reading.js`, `readBuilding`). The structured content:
+
+- `id`, `name`, `position` (`x`, `z`, `rotation_deg`), `size` (`width_m`, `depth_m`, `height_m`);
+- `levels`: `[{ index, name, elevation_m, height_m }]`, ground first (0), the next ones 1, 2…, a basement −1;
+- `facade_finish`: `{ material, texture, colour }` or null; `roof`: the top level's `{ level, shape, slope_deg, overhang_m, edge, ridge_turn, covering, covering_texture, colour }` (the application's own ids: `shape` is `plat`, `un-pan`, `deux-pans`, `quatre-pans`) and `lower_roofs` for a lower level's own sloped roof;
+- `partitions`: how many ground walls are not facades; `notes`: what could not be placed;
+- `facades`: one per outer wall of the ground level, each:
+  `{ id, wall_id, length_m, faces, faces_degrees, centre, ends: { left, right }, minor?, looks_at, finish?, openings, bays, levels? }`.
+
+**What a facade is.** An OUTER wall of the ground level: one with no room on one side, the application's own rule
+(`outsideOf`, `opening-trim.js`, which the 3D drawing and the balconies use too). A wall between two rooms is a
+partition and is not listed. A courtyard (a `vide` room) is outside: its walls are facades. A ground level with no closed room has no
+facade (nothing says which side is out) and `notes` says so. A wall under 1.5 m has no room for a door: `minor: true`.
+
+**The id.** `f<k>`, `k` the rank of the wall among the outer walls of the ground level, in the order of the building's walls (`wall_id` is
+that wall's own id). It is the handle the editing tools take for a facade: stable while the ground floor's walls are not changed. An opening of
+an upper level belongs to the facade whose line it stands on and whose outward side it shares, so a level cut differently from the ground floor
+still reads right; an opening on no facade (a level set back, a basement) is counted in `notes`.
+
+**Where.** `faces` is the eight-point compass word of the OUTWARD normal and `faces_degrees` its bearing (0 north, 90 east; x east, z south;
+the building's turn `rotY` is applied, its walls' box centred on its position as the drawing does). `centre` and `ends` are in the Scene's metres;
+`left` and `right` are the facade's ends as a person standing outside, facing it, sees them. Every `from_left_m` is the distance from `left`.
+
+**What it looks at** (`lookAtFacade`), `looks_at.kind`:
+`courtyard` (the facade stands inside the building's own outline); `party_wall` (other buildings' footprints stand within 0.6 m of
+it, `PARTY_REACH`, along 60 % of its length or more: `against` lists them with their height, so that the part of the wall above them can be told);
+otherwise rays leave the wall straight out from five points, every 0.5 m up to 60 m, and the NEAREST named Path or Zone met is the answer
+(`zone` or `path`, with `name`, `id`, `ground` or `path_kind`, `distance_m` from the wall's face; a Path is drawn over a Zone, so it wins where both cover a point),
+the other named ones met in `also`, and what lies right in front of the wall, named or not, in `adjacent`; none named but a building closing the view: `building`
+(`id`, `distance_m`); else `open_ground`. A name is a name of its own: the default one the application gives a new Path or Zone (`nomDuTrace`) does not count.
+
+**Openings.** `openings` counts them, `bays` the columns (openings of every level within 0.6 m of the one before are one bay; numbered from 1 on the left). `levels`
+lists the levels that have some, ground first: `{ level, windows, bays, window, doors, exceptions?, exceptions_more? }`. `window` is the typical window (the
+most common look) `{ width_m, height_m, sill_m, leaves?, shutters?, shutter_colour?, surround?, balcony?, railing?, count }`; `doors` and
+`exceptions` (the windows that differ from it, bays and passages) are `{ id, type, bay, from_left_m, …the look }`, `exceptions` capped at 8 a level. A level
+not listed has no opening on that facade. Trim and balcony are read with the application's own readers (`trimOf`, `balconyOf`).
+
+`read_scene` gives the other things (`scene-reading.js`): a Zone `{ id, name, ground, tint, area_m2, bounds }` (`area_m2`: the painted cells), a Path (road, pavement, wall, fence,
+hedge…) `{ id, kind, name, texture, colour, width_m, height_m?, from, to, length_m, bounds }`, an object `{ id, type, name, x, z, height_m, rotation_deg?, species?, model?, colour?, group? }`.
+Dijon (139 objects) is 26 KB; the Palais des Ducs (about 970 openings, 160 facades) is 96 KB.
+
+### A view from a standing point
+
+`scene_preview` with `from: { x, z, facing, eye_height?, pitch?, field? }` (`cameraOfFrom`, `mcp-tools.js`) is the framing of a street photo: the eye at `x`,
+`z`, `eye_height` metres (1.6 by default) above the ground of the Scene at that spot (the world's ground plus the relief there), looking toward `facing` (compass degrees),
+`pitch` degrees down (0 level; negative looks up; −80 to 80). The Panel's camera orbits a point: the camera is at orbit + backward · `camDist`, so the orbit point
+is put 10 m ahead of the eye on the line of sight, `camDist` is 10, `camRotX` the pitch, `camRotY` = −facing, and the camera is exactly at the eye (a test rebuilds it
+with `framePanelCamera3D` from the fields). A point inside a building (its ground footprint, and the thickness of its walls) is refused with a way out (`buildingAt`),
+unless the eye is above the building. `view` and `from` are exclusive.
+
+THE FIELD OF VIEW. The Scene's own camera has a narrow one, which `framePanelCamera3D` derives from the Scene's height: 2·atan(h / 40 / 2 / 30), 17° vertical by 23°
+horizontal for a default Scene (480 × 360), a telephoto lens (`cameraFieldOf`); `view` keeps it. A `from` view takes a photo's field instead: `field`, horizontal
+degrees (15 to 110; 65 by default, a phone's photo), turned into the camera's vertical field through the Scene's aspect and carried as `_previewFovY`, which
+`framePanelCamera3D` uses in place of its own when it is set. `sceneImage` (`mcp-link.js`) sets it on the Panel for the image and takes it away after: it is never a
+Panel's own field, and is not saved.
+
+A `view`'s `look_at_height` and a `from`'s `eye_height` are both above the GROUND at their point (`groundYAt`: the world's ground plus the relief there).
 
 ## A change by the AI
 
@@ -184,7 +250,7 @@ a validation, an undo).
 Add a tool in `makeTools` (`src/mcp-tools.js`): a name in snake_case, a description that says what it
 returns and when to use it, a closed `inputSchema` (`additionalProperties: false`), and a `run` that
 throws `ToolError` for what the AI must correct. Anything that needs the window goes through `deps`, given
-by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`. A tool that writes goes through `deps.change` (above), never around it.
+by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`; the reading tools are in `src/mcp-read-tools.js` and their decisions in `src/building-reading.js`. A tool that writes goes through `deps.change` (above), never around it.
 
 ## Pitfalls
 

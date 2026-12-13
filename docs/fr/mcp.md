@@ -16,11 +16,16 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/mcp-protocol.js` | PUR. JSON-RPC 2.0 : `initialize`, `ping`, `tools/list`, `tools/call`. Sans état. |
 | `src/mcp-schema.js` | PUR. Vérifie les arguments selon le schéma d'entrée de l'outil (un sous-ensemble de JSON Schema), erreurs en phrases. |
 | `src/mcp-tools.js` | Les outils : ce que l'IA lit (nom, description, schéma) et ce qu'ils font, par des gestes injectés. |
+| `src/mcp-read-tools.js` | Les outils de lecture (`read_building`), réunis par `makeTools` juste après `read_scene`. |
+| `src/building-reading.js` | PUR. Un bâtiment lu pour l'IA : ses façades, ce que chacune regarde, ses ouvertures niveau par niveau, le texte ; le bâtiment où se tient un point. |
+| `src/scene-reading.js` | PUR. Les Zones, Tracés et objets d'une Scène en entrées compactes (id, genre, nom, position, matière, teinte, hauteur). |
 | `src/mcp-link.js` | Le côté fenêtre : reçoit les messages, relie les outils à l'application, l'onglet IA de la Configuration. |
 | `src/mcp-status.js` | PUR. Ce que dit l'onglet IA : la connexion, et l'état de chaque client. |
 | `src/ai-changes.js` | PUR. Le journal des changements de l'IA dans une Scène (marques, cascade, ce que fait « Valider », fidèle à l'annulation) et l'enveloppe par laquelle passe tout outil qui écrit (`makeAiChangeRunner`). |
 | `electron/mcp-clients.js` | Le fichier de réglages de Gemini CLI : l'entrée de Storyboarder ajoutée, le reste gardé. |
 | `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le cadrage des images d'un changement, l'enveloppe des outils qui écrivent (une application de remplacement), le point d'accès, le pont. |
+| `tests/building-reading.test.mjs` | La lecture d'un bâtiment (façades, boussole, ce qu'elles regardent, travées, ouvertures), des listes d'une Scène, et la caméra d'une vue depuis un point, sur des bâtiments faits avec les fonctions de l'éditeur. |
+| `tests/mcp-reading.test.mjs` | Les outils de lecture et le `from` de `scene_preview` sur une vraie Scène. |
 | `tests/ai-changes.test.mjs` | Le journal : la cascade dans les deux sens, ce qui est remis et supprimé, l'annulation. |
 
 ## L'activer
@@ -116,9 +121,10 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | Outil | Fait |
 |---|---|
 | `list_scenes` | Les Scènes du Projet : id, nom, nombres, le lieu réel. |
-| `read_scene` | Le lieu d'une Scène, son sol, son relief, ses crédits, tracés et zones par sorte, chaque bâtiment (position, taille, niveaux, toit, couleur de façade). |
+| `read_scene` | Le lieu d'une Scène, son sol, son relief, ses crédits, tracés et zones par sorte, et chaque bâtiment, zone, tracé et objet en une entrée avec son id (`building_list`, `zone_list`, `path_list`, `object_list` ; voir « Lire un bâtiment » plus bas). Chaque liste est coupée à `max_items` entrées (400) ; `near` (`x`, `z`, `radius_m`) garde ce qui est dans le rayon ; `omitted` dit ce qui a été laissé de côté. |
+| `read_building` | Un bâtiment façade par façade : niveaux, finition, toit, et pour chaque façade son id, sa longueur, sa direction de boussole, ce qu'elle regarde et ses ouvertures niveau par niveau. |
 | `create_scene_from_place` | Importe un lieu (nom ou `lat`/`lon`, `size_m`, `detail`) par la fenêtre « Nouvelle scène », que l'utilisateur voit et peut annuler (`importerPourIA`). Après 40 s, il répond que l'import continue (`pending` : un client abandonnerait), la Scène à retrouver par `list_scenes`. Il n'attend pas la revue de l'import (les monuments : la fenêtre reste ouverte dessus pour l'utilisateur) ; un nouvel import est refusé tant que cette revue attend. |
-| `scene_preview` | Ouvre la Scène, attend qu'elle soit construite (un import en cours, `importEnCours` ; pas la fenêtre « Nouvelle scène », qui peut rester ouverte sur une revue), rend un JPEG de sa vue, lu dans le canevas du plan de travail (`boardImage` : dessiné même fenêtre couverte ou réduite, la page jamais ralentie, `backgroundThrottling: false` ; chaque image attendue 120 ms au plus ; `mcp:capture`, une capture d'écran, seulement si le canevas ne se lit pas), 1280 px de large au plus. Avec une `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` en degrés de boussole, `pitch` en degrés vers le bas), la caméra de la Case y est mise pour cette image (`cameraOfView` : le point d'orbite, `camDist`, `camRotX` l'inclinaison, `camRotY` = −facing) puis remise. |
+| `scene_preview` | Ouvre la Scène, attend qu'elle soit construite (un import en cours, `importEnCours` ; pas la fenêtre « Nouvelle scène », qui peut rester ouverte sur une revue), rend un JPEG de sa vue, lu dans le canevas du plan de travail (`boardImage` : dessiné même fenêtre couverte ou réduite, la page jamais ralentie, `backgroundThrottling: false` ; chaque image attendue 120 ms au plus ; `mcp:capture`, une capture d'écran, seulement si le canevas ne se lit pas), 1280 px de large au plus. Avec une `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` en degrés de boussole, `pitch` en degrés vers le bas), la caméra de la Case y est mise pour cette image (`cameraOfView` : le point d'orbite, `camDist`, `camRotX` l'inclinaison, `camRotY` = −facing) puis remise. Avec `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), le cadrage d'une photo prise dans la rue (voir « Une vue depuis un point »). |
 
 Une Scène importée d'un lieu garde d'où elle vient sur sa Case, `panel.lieu` = `{ lat, lon, size_m,
 detail, country }`.
@@ -126,6 +132,61 @@ detail, country }`.
 Les arguments de chaque outil sont vérifiés avant `run` ; une erreur, un id inconnu ou un import échoué
 revient comme résultat de l'outil avec `isError: true` et une phrase sur laquelle l'IA peut agir, jamais
 comme un plantage.
+
+### Lire un bâtiment
+
+`read_building(scene_id, building_id)` répond en texte et en contenu structuré (`building-reading.js`, `readBuilding`). Le contenu structuré :
+
+- `id`, `name`, `position` (`x`, `z`, `rotation_deg`), `size` (`width_m`, `depth_m`, `height_m`) ;
+- `levels` : `[{ index, name, elevation_m, height_m }]`, le rez-de-chaussée d'abord (0), puis 1, 2…, un sous-sol −1 ;
+- `facade_finish` : `{ material, texture, colour }` ou null ; `roof` : celui du dernier niveau `{ level, shape, slope_deg, overhang_m, edge, ridge_turn, covering, covering_texture, colour }` (les identifiants de l'application : `shape` vaut `plat`, `un-pan`, `deux-pans`, `quatre-pans`) et `lower_roofs` pour le toit en pente propre d'un niveau plus bas ;
+- `partitions` : combien de murs du rez-de-chaussée ne sont pas des façades ; `notes` : ce qui n'a pas pu être placé ;
+- `facades` : une par mur extérieur du rez-de-chaussée, chacune :
+  `{ id, wall_id, length_m, faces, faces_degrees, centre, ends: { left, right }, minor?, looks_at, finish?, openings, bays, levels? }`.
+
+**Ce qu'est une façade.** Un mur EXTÉRIEUR du rez-de-chaussée : un mur sans pièce d'un côté, la règle même de l'application
+(`outsideOf`, `opening-trim.js`, que le dessin 3D et les balcons emploient aussi). Un mur entre deux pièces est une cloison et
+n'est pas listé. Une cour (une pièce `vide`) est dehors : ses murs sont des façades. Un rez-de-chaussée sans pièce fermée n'a aucune façade (rien ne dit quel côté est dehors) et `notes`
+le dit. Un mur de moins de 1,5 m n'a pas la place d'une porte : `minor: true`.
+
+**L'identifiant.** `f<k>`, `k` le rang du mur parmi les murs extérieurs du rez-de-chaussée, dans l'ordre des murs du bâtiment (`wall_id` est l'id propre de ce mur). C'est la poignée
+que les outils d'édition prennent pour une façade : stable tant que les murs du rez-de-chaussée ne changent pas. Une ouverture d'un étage appartient à la façade sur la ligne de laquelle elle
+se tient et dont elle partage le côté extérieur : un étage coupé autrement que le rez-de-chaussée se lit donc juste ; une ouverture sur aucune façade (un étage en retrait, un sous-sol) est comptée dans `notes`.
+
+**Où.** `faces` est le mot de boussole à huit points de la normale vers l'EXTÉRIEUR et `faces_degrees` son cap (0 nord, 90 est ; x vers l'est, z vers le sud ; la rotation `rotY` du bâtiment
+est appliquée, la boîte de ses murs centrée sur sa position comme le dessin le fait). `centre` et `ends` sont en mètres de la Scène ; `left` et `right` sont les bouts de la façade tels que les voit
+une personne dehors, face à elle. Chaque `from_left_m` se compte depuis `left`.
+
+**Ce qu'elle regarde** (`lookAtFacade`), `looks_at.kind` :
+`courtyard` (la façade est dans l'emprise du bâtiment lui-même) ; `party_wall` (des emprises d'autres bâtiments se tiennent à moins de 0,6 m, `PARTY_REACH`, sur 60 % de sa longueur ou plus : `against`
+les liste avec leur hauteur, pour dire la partie du mur au-dessus d'eux) ; sinon des rayons partent droit devant depuis cinq points du mur, tous les 0,5 m jusqu'à 60 m, et le Tracé ou la Zone NOMMÉ le plus proche rencontré est la réponse
+(`zone` ou `path`, avec `name`, `id`, `ground` ou `path_kind`, `distance_m` depuis la face du mur ; un Tracé est dessiné sur une Zone : il l'emporte là où les deux couvrent un point), les autres nommés
+rencontrés dans `also`, et ce qui est juste devant le mur, nommé ou non, dans `adjacent` ; rien de nommé mais un bâtiment qui ferme la vue : `building` (`id`, `distance_m`) ; sinon `open_ground`. Un nom est un nom
+propre : celui que l'application donne par défaut à un Tracé ou une Zone neufs (`nomDuTrace`) ne compte pas.
+
+**Ouvertures.** `openings` les compte, `bays` les colonnes (les ouvertures de tous les niveaux à moins de 0,6 m de la précédente forment une travée ; numérotées de 1 depuis la gauche). `levels` liste les niveaux qui en ont, le rez-de-chaussée
+d'abord : `{ level, windows, bays, window, doors, exceptions?, exceptions_more? }`. `window` est la fenêtre typique (l'aspect le plus courant) `{ width_m, height_m, sill_m, leaves?, shutters?, shutter_colour?, surround?, balcony?, railing?, count }` ;
+`doors` et `exceptions` (les fenêtres qui en diffèrent, baies et passages) sont `{ id, type, bay, from_left_m, …l'aspect }`, `exceptions` plafonné à 8 par niveau. Un niveau non listé n'a aucune ouverture sur cette façade. Encadrements et
+balcons se lisent avec les lecteurs de l'application (`trimOf`, `balconyOf`).
+
+`read_scene` donne le reste (`scene-reading.js`) : une Zone `{ id, name, ground, tint, area_m2, bounds }` (`area_m2` : les cases peintes), un Tracé (route, trottoir, mur, clôture, haie…)
+`{ id, kind, name, texture, colour, width_m, height_m?, from, to, length_m, bounds }`, un objet `{ id, type, name, x, z, height_m, rotation_deg?, species?, model?, colour?, group? }`. Dijon (139 objets) pèse 26 Ko ; le Palais des Ducs
+(environ 970 ouvertures, 160 façades) 96 Ko.
+
+### Une vue depuis un point
+
+`scene_preview` avec `from: { x, z, facing, eye_height?, pitch?, field? }` (`cameraOfFrom`, `mcp-tools.js`) est le cadrage d'une photo de rue : l'œil en `x`, `z`, à `eye_height` mètres (1,6 par défaut) au-dessus du sol de la Scène
+à cet endroit (le plan du sol du monde plus le relief), regardant vers `facing` (degrés de boussole), `pitch` degrés vers le bas (0 à l'horizontale ; négatif regarde vers le haut ; −80 à 80). La caméra de la Case tourne autour d'un point :
+la caméra est en orbite + arrière · `camDist`, donc le point d'orbite est posé 10 m devant l'œil sur la ligne de visée, `camDist` vaut 10, `camRotX` l'inclinaison, `camRotY` = −facing, et la caméra est exactement à l'œil (un test la reconstruit
+avec `framePanelCamera3D` à partir des champs). Un point dans un bâtiment (son emprise au sol, et l'épaisseur de ses murs) est refusé avec une sortie (`buildingAt`), sauf si l'œil est au-dessus du bâtiment. `view` et `from` s'excluent.
+
+LE CHAMP. La caméra de la Scène en a un étroit, que `framePanelCamera3D` tire de la hauteur de la Scène : 2·atan(h / 40 / 2 / 30), 17° en vertical sur 23° en horizontal
+pour une Scène par défaut (480 × 360), un téléobjectif (`cameraFieldOf`) ; `view` le garde. Une vue `from` prend à la place le champ d'une photo : `field`, degrés à
+l'horizontale (15 à 110 ; 65 par défaut, une photo de téléphone), converti en champ vertical de la caméra par le rapport de la Scène et porté par `_previewFovY`, que
+`framePanelCamera3D` utilise à la place du sien quand il est posé. `sceneImage` (`mcp-link.js`) le pose sur la Case pour l'image et le retire après : ce n'est jamais un
+champ propre à la Case, et il n'est pas enregistré.
+
+Le `look_at_height` d'une `view` et le `eye_height` d'un `from` sont tous deux au-dessus du SOL en leur point (`groundYAt` : le sol du monde plus le relief à cet endroit).
 
 ## Un changement fait par l'IA
 
@@ -197,7 +258,7 @@ noté, une marque, une validation, une annulation).
 Ajouter un outil dans `makeTools` (`src/mcp-tools.js`) : un nom en snake_case, une description qui dit ce
 qu'il rend et quand s'en servir, un `inputSchema` fermé (`additionalProperties: false`), et un `run` qui
 lève `ToolError` pour ce que l'IA doit corriger. Ce qui a besoin de la fenêtre passe par `deps`, fourni
-par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de remplacement. Un outil qui écrit passe par `deps.change` (plus haut), jamais à côté.
+par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de remplacement ; les outils de lecture sont dans `src/mcp-read-tools.js` et leurs décisions dans `src/building-reading.js`. Un outil qui écrit passe par `deps.change` (plus haut), jamais à côté.
 
 ## Pièges
 

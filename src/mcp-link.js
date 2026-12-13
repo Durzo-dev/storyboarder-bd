@@ -7,9 +7,8 @@
 
 import { S, tr } from './state.js';
 import { handleMessage, describeTool } from './mcp-protocol.js';
-import { makeTools, INSTRUCTIONS, cameraOfView, boundsOfObjects, framingView } from './mcp-tools.js';
+import { makeTools, INSTRUCTIONS, cameraOfView, groundYAt, cameraFieldOf, boundsOfObjects, framingView } from './mcp-tools.js';
 import { makeAiChangeRunner } from './ai-changes.js';
-import { WALL_PX_PER_UNIT_3D, PANEL_CAM_DEFAULT_DIST_3D } from './constants.js';
 import { importerPourIA, importEnCours } from './real-place-ui.js';
 import { connectionTexts, iaPrete } from './mcp-status.js';
 
@@ -78,7 +77,7 @@ async function untilBuilt(){
 
 /** The Panel's camera fields a view asked sets, and puts back (scene3d.js). */
 const CAMERA_FIELDS = ['camRotX', 'camRotY', 'camDist', 'camWx', 'camWy', 'camWz', 'camRotXTarget', 'camRotYTarget', 'camDistTarget',
-  'camWxTarget', 'camWyTarget', 'camWzTarget', '_topDownActive'];
+  'camWxTarget', 'camWyTarget', 'camWzTarget', '_topDownActive', '_previewFovY'];
 
 let _rappels = { openScene: () => {}, redessiner: () => {}, version: '', ouvrirConfiguration: () => {}, fermerConfiguration: () => {}, ongletConfiguration: () => 'general',
   snapshot: () => {}, dropSnapshot: () => {}, undoDepth: () => 0, render: () => {}, busy: () => null };
@@ -102,7 +101,8 @@ async function sceneImage(scene, camera = null, size = null){
   const panel = camera && scene.pages && scene.pages[0] && scene.pages[0].objects.find(o => o.type === 'panel');
   const saved = panel ? Object.fromEntries(CAMERA_FIELDS.map(k => [k, panel[k]])) : null;
   if (panel) {
-    for (const [k, v] of Object.entries(camera)) { panel[k] = v; panel[k + 'Target'] = v; }
+    // The orbit's fields have a target they glide to (scene3d.js): both set; a field of view asked has none.
+    for (const [k, v] of Object.entries(camera)) { panel[k] = v; if (k.startsWith('cam')) panel[k + 'Target'] = v; }
     panel._topDownActive = false;
     _rappels.redessiner();
   }
@@ -115,7 +115,11 @@ async function sceneImage(scene, camera = null, size = null){
     const r = $('board').getBoundingClientRect();
     return await api.mcpCapture({ x: r.left, y: r.top, width: r.width, height: r.height });
   } finally {
-    if (panel) { Object.assign(panel, saved); _rappels.redessiner(); }
+    if (panel) {
+      // A field the Panel did not have leaves it (it is not a Panel's own, and must not be saved with it).
+      for (const k of CAMERA_FIELDS) { if (saved[k] === undefined) delete panel[k]; else panel[k] = saved[k]; }
+      _rappels.redessiner();
+    }
   }
 }
 
@@ -128,9 +132,7 @@ function changeView(states, area, sceneId){
     : { minX: Math.min(b.minX, area.minX), maxX: Math.max(b.maxX, area.maxX), minZ: Math.min(b.minZ, area.minZ),
       maxZ: Math.max(b.maxZ, area.maxZ), maxY: b.maxY, building: false };
   if (!bounds || !page || !(page.w > 0) || !(page.h > 0)) return null;
-  // The Panel camera's field (scene3d.js framePanelCamera3D): from the page's height, at the default distance.
-  const fovY = 2 * Math.atan((page.h / WALL_PX_PER_UNIT_3D) / 2 / PANEL_CAM_DEFAULT_DIST_3D) * 180 / Math.PI;
-  return framingView(bounds, { fovY, pageAspect: page.w / page.h, imageAspect: CHANGE_IMAGE.width / CHANGE_IMAGE.height });
+  return framingView(bounds, { fovY: cameraFieldOf(page).vertical_deg, pageAspect: page.w / page.h, imageAspect: CHANGE_IMAGE.width / CHANGE_IMAGE.height });
 }
 
 /**
@@ -191,7 +193,7 @@ export function cablerConnexionIA(rappels){
     view: (states, area, id) => changeView(states, area, id),
     image: async (id, view) => {
       const scene = S.scenes.find(x => x.id === id);
-      return scene ? sceneImage(scene, view ? cameraOfView(view) : null, CHANGE_IMAGE) : null;
+      return scene ? sceneImage(scene, view ? cameraOfView(view, groundYAt(scene, view.look_at_x, view.look_at_z)) : null, CHANGE_IMAGE) : null;
     },
     snapshot: () => _rappels.snapshot(), dropSnapshot: () => _rappels.dropSnapshot(),
     undoDepth: () => _rappels.undoDepth(), undoStack: () => S.undoStack,

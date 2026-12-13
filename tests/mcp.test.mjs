@@ -100,8 +100,8 @@ describe('MCP, the tools on a real Scene', () => {
     importPlace: async (a) => { imported.push(a); return a.query === 'nowhere' ? { error: 'No place found for « nowhere ».' } : { scene }; },
     preview: async (s, camera) => { previews.push(s.id); lastCamera = camera; return { data: 'AAAA', mimeType: 'image/jpeg' }; },
   });
-  test('the four tools, each with a description and a closed schema', () => {
-    assert.deepEqual(tools.map(t => t.name), ['list_scenes', 'read_scene', 'create_scene_from_place', 'scene_preview']);
+  test('the five tools, each with a description and a closed schema', () => {
+    assert.deepEqual(tools.map(t => t.name), ['list_scenes', 'read_scene', 'read_building', 'create_scene_from_place', 'scene_preview']);
     for (const t of tools) { assert.ok(t.description.length > 40, t.name); assert.equal(t.inputSchema.additionalProperties, false, t.name); }
   });
   test('list_scenes: what each Scene holds, and its place', async () => {

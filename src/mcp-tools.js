@@ -10,11 +10,16 @@
 import { ToolError, toolText } from './mcp-protocol.js';
 import { DETAIL_LEVELS, ZONE_SIDE_MAX } from './osm-scene.js';
 import { estUnBatimentPlace, encombrementDuBatiment } from './batiment-element.js';
+import { makeReadTools } from './mcp-read-tools.js';
+import { readSceneThings, LIST_CAP } from './scene-reading.js';
+import { buildingAt } from './building-reading.js';
+import { hauteurDuRelief } from './terrain-relief.js';
+import { WALL_PX_PER_UNIT_3D, PANEL_CAM_DEFAULT_DIST_3D, GROUND_Y_DEFAULT_3D } from './constants.js';
 
 /** What the AI is told of the server when it connects. */
 export const INSTRUCTIONS = [
   'Storyboarder is a comic storyboarding application. Its Scenes are 3D sets (buildings, roads, grounds, relief, objects) that its Panels film.',
-  'Start with list_scenes or create_scene_from_place; read_scene tells what a Scene holds; scene_preview shows it as an image.',
+  'Start with list_scenes or create_scene_from_place; read_scene tells what a Scene holds, read_building reads one building facade by facade; scene_preview shows the Scene as an image, from above or from a standing point in the street.',
   'Distances are metres. In a Scene, x points east and z points south, from the centre of the Scene.',
 ].join(' ');
 
@@ -65,8 +70,11 @@ function buildingSummary(o){
   };
 }
 
-/** What a Scene holds, for read_scene. */
-export function sceneSummary(scene){
+/**
+ * What a Scene holds, for read_scene. `options`: { near: { x, z, radius_m }, max } (scene-reading.js): only what lies
+ * within the radius of the point, each list cut at `max` entries (`omitted` says how many were left out).
+ */
+export function sceneSummary(scene, { near = null, max = LIST_CAP } = {}){
   const objects = objectsOf(scene);
   const panel = panelOf(scene);
   const traces = objects.filter(o => o.type === 'tracé');
@@ -81,15 +89,44 @@ export function sceneSummary(scene){
     for (const v of h) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     if (lo <= hi) relief = { lowest_m: round(base + lo), highest_m: round(base + hi) };
   }
+  // A building is within the radius when the circle around its foot (the box's half diagonal) reaches it.
+  const reaches = (b) => !near || Math.hypot(b.x - near.x, b.z - near.z) - Math.hypot(b.width_m, b.depth_m) / 2 <= near.radius_m;
+  const buildings = objects.filter(o => estUnBatimentPlace(o)).map(buildingSummary).filter(reaches);
+  const things = readSceneThings(objects, { near, max });
+  const omitted = { ...(things.omitted || {}), ...(buildings.length > max ? { building_list: buildings.length - max } : {}) };
   return {
     ...sceneListItem(scene),
     ground: (panel && panel.groundType) || null,
     relief,
     credits: (panel && panel.creditsDuLieu) || [],
-    building_list: objects.filter(o => estUnBatimentPlace(o)).map(buildingSummary),
+    building_list: buildings.slice(0, max),
+    zone_list: things.zone_list,
+    path_list: things.path_list,
+    object_list: things.object_list,
+    ...(Object.keys(omitted).length ? { omitted } : {}),
     paths_by_kind: count(traces.filter(t => t.tracéType !== 'terrain'), 'tracéType'),
     zones_by_ground: count(traces.filter(t => t.tracéType === 'terrain'), 'terrainType'),
   };
+}
+
+/** The world height of a Scene's ground at (x, z) metres: the Panel's ground plus its relief there. */
+export function groundYAt(scene, x, z){
+  const panel = panelOf(scene);
+  return GROUND_Y_DEFAULT_3D + (panel ? hauteurDuRelief(panel.relief, x, z) || 0 : 0);
+}
+
+/**
+ * The camera of a `from` view in a Scene: the eye's height is above the Scene's ground at that spot (its relief),
+ * and a point inside a building (below its roof) is refused, with a way out. Throws a ToolError.
+ */
+function cameraOfStanding(scene, from){
+  cameraOfFrom(from);   // checks the arguments
+  const inside = buildingAt(objectsOf(scene), { x: from.x, z: from.z }, from.eye_height === undefined ? 1.6 : from.eye_height);
+  if (inside) {
+    throw new ToolError(`The point (${from.x}, ${from.z}) is inside the building ${inside.id} « ${inside.name} » (${inside.height_m} m high): a camera there sees its walls from within. `
+      + `Stand outside, for example at (${inside.exit.x}, ${inside.exit.z}), or raise eye_height above ${inside.height_m} m.`);
+  }
+  return cameraOfFrom(from, groundYAt(scene, from.x, from.z), scene.w > 0 && scene.h > 0 ? scene.w / scene.h : 4 / 3);
 }
 
 /** The bounds of a view asked for scene_preview (metres, degrees). */
@@ -102,7 +139,7 @@ export const VIEW_LIMITS = Object.freeze({ distance: [1, 2000], pitch: [2, 90], 
  * degrees (90: from straight above). The camera's own fields (scene3d.js: an orbit point, a distance, rotX the
  * pitch, rotY the turn; rotY 0 looks north, the camera on the south). Throws on a value out of bounds.
  */
-export function cameraOfView(view){
+export function cameraOfView(view, groundY = GROUND_Y_DEFAULT_3D){
   const num = (k, d) => (view[k] === undefined ? d : Number(view[k]));
   const v = { x: num('look_at_x', 0), z: num('look_at_z', 0), y: num('look_at_height', 0), distance: num('distance', 60),
     facing: num('facing', 0), pitch: num('pitch', 35) };
@@ -113,7 +150,48 @@ export function cameraOfView(view){
   within(v.y, VIEW_LIMITS.height, 'look_at_height');
   const rad = Math.PI / 180;
   return { camRotX: Math.min(89.9, v.pitch) * rad, camRotY: -((((v.facing % 360) + 360) % 360) * rad), camDist: v.distance,
-    camWx: v.x, camWy: v.y, camWz: v.z };
+    camWx: v.x, camWy: groundY + v.y, camWz: v.z };
+}
+
+/** The bounds of a `from` view asked for scene_preview (metres, degrees). */
+export const FROM_LIMITS = Object.freeze({ eyeHeight: [0.3, 500], pitch: [-80, 80], coordinate: [-5000, 5000], field: [15, 110] });
+/** The horizontal field of a `from` view when none is asked (degrees): a phone's photo. */
+export const FROM_FIELD = 65;
+/** How far ahead of the eye the Panel camera's orbit point is put (metres): the camera is at the eye, this far behind it. */
+const FROM_AHEAD = 10;
+
+/**
+ * The vertical and horizontal field of view (degrees) of a Scene's camera. It is not a setting: scene3d.js
+ * (framePanelCamera3D) derives it from the Scene's height, so that the Scene's frame shows page.h / 40 metres at 30 m
+ * (and from the width by the same aspect). A default Scene (480 × 360) sees 17° by 23°: a telephoto lens.
+ */
+export function cameraFieldOf(page){
+  const vertical = 2 * Math.atan((page.h / WALL_PX_PER_UNIT_3D) / 2 / PANEL_CAM_DEFAULT_DIST_3D);
+  const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * page.w / page.h);
+  return { vertical_deg: vertical * 180 / Math.PI, horizontal_deg: horizontal * 180 / Math.PI };
+}
+
+/**
+ * The Panel camera of a view from a standing point (the framing of a street photo): the EYE at (x, z), `eye_height`
+ * metres above the ground whose world height is `groundY`, looking toward `facing` (compass degrees: 0 north, 90 east),
+ * tilted down `pitch` degrees (negative: up). The Panel's camera orbits a point at its distance (scene3d.js): the
+ * camera is at orbit + backward · distance, so the orbit point is put FROM_AHEAD metres ahead of the eye along the
+ * line of sight, and the camera is exactly at the eye. Throws on a value out of bounds.
+ */
+export function cameraOfFrom(from, groundY = GROUND_Y_DEFAULT_3D, aspect = 4 / 3){
+  const num = (k, d) => (from[k] === undefined ? d : Number(from[k]));
+  const v = { x: num('x', NaN), z: num('z', NaN), eye_height: num('eye_height', 1.6), facing: num('facing', NaN), pitch: num('pitch', 0), field: num('field', FROM_FIELD) };
+  for (const [k, val] of Object.entries(v)) if (!Number.isFinite(val)) throw new ToolError(`from.${k} must be a number${k === 'x' || k === 'z' || k === 'facing' ? ' (it is required)' : ''}.`);
+  const within = (val, [lo, hi], name) => { if (val < lo || val > hi) throw new ToolError(`from.${name} must be between ${lo} and ${hi}.`); };
+  within(v.x, FROM_LIMITS.coordinate, 'x'); within(v.z, FROM_LIMITS.coordinate, 'z');
+  within(v.eye_height, FROM_LIMITS.eyeHeight, 'eye_height'); within(v.pitch, FROM_LIMITS.pitch, 'pitch'); within(v.field, FROM_LIMITS.field, 'field');
+  const rad = Math.PI / 180, f = (((v.facing % 360) + 360) % 360) * rad, p = v.pitch * rad;
+  // The line of sight: north is −z, east +x; pitch down lowers y.
+  const ahead = { x: Math.sin(f) * Math.cos(p), y: -Math.sin(p), z: -Math.cos(f) * Math.cos(p) };
+  // The camera's field is vertical (scene3d.js): the horizontal one asked, through the image's aspect.
+  const fovY = 2 * Math.atan(Math.tan(v.field * rad / 2) / aspect) / rad;
+  return { camRotX: p, camRotY: -f, camDist: FROM_AHEAD, _previewFovY: Math.round(fovY * 100) / 100,
+    camWx: v.x + ahead.x * FROM_AHEAD, camWy: groundY + v.eye_height + ahead.y * FROM_AHEAD, camWz: v.z + ahead.z * FROM_AHEAD };
 }
 
 /**
@@ -200,7 +278,7 @@ export function framingView(bounds, { fovY, pageAspect, imageAspect }){
  *   - noteDownload(scene, { kind, id }): a texture or a model downloaded for this Scene.
  */
 export function makeTools(deps){
-  return [
+  const tools = [
     {
       name: 'list_scenes',
       title: 'List the Scenes',
@@ -215,15 +293,26 @@ export function makeTools(deps){
     {
       name: 'read_scene',
       title: 'Read a Scene',
-      description: 'What a Scene holds: its place, ground, relief, credits, the paths and zones by kind, and every building (id, position x/z in metres from the centre, x east and z south, size, levels, roof, facade colour).',
+      description: 'What a Scene holds: its place, ground, relief, credits, and every building (id, position x/z in metres from the centre, x east and z south, size, levels, roof, facade colour; read_building goes into one), '
+        + 'zone (id, name, ground, tint, area, bounds), path (road, pavement, wall, fence, hedge…: id, kind, name, texture, colour, width, height, ends, length, bounds) and object '
+        + '(tree, model, street furniture: id, type, name, foot, height, species, model). Each list is cut at max_items entries (400 by default): say where to look (near) to get the rest.',
       inputSchema: {
         type: 'object',
-        properties: { scene_id: { type: 'string', description: 'The Scene\'s id, from list_scenes.' } },
+        properties: {
+          scene_id: { type: 'string', description: 'The Scene\'s id, from list_scenes.' },
+          near: {
+            type: 'object', additionalProperties: false, required: ['x', 'z', 'radius_m'],
+            description: 'Only what lies within radius_m metres of the point (x east, z south, metres from the centre).',
+            properties: { x: { type: 'number' }, z: { type: 'number' }, radius_m: { type: 'number', minimum: 1, maximum: 5000 } },
+          },
+          max_items: { type: 'integer', minimum: 1, maximum: 2000, description: `The most entries in each list (${LIST_CAP} by default).` },
+        },
         required: ['scene_id'], additionalProperties: false,
       },
-      run: async ({ scene_id }) => {
-        const summary = sceneSummary(sceneOf(deps.scenes(), scene_id));
-        return toolText(`Scene « ${summary.name} »: ${summary.buildings} buildings, ${summary.paths} paths, ${summary.zones} zones. Details in the structured content.`, summary);
+      run: async ({ scene_id, near, max_items }) => {
+        const summary = sceneSummary(sceneOf(deps.scenes(), scene_id), { near: near || null, max: max_items || LIST_CAP });
+        const left = summary.omitted ? ` Not all given: ${Object.entries(summary.omitted).map(([k, n]) => `${n} more in ${k}`).join(', ')}; call again with near (a point and a radius) or a larger max_items.` : '';
+        return toolText(`Scene « ${summary.name} »: ${summary.buildings} buildings, ${summary.paths} paths, ${summary.zones} zones, ${summary.objects} objects${near ? ` (listed: within ${near.radius_m} m of ${near.x}, ${near.z})` : ''}. Details in the structured content.${left}`, summary);
       },
     },
     {
@@ -260,9 +349,11 @@ export function makeTools(deps){
     {
       name: 'scene_preview',
       title: 'See a Scene',
-      description: 'An image of a Scene as its camera sees it (from above, after an import), or from a view you choose (`view`): '
-        + 'the point looked at, the distance, the direction faced and the tilt. Opens the Scene in Storyboarder; a view chosen '
-        + 'is for this image only, the Scene\'s camera is put back.',
+      description: 'An image of a Scene as its camera sees it (from above, after an import), or from a view you choose: `view` (the point looked at, '
+        + 'the distance, the direction faced and the tilt) or `from` (standing at x, z with the eye at a height, looking toward a compass direction, '
+        + 'as a photo taken in the street, with a photo\'s wide field; refused inside a building). Opens the Scene in Storyboarder; a view chosen '
+        + 'is for this image only, the Scene\'s camera is put back. With `view` the field is the Scene camera\'s, narrow (about 17° by 23° for a default Scene: '
+        + 'a telephoto lens, good from far and from above); with `from` it is the one asked (`field`).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -273,23 +364,40 @@ export function makeTools(deps){
             properties: {
               look_at_x: { type: 'number', description: 'The point looked at, metres east of the centre (0 by default).' },
               look_at_z: { type: 'number', description: 'The point looked at, metres south of the centre (0 by default).' },
-              look_at_height: { type: 'number', description: 'Its height above the ground, metres (0 by default).' },
+              look_at_height: { type: 'number', description: 'Its height above the ground at that point, metres (0 by default).' },
               distance: { type: 'number', description: 'From how far, metres (1 to 2000; 60 by default).' },
               facing: { type: 'number', description: 'The direction the camera looks toward, compass degrees: 0 north, 90 east, 180 south, 270 west (0 by default).' },
               pitch: { type: 'number', description: 'How far it looks down, degrees: 90 from straight above, 10 nearly level (2 to 90; 35 by default).' },
             },
           },
+          from: {
+            type: 'object', additionalProperties: false, required: ['x', 'z', 'facing'],
+            description: 'Instead of view: standing here, looking toward a direction, as a photo taken in the street. Metres from the Scene\'s centre, x east, z south.',
+            properties: {
+              x: { type: 'number', description: 'Where the eye is, metres east of the centre.' },
+              z: { type: 'number', description: 'Where the eye is, metres south of the centre.' },
+              eye_height: { type: 'number', description: `The eye's height above the ground at that spot, metres (${FROM_LIMITS.eyeHeight[0]} to ${FROM_LIMITS.eyeHeight[1]}; 1.6 by default).` },
+              facing: { type: 'number', description: 'The direction looked toward, compass degrees: 0 north, 90 east, 180 south, 270 west.' },
+              pitch: { type: 'number', description: `How far it looks down, degrees; negative looks up (${FROM_LIMITS.pitch[0]} to ${FROM_LIMITS.pitch[1]}; 0, level, by default).` },
+              field: { type: 'number', description: `The horizontal field of view, degrees (${FROM_LIMITS.field[0]} to ${FROM_LIMITS.field[1]}; ${FROM_FIELD} by default, a phone's photo; 25: a long lens).` },
+            },
+          },
         },
         required: ['scene_id'], additionalProperties: false,
       },
-      run: async ({ scene_id, view }) => {
+      run: async ({ scene_id, view, from }) => {
         const scene = sceneOf(deps.scenes(), scene_id);
-        const camera = view ? cameraOfView(view) : null;
+        if (view && from) throw new ToolError('Give view or from, not both.');
+        const camera = view ? cameraOfView(view, groundYAt(scene, Number(view.look_at_x) || 0, Number(view.look_at_z) || 0)) : from ? cameraOfStanding(scene, from) : null;
         const img = await deps.preview(scene, camera);
         if (!img || !img.data) throw new ToolError('The Scene could not be drawn (was it closed while drawn?). Try again.');
-        const said = camera ? `Scene « ${scene.name} », from the view asked.` : `Scene « ${scene.name} », as its camera sees it.`;
+        const said = from ? `Scene « ${scene.name} », from (${from.x}, ${from.z}) toward ${from.facing}°, eye ${from.eye_height === undefined ? 1.6 : from.eye_height} m above the ground; field of view ${from.field === undefined ? FROM_FIELD : from.field}° horizontal.`
+          : camera ? `Scene « ${scene.name} », from the view asked.` : `Scene « ${scene.name} », as its camera sees it.`;
         return { content: [{ type: 'image', data: img.data, mimeType: img.mimeType || 'image/jpeg' }, { type: 'text', text: said }] };
       },
     },
   ];
+  // The reading tools go right after read_scene.
+  tools.splice(tools.findIndex(t => t.name === 'read_scene') + 1, 0, ...makeReadTools(deps, { sceneOf, objectsOf }));
+  return tools;
 }

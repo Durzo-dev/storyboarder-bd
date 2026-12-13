@@ -582,7 +582,7 @@ function generateOpenings(b, doors, style = null){
 }
 
 /** How far in front of a wall a neighbour is looked for (m): past the wall's own half thickness and a gap between two outlines. */
-const PARTY_REACH = 0.6;
+export const PARTY_REACH = 0.6;
 
 /**
  * NO WINDOW IN A PARTY WALL (seen: a window that showed the inside of the house next door). Each building is

@@ -663,7 +663,9 @@ export function framePanelCamera3D(camera, panel, page){
   // wheel would have no visible effect. The REFERENCE distance for depth (PANEL_CAM_REF_DIST_3D, cf.
   // getElementDepth/Depth, panelDepthToDistance3D) is kept separate and deliberately doesn't depend
   // on the camera's current position (an Element's depth is a property of the world, not the view).
-  camera.fov = 2 * Math.atan(halfHUnits / PANEL_CAM_DEFAULT_DIST_3D) * 180 / Math.PI;
+  // A field asked for one image (panel._previewFovY, degrees: the AI's « standing here » preview, mcp-link.js sets it
+  // and takes it away): a street photo's wide field instead of the page's own.
+  camera.fov = panel._previewFovY > 0 ? panel._previewFovY : 2 * Math.atan(halfHUnits / PANEL_CAM_DEFAULT_DIST_3D) * 180 / Math.PI;
   camera.aspect = page.w / page.h;
   // In Camera mode (cf. panel.cameraMode), a click-drag on the Panel (cf. S.dragMode
   // 'panelCamRotate') drives panel.camRotX/camRotY: the camera orbits around a central point, at
