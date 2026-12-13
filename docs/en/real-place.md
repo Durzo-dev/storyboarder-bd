@@ -151,7 +151,7 @@ The ground under buildings needs nothing: the rendered relief is already flatten
 3. In France, the IGN's surveyed buildings: `realplace:bdtopo` (WFS `BDTOPO_V3:batiment`, no key, only the
    properties read), `readBdTopo`, then `translateOsm` with the country's rules and that `survey`. Each OSM
    building takes the surveyed building whose outline holds its centre of mass, of a comparable area (0.4
-   to 2.5 times) (`matchSurvey`); a surveyed building no OSM building holds is added (`buildingTypeOf` from
+   to 2.5 times) (`matchSurvey`; ⚠️ for a footprint whose centre of mass is outside it, a palace in a U round its forecourt, a point inside it instead: `innerPoint`, without which the survey's same building is laid a second time and each is blind against the other); a surveyed building no OSM building holds is added (`buildingTypeOf` from
    its use). Where OSM says nothing, the survey decides: levels from the eaves height (`hauteur`, ground to
    lowest point of the roof), the roof flat under 0.5 m of rise, else its pitch over half the narrow width
    (`surveyedRoof`), the facade and roof finishes from the land-registry material codes (`wallFinishOf`,

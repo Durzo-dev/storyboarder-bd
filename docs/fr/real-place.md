@@ -162,7 +162,7 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
 3. En France, les bâtiments relevés par l'IGN : `realplace:bdtopo` (WFS `BDTOPO_V3:batiment`, sans clé, seules
    les propriétés lues), `readBdTopo`, puis `translateOsm` avec les règles du pays et ce `survey`. Chaque
    bâtiment OSM prend le bâtiment relevé dont le contour contient son centre de gravité, d'aire comparable
-   (0,4 à 2,5 fois) (`matchSurvey`) ; un bâtiment relevé qu'aucun bâtiment OSM ne contient est ajouté
+   (0,4 à 2,5 fois) (`matchSurvey` ; ⚠️ pour une emprise dont le centre de gravité tombe hors d'elle, un palais en U autour de sa cour, un point à l'intérieur à la place : `innerPoint`, sans quoi le même bâtiment du relevé est posé une seconde fois et chacun est aveugle contre l'autre) ; un bâtiment relevé qu'aucun bâtiment OSM ne contient est ajouté
    (`buildingTypeOf` d'après son usage). Là où OSM ne dit rien, le relevé décide : les niveaux d'après la
    hauteur à l'égout (`hauteur`, du sol au point le plus bas du toit), le toit plat sous 0,5 m de montée,
    sinon sa pente sur la demi-largeur étroite (`surveyedRoof`), les revêtements de façade et de toit d'après

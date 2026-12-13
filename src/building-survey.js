@@ -53,6 +53,25 @@ function insidePolygon(p, q){
   return d;
 }
 
+/**
+ * A POINT INSIDE a footprint: its centre of mass, or, when that falls outside it (a palace in a U round its
+ * forecourt, an L, a ring: seen in Dijon, where the survey's palace was laid a second time over OSM's), the
+ * middle of the widest stretch of the footprint on the east-west line through that centre.
+ */
+export function innerPoint(pts){
+  const c = centroidOf(pts);
+  if (insidePolygon(c, pts)) return c;
+  const xs = [];
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a.z > c.z) !== (b.z > c.z)) xs.push(a.x + (c.z - a.z) / (b.z - a.z) * (b.x - a.x));
+  }
+  xs.sort((p, q) => p - q);
+  let best = null;
+  for (let k = 0; k + 1 < xs.length; k += 2) if (!best || xs[k + 1] - xs[k] > best[1] - best[0]) best = [xs[k], xs[k + 1]];
+  return best ? { x: (best[0] + best[1]) / 2, z: c.z } : c;
+}
+
 /** The digits of a material code ('16' → [1, 6]), unknown (0) left out. */
 const digitsOf = (code) => [...String(code || '')].map(Number).filter(n => n >= 1 && n <= 9);
 
@@ -85,7 +104,7 @@ export function readBdTopo(geojson, centre){
       footprint: pts,
       holes,
       area,
-      centre: centroidOf(pts),
+      centre: innerPoint(pts),
       eaves: finite(p.hauteur) && p.hauteur > 0 ? p.hauteur : null,
       roofRise: finite(low) && finite(high) && high >= low ? high - low : null,
       use: typeof p.usage_1 === 'string' ? p.usage_1 : null,
@@ -100,11 +119,11 @@ export function readBdTopo(geojson, centre){
 
 /**
  * The surveyed building that is this OSM footprint (local metres, world frame): one whose outline holds the
- * footprint's centre of mass, of a comparable area (between 0.4 and 2.5 times), the closest in area. Taken
+ * footprint's inner point (innerPoint: its centre of mass when it is inside), of a comparable area (between 0.4 and 2.5 times), the closest in area. Taken
  * buildings (`taken`, a Set of ids) are skipped, and the match is added to it. null if none.
  */
 export function matchSurvey(footprint, surveys, taken = new Set()){
-  const c = centroidOf(footprint), area = Math.abs(signedArea(footprint));
+  const c = innerPoint(footprint), area = Math.abs(signedArea(footprint));
   let best = null, bestGap = Infinity;
   for (const s of surveys) {
     if (taken.has(s.id)) continue;

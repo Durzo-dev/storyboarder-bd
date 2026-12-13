@@ -8,15 +8,60 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { readBdTopo, matchSurvey, surveyedRoof, wallFinishOf, roofFinishOf, buildingTypeOf, BRICK_TINT, BDTOPO_ATTRIBUTION, pitchWithin, MAX_GUESSED_RISE } from '../src/building-survey.js';
+import { readBdTopo, matchSurvey, innerPoint, surveyedRoof, wallFinishOf, roofFinishOf, buildingTypeOf, BRICK_TINT, BDTOPO_ATTRIBUTION, pitchWithin, MAX_GUESSED_RISE } from '../src/building-survey.js';
 import { translateOsm, levelsOf } from '../src/osm-scene.js';
 import { sceneContentOf } from '../src/real-place-import.js';
+import { projector } from '../src/geo-local.js';
 
 const osm = JSON.parse(readFileSync(new URL('./fixtures/osm-eguisheim.json', import.meta.url), 'utf8'));
 const bd = JSON.parse(readFileSync(new URL('./fixtures/bdtopo-eguisheim.json', import.meta.url), 'utf8'));
 const centre = { lat: (osm.bbox.sud + osm.bbox.nord) / 2, lon: (osm.bbox.ouest + osm.bbox.est) / 2 };
 const survey = readBdTopo(bd, centre);
 const square = (x, z, w, d = w) => [{ x, z }, { x: x + w, z }, { x: x + w, z: z + d }, { x, z: z + d }];
+
+describe('a footprint whose centre of mass is outside it', () => {
+  // A palace in a U round its forecourt, open to the south: 40 × 30 m, wings of 8 m.
+  const u = [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 32, z: 30 }, { x: 32, z: 8 }, { x: 8, z: 8 }, { x: 8, z: 30 }, { x: 0, z: 30 }];
+  const inside = (p, q) => { let d = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i].z > p.z) !== (q[j].z > p.z) && p.x < (q[j].x - q[i].x) * (p.z - q[i].z) / (q[j].z - q[i].z) + q[i].x) d = !d; return d; };
+  test('its inner point is inside it; a convex footprint keeps its centre of mass', () => {
+    const p = innerPoint(u);
+    assert.ok(inside(p, u), JSON.stringify(p));
+    assert.ok(p.z > 8 && (p.x < 8 || p.x > 32), 'in a wing, at the height of the centre of mass');
+    assert.deepEqual(innerPoint(square(0, 0, 10)), { x: 5, z: 5 });
+    // Wings of 12 and 4 m: the point is in the wide one (the widest stretch of the line).
+    const lop = [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 30 }, { x: 36, z: 30 }, { x: 36, z: 4 }, { x: 12, z: 4 }, { x: 12, z: 30 }, { x: 0, z: 30 }];
+    const q = innerPoint(lop);
+    assert.ok(inside(q, lop) && Math.abs(q.x - 6) < 1e-9, JSON.stringify(q));
+  });
+  test('⚠️ the survey reads the centre of such a building inside it', () => {
+    const { toGeo } = projector(centre);
+    const ring = u.concat([u[0]]).map(p => toGeo({ x: p.x, z: p.z })).map(g => [g.lon, g.lat, 200]);
+    const [s] = readBdTopo({ features: [{ type: 'Feature', id: 'batiment.1', geometry: { type: 'Polygon', coordinates: [ring] }, properties: { hauteur: 9 } }] }, centre);
+    assert.ok(inside(s.centre, s.footprint), JSON.stringify(s.centre));
+  });
+  test('⚠️ the survey\'s same palace is matched (seen: Dijon, laid twice, each blind against the other)', () => {
+    const shifted = u.map(p => ({ x: p.x + 0.3, z: p.z - 0.2 }));
+    const palace = { id: 'p', footprint: shifted, area: 656, centre: innerPoint(shifted) };
+    assert.equal(matchSurvey(u, [palace]), palace);
+    // Whatever the survey's own centre (here in the forecourt): the footprint's inner point is in its outline.
+    const off = { ...palace, id: 'q', centre: { x: 20, z: 20 } };
+    assert.equal(matchSurvey(u, [off]), off);
+    // A house in the forecourt is not the palace.
+    const lodge = { id: 'l', footprint: square(16, 14, 8), area: 64, centre: { x: 20, z: 18 } };
+    assert.equal(matchSurvey(u, [lodge]), null);
+  });
+  test('⚠️ at the import: one palace, not two, and it keeps its windows', () => {
+    const { toGeo } = projector(centre);
+    const geo = (pts) => pts.concat([pts[0]]).map(p => toGeo({ x: p.x - 20, z: p.z - 15 })).map(g => ({ lat: g.lat, lon: g.lon }));
+    const way = { type: 'way', id: 1, tags: { building: 'government', 'building:levels': '3' }, geometry: geo(u) };
+    const road = { type: 'way', id: 9, tags: { highway: 'residential' }, geometry: [toGeo({ x: -60, z: 30 }), toGeo({ x: 60, z: 30 })].map(g => ({ lat: g.lat, lon: g.lon })) };
+    const local = u.map(p => ({ x: p.x - 19.7, z: p.z - 15.2 }));
+    const surveys = [{ id: 's', footprint: local, holes: [], area: 656, centre: innerPoint(local), eaves: 9, roofRise: 2, use: 'Commercial et services', walls: [], roof: [], light: false }];
+    const t = translateOsm({ elements: [road, way] }, { centre, halfSize: 75, survey: surveys, detail: 'realistic' });
+    assert.equal(t.buildings.length, 1);
+    assert.ok(t.buildings[0].building.ouvertures.filter(o => o.type === 'fenetre').length > 40);
+  });
+});
 
 describe('BD TOPO, read', () => {
   test('every feature with a footprint of 1 m² or more, in local metres, with its measures', () => {
