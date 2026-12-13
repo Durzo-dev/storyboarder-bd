@@ -142,6 +142,17 @@ export function ruleRegionOf(lat, lon){
   return regionOf(lat, lon);
 }
 
+/**
+ * A BLOCK OF FLATS OF AFTER 1945 HAS A FLAT ROOF: a dwelling built from 1946 on, of FLAT_ROOF_LEVELS or more.
+ * Seen on street photos of Marseille, Toulouse and Strasbourg: the slabs and towers are flat, while the LiDAR
+ * reads their lift housings and stepped tops as slopes (rises of 2 to 5 m; the share of sloping cells does not
+ * tell them from a pitched roof: 0.4 to 0.8 on these flat roofs).
+ */
+export const FLAT_ROOF_FROM = 1946, FLAT_ROOF_LEVELS = 5;
+export function flatRoofedBlock({ type, year, levels } = {}){
+  return DWELLINGS.includes(type) && Number.isFinite(year) && year >= FLAT_ROOF_FROM && levels >= FLAT_ROOF_LEVELS;
+}
+
 /** A number from a string or a number, the same every time (FNV-1a). */
 function hash(seed){
   let h = 0x811c9dc5;

@@ -180,7 +180,7 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    ridge (what stands within 0.6 m of the top) is shorter than the length less 0.7 of the width: a hipped
    roof's ridge stops before its ends, a gabled one's runs to its gables, chimneys and dormers whatever they add),
    passed as the survey's `lidar`: it comes BEFORE the tags and the survey (`levelsOf`: OSM's count of levels
-   kept, their height from the measured eaves; `roofOf`, `surveyedRoof`; the ridge's `sens` by `ridgeSense`).
+   kept, their height from the measured eaves; `roofOf`, `surveyedRoof`; a block of flats built from 1946 on, of five levels or more, is flat unless OSM gives its roof a shape: `flatRoofedBlock`; the ridge's `sens` by `ridgeSense`).
    The measured pitch is lowered when, climbing to the middle of the roof's widest part, it would rise above the
    measured roof (top over eaves; `pitchWithin`): a block's median slope spread over 48 m made a roof as high
    as the building. With nothing measured, the country's pitch is lowered likewise so a roof rises 6 m at most

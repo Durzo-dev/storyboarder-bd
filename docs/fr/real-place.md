@@ -193,7 +193,7 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    convexe, un L ou un U se lisant pareil, et que le faîtage (ce qui se tient à 0,6 m du sommet) est plus court
    que la longueur moins 0,7 fois la largeur : le faîtage d'un toit en croupe s'arrête avant ses bouts, celui d'un
    toit à pignons court jusqu'à eux, quoi qu'ajoutent cheminées et lucarnes), passé comme `lidar` du relevé : il passe AVANT les balises et le
-   relevé (`levelsOf` : le nombre de niveaux d'OSM gardé, leur hauteur d'après l'égout mesuré ; `roofOf`,
+   relevé (`levelsOf` : le nombre de niveaux d'OSM gardé, leur hauteur d'après l'égout mesuré ; `roofOf` ; un immeuble d'habitation construit à partir de 1946, de cinq niveaux ou plus, a un toit plat sauf si OSM lui donne une forme : `flatRoofedBlock` ;
    `surveyedRoof` ; le `sens` du faîtage par `ridgeSense` ; la pente mesurée abaissée quand,
    montée jusqu'au milieu de la partie la plus large du toit, elle irait plus haut que le toit mesuré, sommet moins égout,
    `pitchWithin` : la pente médiane d'un îlot étalée sur 48 m faisait un toit aussi haut que l'immeuble ; sans

@@ -145,6 +145,22 @@ describe('#457b-2, the pieces', () => {
     assert.equal(roofOf({ building: 'retail' }), 'plat');
     assert.equal(roofOf({ building: 'house', 'roof:shape': 'skillion' }), 'un-pan');
   });
+  test('⚠️ a block of flats of after 1945, five levels or more, has a flat roof whatever the LiDAR reads (seen: Marseille)', () => {
+    const lidar = { flat: false, pitch: 26, hip: false, lidar: true };
+    const of = (type, year, levels, tags = {}, surveyed = lidar) => roofOf({ building: type, ...tags }, undefined, surveyed, { year, levels });
+    assert.equal(of('apartments', 1954, 10), 'plat');
+    assert.equal(of('yes', 1946, 5), 'plat');
+    assert.equal(of('apartments', 2015, 6, {}, null), 'plat');
+    // Before 1946, lower than five levels, no known year, not a dwelling: as measured.
+    assert.equal(of('apartments', 1945, 10), 'deux-pans');
+    assert.equal(of('apartments', 1960, 4), 'deux-pans');
+    assert.equal(of('apartments', undefined, 10), 'deux-pans');
+    assert.equal(of('church', 1960, 6), 'deux-pans');
+    assert.equal(roofOf({ building: 'apartments' }, undefined, lidar), 'deux-pans');
+    // The shape OSM gives it is kept.
+    assert.equal(of('apartments', 1958, 8, { 'roof:shape': 'gabled' }), 'deux-pans');
+    assert.equal(of('apartments', 1958, 8, { 'roof:shape': 'hipped' }), 'quatre-pans');
+  });
   test('which ways are paths, which are Zones', () => {
     assert.deepEqual(pathKindOf({ highway: 'primary' }), { kind: 'route', width: 8, marking: true });
     // Its lanes widen a road, never narrow it (the Étoile's ring: 12 lanes, 8 m before).

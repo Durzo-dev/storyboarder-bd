@@ -31,7 +31,7 @@ import { roundRing } from './terrain-plan.js';
 import { outlineOfRing } from './zone-outline.js';
 import { projector } from './geo-local.js';
 import { rulesFor } from './real-place-sources.js';
-import { facadeStyleOf, balconyAt, PLAIN_WINDOW, PLAIN_SPACING, HALL_TYPES, HALL_SPACING, hallWindow } from './facade-style.js';
+import { facadeStyleOf, balconyAt, PLAIN_WINDOW, PLAIN_SPACING, HALL_TYPES, HALL_SPACING, hallWindow, flatRoofedBlock } from './facade-style.js';
 import { withBalcony, RAILING_COLOURS } from './balconies.js';
 import { monumentOf } from './monuments.js';
 import { TREE_TYPES } from './constants.js';
@@ -473,9 +473,12 @@ function leanToSense(b, levelId, footprint, dir){
 
 /**
  * The roof type: `roof:shape`, else flat when the survey measures a flat roof (`surveyed`, surveyedRoof),
- * else flat for commercial and public types, else gabled (France).
+ * else flat for commercial and public types, else gabled (France). `built` ({ year, levels }, when the year is
+ * known): a block of flats of after 1945 is flat unless OSM gives its roof a shape (facade-style.js,
+ * flatRoofedBlock), whatever the LiDAR reads on it.
  */
-export function roofOf(tags, rules = rulesFor('fr'), surveyed = null){
+export function roofOf(tags, rules = rulesFor('fr'), surveyed = null, built = null){
+  if (built && flatRoofedBlock({ type: tags.building, year: built.year, levels: built.levels })) return ROOF_SHAPES[tags['roof:shape']] || 'plat';
   // The LiDAR measures the roof itself (height-reading.js): it comes before any tag.
   if (surveyed && surveyed.lidar) return surveyed.flat ? 'plat' : surveyed.hip ? 'quatre-pans' : 'deux-pans';
   const shape = ROOF_SHAPES[tags['roof:shape']];
@@ -663,7 +666,7 @@ export function buildingOf(footprint, tags, centre, roads = [], rules = rulesFor
   const top = b.niveaux.reduce((p, q) => (q.elevation > p.elevation ? q : p));
   const surveyed = surveyedRoof(survey, footprint, holes);
   // Nothing measured: the country's pitch, lowered on a wide footprint (pitchWithin, MAX_GUESSED_RISE).
-  const roof = { type: roofOf(tags, rules, surveyed), pente: surveyed && !surveyed.flat ? surveyed.pitch : pitchWithin(rules.roofPitch, MAX_GUESSED_RISE, footprint, holes) };
+  const roof = { type: roofOf(tags, rules, surveyed, survey ? { year: survey.year, levels: count } : null), pente: surveyed && !surveyed.flat ? surveyed.pitch : pitchWithin(rules.roofPitch, MAX_GUESSED_RISE, footprint, holes) };
   // The LiDAR's ridge: along the longest side, or across it.
   if (surveyed && surveyed.ridge && roof.type === 'deux-pans') roof.sens = ridgeSense(footprint, surveyed.ridge);
   // A narrow part against a higher one (height-reading.js, leansOn): one slope, rising to the wall it leans on
