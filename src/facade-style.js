@@ -40,6 +40,19 @@ export function eraOf(year){
   return ERAS[ERA_STARTS.filter(start => year >= start).length];
 }
 
+/**
+ * Building types that are ONE TALL HALL, not floors of rooms (a church's nave): osm-scene.js cuts their height in
+ * as few levels as a level may be high, and gives them the hall's window.
+ */
+export const HALL_TYPES = Object.freeze(['cathedral', 'church', 'chapel', 'basilica', 'temple', 'mosque', 'synagogue']);
+/** A hall's windows: one every so many metres of wall. */
+export const HALL_SPACING = 5;
+/** A hall's window in a level so high (m): tall and narrow, set high above the ground. */
+export function hallWindow(levelHeight){
+  const round = (v) => Math.round(v * 100) / 100;
+  return { largeur: 1.4, hauteur: round(Math.max(1.3, levelHeight * 0.55)), y: round(Math.max(0.9, levelHeight * 0.25)) };
+}
+
 /** The window of a building with no known era (osm-scene.js generated it so before the eras). */
 export const PLAIN_WINDOW = Object.freeze({ largeur: 1, hauteur: 1.3, y: 0.9 });
 /** A window every so many metres of wall, without a known era. */

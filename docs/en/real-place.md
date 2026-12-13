@@ -369,7 +369,9 @@ smallest of several (`matchBdnb`); a group often covers several buildings, which
 none (the same land-registry words: « PIERRE », « BOIS - BRIQUES », « ARDOISES »; a wall of stone, wood or
 brick shows its TEXTURE, `wallFinishOf`); the count of LEVELS where OSM gives none, within what the measured
 height allows (`LEVEL_MIN`, 2.2 m a level: the BDNB may count an attic), the heights staying the LiDAR's then
-the BD TOPO's (`levelsOf`); the YEAR BUILT, kept on the import's entry (`year`) for the facades by era. Measured
+the BD TOPO's (`levelsOf`); a HALL (a church, a cathedral, a chapel…: `HALL_TYPES`) whose levels OSM does not count is one tall
+room, cut only where a level may not be higher (`LEVEL_MAX`, 10 m), with tall windows far apart (`hallWindow`,
+`HALL_SPACING`), never floors of rooms; the YEAR BUILT, kept on the import's entry (`year`) for the facades by era. Measured
 on the two recorded places: a year for 60 of 78 buildings at Eguisheim (16 before 1700, 24 from 1700 to 1849)
 and 26 of 36 at the Comédie; the levels of 33 buildings changed at Eguisheim, the facade of 11, the roof of 14.
 Its credit: `recordAttribution` (« © CSTB, BDNB »), when a record was used.

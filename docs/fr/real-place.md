@@ -398,7 +398,9 @@ comme un relevé par building-survey.js) : les MATÉRIAUX des murs et du toit l�
 mêmes mots du cadastre : « PIERRE », « BOIS - BRIQUES », « ARDOISES » ; un mur de pierre, de bois ou de brique
 montre sa TEXTURE, `wallFinishOf`) ; le nombre de NIVEAUX là où OSM n'en donne pas, dans la limite de ce que la
 hauteur mesurée permet (`LEVEL_MIN`, 2,2 m par niveau : la BDNB peut compter un comble), les hauteurs restant
-celles du LiDAR puis de la BD TOPO (`levelsOf`) ; l'ANNÉE DE CONSTRUCTION, gardée sur l'entrée de l'import
+celles du LiDAR puis de la BD TOPO (`levelsOf`) ; une GRANDE SALLE (église, cathédrale, chapelle… : `HALL_TYPES`) dont OSM ne compte pas
+les niveaux est une seule haute pièce, coupée seulement là où un niveau ne peut être plus haut (`LEVEL_MAX`, 10 m), à hautes fenêtres
+espacées (`hallWindow`, `HALL_SPACING`), jamais des étages de pièces ; l'ANNÉE DE CONSTRUCTION, gardée sur l'entrée de l'import
 (`year`) pour les façades selon l'époque. Mesuré sur les deux lieux enregistrés : une année pour 60 bâtiments
 sur 78 à Eguisheim (16 d'avant 1700, 24 de 1700 à 1849) et 26 sur 36 à la Comédie ; les niveaux de 33
 bâtiments changés à Eguisheim, la façade de 11, le toit de 14. Son crédit : `recordAttribution`

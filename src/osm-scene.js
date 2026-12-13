@@ -31,7 +31,7 @@ import { roundRing } from './terrain-plan.js';
 import { outlineOfRing } from './zone-outline.js';
 import { projector } from './geo-local.js';
 import { rulesFor } from './real-place-sources.js';
-import { facadeStyleOf, balconyAt, PLAIN_WINDOW, PLAIN_SPACING } from './facade-style.js';
+import { facadeStyleOf, balconyAt, PLAIN_WINDOW, PLAIN_SPACING, HALL_TYPES, HALL_SPACING, hallWindow } from './facade-style.js';
 import { withBalcony, RAILING_COLOURS } from './balconies.js';
 import { monumentOf } from './monuments.js';
 import { TREE_TYPES } from './constants.js';
@@ -407,6 +407,8 @@ export function maskOfPolygon(poly, h, step = ZONE_STEP){
  * an attic); the heights stay the LiDAR's, then the BD TOPO's.
  */
 export const LEVEL_MIN = 2.2;
+/** A level is this high at most (m); a hall (a church's nave: HALL_TYPES) is cut in levels as high as that. */
+export const LEVEL_MAX = 10;
 export function levelsOf(tags, rules = rulesFor('fr'), survey = null){
   const levels = parseInt(tags['building:levels'], 10);
   const height = parseFloat(tags.height);
@@ -415,15 +417,20 @@ export function levelsOf(tags, rules = rulesFor('fr'), survey = null){
   const measured = survey && survey.lidar && survey.lidar.eaves > 2 ? survey.lidar.eaves : 0;
   const recorded = survey && survey.levels >= 1 ? survey.levels : 0;
   const fitted = (h) => Math.max(1, Math.min(recorded, Math.floor(h / LEVEL_MIN + 1e-9)));
+  // A hall with no count of levels in OSM: ONE tall room, cut only where a level may not be higher (seen: a
+  // cathedral of 35 m drawn as a block of thirteen floors of windows).
+  const hall = HALL_TYPES.includes(type) && !(levels >= 1);
+  const hallCount = (h) => Math.max(1, Math.ceil(h / LEVEL_MAX - 1e-9));
   if (measured) {
-    const count = Math.min(40, levels >= 1 ? levels : recorded ? fitted(measured) : Math.max(1, Math.round(measured / rules.levelHeight)));
+    const count = Math.min(40, hall ? hallCount(measured) : levels >= 1 ? levels : recorded ? fitted(measured) : Math.max(1, Math.round(measured / rules.levelHeight)));
     return { count, height: Math.min(10, Math.max(2, measured / count - LEVEL_SLAB)) };
   }
   if (!(levels >= 1) && !(height > 0) && survey && survey.eaves > 0) {
-    const count = recorded ? fitted(survey.eaves) : Math.max(1, Math.round(survey.eaves / rules.levelHeight));
+    const count = hall ? hallCount(survey.eaves) : recorded ? fitted(survey.eaves) : Math.max(1, Math.round(survey.eaves / rules.levelHeight));
     return { count, height: Math.min(10, Math.max(2, survey.eaves / count)) };
   }
   let n = levels >= 1 ? levels : (height > 0 ? Math.max(1, Math.round(height / rules.levelHeight)) : (recorded || rules.levels[type] || rules.levels.default));
+  if (hall && height > 0) { const count = hallCount(height); return { count, height: Math.min(LEVEL_MAX, Math.max(2, height / count)) }; }
   n = Math.min(n, 40);
   let levelHeight = rules.levelHeight;
   if (height > 0 && levels >= 1) levelHeight = height / levels;
@@ -683,6 +690,8 @@ export function buildingOf(footprint, tags, centre, roads = [], rules = rulesFor
   }
   // Realistic (`place`: { lat, lon, seed, shop }): the facade of the building's type, height and region.
   const style = place ? facadeStyleOf({ type: tags.building, levels: count, lat: place.lat, lon: place.lon, seed: place.seed, shop: place.shop, year: survey && survey.year }) : null;
+  // A hall: tall windows far apart, whatever its levels.
+  if (style && HALL_TYPES.includes(tags.building)) { style.window = hallWindow(height); style.spacing = HALL_SPACING; }
   const local = entrances.map(e => ({ x: e.x - centre.x, z: e.z - centre.z, kind: e.kind }));
   generateOpenings(b, doorsOf(b, local, doorWallId), style);
   return b;
