@@ -92,11 +92,14 @@ const WINDOW_GUARD = Object.freeze({ kind: 'single', railing: 'bars', depth: 0.4
 /** A guard on a building of this many levels at least: a house of one floor has a plain window with a sill. */
 const GUARD_FROM = 3;
 /**
- * WHAT A REGION CHANGES in a period: { window?, guard? (false: none) }. Alsace before 1850: seen on street
- * photos of Eguisheim and Obernai, a low window on a sill, nearly square, and no ironwork in front of it.
+ * WHAT A REGION CHANGES in a period: { window?, guard? (false: none), shutters? (false: none) }, by the region
+ * of the rules (ruleRegionOf: finer than the palettes'). Alsace before 1850: seen on street photos of Eguisheim
+ * and Obernai, a low window on a sill, nearly square, and no ironwork in front of it. Flanders and Artois before
+ * 1915: seen at Lille and Arras, no leaf shutters on the brick and stone houses, however low.
  */
 const REGION_RULES = Object.freeze({
   alsace: { '1700-1849': { window: Object.freeze({ largeur: 1, hauteur: 1.25, y: 0.95 }), guard: false } },
+  flanders: { 'before-1700': { shutters: false }, '1700-1849': { shutters: false }, '1850-1914': { shutters: false } },
 });
 export const ERA_RULES = Object.freeze({
   'before-1700': { window: { largeur: 0.8, hauteur: 1.1, y: 1 }, spacing: 3.2, shutters: true, surround: true, balconies: [] },
@@ -133,6 +136,12 @@ export function regionOf(lat, lon){
   return 'north';
 }
 
+/** The region whose rules a point follows (REGION_RULES): Flanders and Artois apart from the rest of the North. */
+export function ruleRegionOf(lat, lon){
+  if (lat > 50 && lon > 1.5 && lon < 4.5) return 'flanders';
+  return regionOf(lat, lon);
+}
+
 /** A number from a string or a number, the same every time (FNV-1a). */
 function hash(seed){
   let h = 0x811c9dc5;
@@ -154,8 +163,9 @@ export function facadeStyleOf({ type = 'yes', levels = 1, lat = 46, lon = 2, see
   const place = regionOf(lat, lon), region = REGIONS[place];
   const dwelling = DWELLINGS.includes(type);
   const era = dwelling ? eraOf(year) : null, rules = era ? ERA_RULES[era] : null;
-  const local = (era && REGION_RULES[place] && REGION_RULES[place][era]) || {};
-  const shutters = !WITHOUT_SHUTTERS.includes(type) && levels <= ((rules && rules.shuttersUpTo) || SHUTTERS_UP_TO) && (!rules || rules.shutters);
+  const ruled = ruleRegionOf(lat, lon);
+  const local = (era && REGION_RULES[ruled] && REGION_RULES[ruled][era]) || {};
+  const shutters = !WITHOUT_SHUTTERS.includes(type) && levels <= ((rules && rules.shuttersUpTo) || SHUTTERS_UP_TO) && (!rules || rules.shutters) && local.shutters !== false;
   return {
     shutters,
     shutterColour: shutters ? region.shutters[hash(seed) % region.shutters.length] : null,

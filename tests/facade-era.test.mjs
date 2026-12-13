@@ -10,7 +10,7 @@
 import './helpers/dom-stub.mjs';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { ERAS, ERA_RULES, eraOf, balconyAt, facadeStyleOf, PLAIN_WINDOW, PLAIN_SPACING } from '../src/facade-style.js';
+import { ERAS, ERA_RULES, eraOf, balconyAt, facadeStyleOf, ruleRegionOf, PLAIN_WINDOW, PLAIN_SPACING } from '../src/facade-style.js';
 import { translateOsm, WINDOW_HEAD } from '../src/osm-scene.js';
 import { readBdnb, lambert93 } from '../src/bdnb.js';
 import { balconiesOf, RAILING_COLOURS } from '../src/balconies.js';
@@ -101,6 +101,20 @@ describe('the facade of a dwelling, by its era', () => {
     assert.deepEqual(at(1650, 3, 48.04, 7.3).window, ERA_RULES['before-1700'].window);
     // Its window leaves room for two open leaves, as every period's does.
     assert.ok(ERA_RULES['1700-1849'].spacing >= 2 * alsace.window.largeur + 0.4 - 1e-9);
+  });
+  test('⚠️ Flanders and Artois before 1915 (seen at Lille and Arras): no leaf shutters, however low the house', () => {
+    const at = (year, lat, lon, levels = 2) => facadeStyleOf({ type: 'house', levels, lat, lon, seed: 7, year });
+    assert.deepEqual([1650, 1800, 1880].map(y => at(y, 50.64, 3.06).shutters), [false, false, false]);
+    assert.equal(at(1800, 50.64, 3.06).shutterColour, null);
+    assert.equal(at(1800, 50.29, 2.78).shutters, false, 'Arras');
+    // From 1915 on, and without a known year, as the rest of the country; its guards and its window are the period's.
+    assert.equal(at(1930, 50.64, 3.06).shutters, true);
+    assert.equal(at(undefined, 50.64, 3.06).shutters, true);
+    assert.ok(at(1800, 50.64, 3.06, 3).guard);
+    assert.deepEqual(at(1800, 50.64, 3.06).window, ERA_RULES['1700-1849'].window);
+    // Paris, Rouen and Strasbourg keep theirs.
+    assert.deepEqual([[48.86, 2.35], [49.44, 1.1], [48.58, 7.75]].map(([lat, lon]) => at(1800, lat, lon).shutters), [true, true, true]);
+    assert.deepEqual([[50.64, 3.06], [50.95, 1.86], [49.9, 2.3], [50.5, 1.4], [48.04, 7.3], [43.6, 3.88]].map(([lat, lon]) => ruleRegionOf(lat, lon)), ['flanders', 'flanders', 'north', 'north', 'alsace', 'south']);
   });
   test('a surround until 1914, none after', () => {
     assert.deepEqual([1650, 1800, 1880, 1930, 1960, 2000].map(y => of(y).surround), ['#e3ddd0', '#e3ddd0', '#e3ddd0', null, null, null]);

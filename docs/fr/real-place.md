@@ -121,13 +121,13 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    allège), l'écart entre fenêtres, des volets ou non (sur trois niveaux au plus de 1850 à 1914, `shuttersUpTo` : aucun immeuble de ville de ce temps
    n'a de volets battants ; quatre sinon, comme les vieilles maisons d'une petite ville), un encadrement ou non, le garde-corps en fer de ses fenêtres
    (`guard`, de 1700 à 1914, sur un bâtiment de trois niveaux ou plus : chaque fenêtre d'étage côté rue qui n'a pas de balcon),
-   ce que sa région change à une période (`REGION_RULES` : l'Alsace d'avant 1850 a une fenêtre basse sur allège et pas de garde-corps), et ses balcons selon le nombre de
+   ce que sa région change à une période (`REGION_RULES`, selon `ruleRegionOf` : l'Alsace d'avant 1850 a une fenêtre basse sur allège et pas de garde-corps ; la Flandre et l'Artois d'avant 1915 n'ont pas de volets battants), et ses balcons selon le nombre de
    niveaux (`ERA_RULES`, `balconyAt` : les deux balcons filants d'un immeuble de 1850-1914 à cinq niveaux ou
    plus, des balcons individuels au premier étage d'un plus petit, des balcons maçonnés une fenêtre sur quatre (`every`, la troisième de chaque série de quatre, aucun sur un pan court : un immeuble des années 1930 en a peu, empilés) à
    partir de 1915, des balcons larges de deux fenêtres séparés par une fenêtre nue (`group`) à chaque étage à partir de 1946, des balcons vitrés profonds, larges de deux fenêtres, après 1975), ⚠️ un tableau
    tiré de connaissances générales, confronté à des photos de rue pour les immeubles de ville d'avant 1915
    (Lyon, Montpellier ; Paris en contrôle) et les vieilles maisons d'une petite ville (Eguisheim, Pézenas ; Obernai et
-   Uzès en contrôle), et les immeubles des années 1930 (les États-Unis à Lyon ; les Gratte-ciel de Villeurbanne en contrôle), pas pour ce qui a été bâti après 1945 ; la région garde les couleurs ; un bâtiment qui
+   Uzès en contrôle ; Lille, avec Arras en contrôle), et les immeubles des années 1930 (les États-Unis à Lyon ; les Gratte-ciel de Villeurbanne en contrôle), pas pour ce qui a été bâti après 1945 ; la région garde les couleurs ; un bâtiment qui
    n'est pas un logement, ou d'année inconnue, garde la façade ci-dessus. Dans `generateOpenings`
    (osm-scene.js) : une fenêtre haute est coupée pour laisser `WINDOW_HEAD` sous le plafond ; les balcons ne
    sont posés que côté rue (les murs qui vont dans le sens d'un mur du rez-de-chaussée portant une porte, à 15°
