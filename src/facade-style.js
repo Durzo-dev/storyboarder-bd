@@ -62,7 +62,8 @@ export const PLAIN_SPACING = 2.6;
  *     one window in four;
  *   - 1946-1975: wide windows far apart, no shutters (roller blinds), no surround; a block of four levels or
  *     more has balconies two windows wide on every floor;
- *   - after 1975: wide windows, no shutters, no surround; a block of three levels or more has glazed balconies.
+ *   - after 1975: wide windows, no shutters, no surround; a block of three levels or more has deep glazed balconies two
+ *     windows wide on every floor (seen on street photos of Bordeaux, Montpellier and Nantes: most of its windows open on one).
  */
 /**
  * Leaf shutters on a building as tall as this at most: 4, and 3 from 1850 to 1914 (seen on street photos of
@@ -95,7 +96,7 @@ export const ERA_RULES = Object.freeze({
   '1946-1975': { window: { largeur: 1.6, hauteur: 1.4, y: 0.9 }, spacing: 3.4, shutters: false, surround: false, balconies: [
     { from: 4, kind: 'running', railing: 'bars', depth: 1, levels: 'upper', group: 2 }] },
   'after-1975': { window: { largeur: 1.5, hauteur: 1.35, y: 0.9 }, spacing: 3.2, shutters: false, surround: false, balconies: [
-    { from: 3, kind: 'single', railing: 'glass', depth: 1.2, levels: 'upper', alternate: true }] },
+    { from: 3, kind: 'running', railing: 'glass', depth: 1.5, levels: 'upper', group: 2 }] },
 });
 
 /**

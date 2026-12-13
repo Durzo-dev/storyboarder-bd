@@ -124,11 +124,12 @@ describe('the facade of a dwelling, by its era', () => {
     assert.equal(of(1930, 3).balcony, null);
     // Seen at Lyon's États-Unis and Villeurbanne's Gratte-ciel: few balconies, one window in four, in a stack.
     assert.deepEqual([of(1930, 4).balcony.railing, of(1930, 4).balcony.every, of(1930, 4).balcony.alternate], ['wall', 4, undefined]);
-    assert.equal(of(2000, 3).balcony.alternate, true);
     assert.equal(of(1960, 3).balcony, null);
     assert.deepEqual([of(1960, 4).balcony.kind, of(1960, 4).balcony.levels], ['running', 'upper']);
     assert.equal(of(2000, 2).balcony, null);
-    assert.deepEqual([of(2000, 3).balcony.kind, of(2000, 3).balcony.railing], ['single', 'glass']);
+    // Seen at Bordeaux, Montpellier and Nantes: deep balconies, two windows wide, on every floor.
+    assert.deepEqual(of(2000, 3).balcony, { from: 3, kind: 'running', railing: 'glass', depth: 1.5, levels: 'upper', group: 2 });
+    assert.deepEqual([0, 1, 2, 3, 4, 5].map(bay => !!balconyAt(of(2000, 3).balcony, 1, 3, bay)), [true, true, false, true, true, false]);
   });
   test('⚠️ only a dwelling follows its era: a church, a shop, a shed keep the plain facade', () => {
     for (const type of ['church', 'commercial', 'shed', 'industrial', 'school']) {
