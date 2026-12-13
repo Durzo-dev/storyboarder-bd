@@ -119,7 +119,7 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    before 1850 has a low window on a sill and no guard; Flanders and Artois before 1915 have no leaf shutters), and its balconies by count of levels (`ERA_RULES`, `balconyAt`: the two
    running balconies of a block of 1850-1914 with five levels or more, single ones on the first floor of a
    smaller one, masonry ones one window in four from 1915 (`every`, the third of each run of four, none on a short wall: a block of the 1930s has few, in a stack), balconies two windows wide with a bare window between them (`group`) on every floor from 1946, deep glazed ones two windows wide
-   after 1975), ⚠️ a table from general knowledge, checked against street photos for the city blocks of before 1915
+   after 1975, on every side, not the street side only (`everySide`)), ⚠️ a table from general knowledge, checked against street photos for the city blocks of before 1915
    (Lyon, Montpellier; Paris as a control) and the old houses of a small town (Eguisheim, Pézenas; Obernai and
    Uzès as controls; Lille, with Arras as a control), and the blocks of the 1930s (Lyon's États-Unis; Villeurbanne's Gratte-ciel as a control), not for what was built after 1945; the region keeps the colours; a
    building that is not a dwelling, or whose year is unknown, keeps the facade above. In `generateOpenings`

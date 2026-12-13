@@ -112,7 +112,7 @@ export const ERA_RULES = Object.freeze({
   '1946-1975': { window: { largeur: 1.6, hauteur: 1.4, y: 0.9 }, spacing: 3.4, shutters: false, surround: false, balconies: [
     { from: 4, kind: 'running', railing: 'bars', depth: 1, levels: 'upper', group: 2 }] },
   'after-1975': { window: { largeur: 1.5, hauteur: 1.35, y: 0.9 }, spacing: 3.2, shutters: false, surround: false, balconies: [
-    { from: 3, kind: 'running', railing: 'glass', depth: 1.5, levels: 'upper', group: 2 }] },
+    { from: 3, kind: 'running', railing: 'glass', depth: 1.5, levels: 'upper', group: 2, everySide: true }] },
 });
 
 /**

@@ -124,7 +124,7 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    ce que sa région change à une période (`REGION_RULES`, selon `ruleRegionOf` : l'Alsace d'avant 1850 a une fenêtre basse sur allège et pas de garde-corps ; la Flandre et l'Artois d'avant 1915 n'ont pas de volets battants), et ses balcons selon le nombre de
    niveaux (`ERA_RULES`, `balconyAt` : les deux balcons filants d'un immeuble de 1850-1914 à cinq niveaux ou
    plus, des balcons individuels au premier étage d'un plus petit, des balcons maçonnés une fenêtre sur quatre (`every`, la troisième de chaque série de quatre, aucun sur un pan court : un immeuble des années 1930 en a peu, empilés) à
-   partir de 1915, des balcons larges de deux fenêtres séparés par une fenêtre nue (`group`) à chaque étage à partir de 1946, des balcons vitrés profonds, larges de deux fenêtres, après 1975), ⚠️ un tableau
+   partir de 1915, des balcons larges de deux fenêtres séparés par une fenêtre nue (`group`) à chaque étage à partir de 1946, des balcons vitrés profonds, larges de deux fenêtres, après 1975, sur tous les côtés et non le seul côté rue (`everySide`)), ⚠️ un tableau
    tiré de connaissances générales, confronté à des photos de rue pour les immeubles de ville d'avant 1915
    (Lyon, Montpellier ; Paris en contrôle) et les vieilles maisons d'une petite ville (Eguisheim, Pézenas ; Obernai et
    Uzès en contrôle ; Lille, avec Arras en contrôle), et les immeubles des années 1930 (les États-Unis à Lyon ; les Gratte-ciel de Villeurbanne en contrôle), pas pour ce qui a été bâti après 1945 ; la région garde les couleurs ; un bâtiment qui

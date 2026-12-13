@@ -540,7 +540,8 @@ function generateOpenings(b, doors, style = null){
     if (style.shutters && type === 'fenetre') { d.volets = true; d.couleurVolets = style.shutterColour; }
     return d;
   };
-  // The era's window and spacing (facade-style.js, #477b); its balconies on the STREET side only: the walls
+  // The era's window and spacing (facade-style.js, #477b); its balconies on the STREET side only (on EVERY side where
+  // the era's rule says `everySide`: a recent block, whose door is often on a short side): the walls
   // that run the way of a ground-floor wall holding a door, within STREET_TURN (a facade is often several
   // walls in a row; the back of the building runs the other way round the outline).
   const windowOf = (style && style.window) || PLAIN_WINDOW, spacing = (style && style.spacing) || PLAIN_SPACING;
@@ -554,7 +555,7 @@ function generateOpenings(b, doors, style = null){
     // A tall window under a low ceiling (a French window of 2.5 m in a level of 2.4): cut to leave WINDOW_HEAD.
     const room = (levels[level] ? levels[level].hauteur : Infinity) - WINDOW_HEAD - windowOf.y;
     const fitted = windowOf.hauteur > room ? { ...windowOf, hauteur: Math.max(0.6, Math.round(room * 100) / 100) } : windowOf;
-    const balcony = style && style.balcony && onStreet(wall) ? style.balcony : null;
+    const balcony = style && style.balcony && (style.balcony.everySide || onStreet(wall)) ? style.balcony : null;
     // A door the editor refuses where it stands (too near a corner): moved towards the middle until it fits.
     for (const d of onWall) {
       const door = { ...doorOf(d.kind), ...details('porte') };

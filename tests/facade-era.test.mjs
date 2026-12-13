@@ -142,7 +142,7 @@ describe('the facade of a dwelling, by its era', () => {
     assert.deepEqual([of(1960, 4).balcony.kind, of(1960, 4).balcony.levels], ['running', 'upper']);
     assert.equal(of(2000, 2).balcony, null);
     // Seen at Bordeaux, Montpellier and Nantes: deep balconies, two windows wide, on every floor.
-    assert.deepEqual(of(2000, 3).balcony, { from: 3, kind: 'running', railing: 'glass', depth: 1.5, levels: 'upper', group: 2 });
+    assert.deepEqual(of(2000, 3).balcony, { from: 3, kind: 'running', railing: 'glass', depth: 1.5, levels: 'upper', group: 2, everySide: true });
     assert.deepEqual([0, 1, 2, 3, 4, 5].map(bay => !!balconyAt(of(2000, 3).balcony, 1, 3, bay)), [true, true, false, true, true, false]);
   });
   test('⚠️ only a dwelling follows its era: a church, a shop, a shed keep the plain facade', () => {
@@ -255,6 +255,19 @@ describe('at the import (« Realistic »)', () => {
     const front = windows(b).filter(o => south(b, o) && levelOf(b, o) === 2).sort((p, q) => p.le - q.le);
     assert.deepEqual(front.map(o => !!o.balcony), [true, true, false, true, true]);
     assert.equal(balconiesOf(b).length, 6, 'two balconies a floor, never one over the whole facade');
+  });
+  test('⚠️ a block of 2010 (seen: Bordeaux): its balconies on EVERY side, its ends too; a block of 1960 on the street side only', () => {
+    const t = translateOsm({ elements: [road, way(8, BOXES[2], { 'building:levels': '5' })] }, { centre, halfSize: 75, records: readBdnb([row('d', BOXES[2], 2010)], centre), detail: 'realistic' });
+    const b = t.buildings[0].building;
+    const sideOf = (o) => { const w = b.murs.find(m => m.id === o.murId); return Math.abs(w.a.z - w.b.z) > 1 ? 'end' : w.a.z > 4.9 ? 'front' : 'back'; };
+    const hung = b.ouvertures.filter(o => o.balcony);
+    assert.ok(hung.filter(o => sideOf(o) === 'front').length >= 8);
+    assert.equal(hung.filter(o => sideOf(o) === 'back').length, hung.filter(o => sideOf(o) === 'front').length);
+    assert.ok(hung.filter(o => sideOf(o) === 'end').length >= 4);
+    assert.ok(hung.every(o => levelOf(b, o) >= 1 && o.railing === 'glass'));
+    const old = of(realistic, 2);
+    assert.ok(old.ouvertures.filter(o => o.balcony).every(o => south(old, o)));
+    assert.equal(ERA_RULES['1946-1975'].balconies[0].everySide, undefined);
   });
   test('a block of 1930 with four levels: masonry balconies, one window in four', () => {
     const t = translateOsm({ elements: [road, way(7, BOXES[2], { 'building:levels': '4' })] }, { centre, halfSize: 75, records: readBdnb([row('c', BOXES[2], 1930)], centre), detail: 'realistic' });
