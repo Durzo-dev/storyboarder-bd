@@ -7,7 +7,9 @@
 
 import { S, tr } from './state.js';
 import { handleMessage, describeTool } from './mcp-protocol.js';
-import { makeTools, INSTRUCTIONS } from './mcp-tools.js';
+import { makeTools, INSTRUCTIONS, cameraOfView, boundsOfObjects, framingView } from './mcp-tools.js';
+import { makeAiChangeRunner } from './ai-changes.js';
+import { WALL_PX_PER_UNIT_3D, PANEL_CAM_DEFAULT_DIST_3D } from './constants.js';
 import { importerPourIA, importEnCours } from './real-place-ui.js';
 import { connectionTexts, iaPrete } from './mcp-status.js';
 
@@ -31,22 +33,32 @@ const frames = (n = 2) => new Promise(ok => {
 /** The widest image sent to an AI (pixels). */
 const PREVIEW_MAX_W = 1280;
 
+/** The images of a change by the AI (the review shows them side by side; never sent to the AI). */
+const CHANGE_IMAGE = Object.freeze({ width: 360, height: 220 });
+
 /**
  * The board's image, read from its canvas: it holds what is drawn whether or not the window shows (a screenshot of a
- * covered or minimised window came back empty or of what covered it). JPEG, at most PREVIEW_MAX_W wide; null if the
- * canvas cannot be read.
+ * covered or minimised window came back empty or of what covered it). JPEG, at most PREVIEW_MAX_W wide; with `size`
+ * ({ width, height }), exactly that size, cut out of the middle of the canvas. Null if the canvas cannot be read.
  */
-export function boardImage(canvas){
+export function boardImage(canvas, size = null){
   if (!canvas || !(canvas.width > 0) || !(canvas.height > 0)) return null;
   const k = Math.min(1, PREVIEW_MAX_W / canvas.width);
   let src = canvas;
-  if (k < 1) {
+  if (size) {
+    src = document.createElement('canvas');
+    src.width = size.width; src.height = size.height;
+    const s = Math.min(canvas.width / size.width, canvas.height / size.height);
+    const w = size.width * s, h = size.height * s;
+    const ctx = src.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, size.width, size.height);
+  } else if (k < 1) {
     src = document.createElement('canvas');
     src.width = Math.round(canvas.width * k); src.height = Math.round(canvas.height * k);
     const ctx = src.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(canvas, 0, 0, src.width, src.height);
   }
   try {
-    const url = src.toDataURL('image/jpeg', 0.85);
+    const url = src.toDataURL('image/jpeg', size ? 0.8 : 0.85);
     return { data: url.slice(url.indexOf(',') + 1), mimeType: 'image/jpeg' };
   } catch (e) { return null; }
 }
@@ -68,44 +80,131 @@ async function untilBuilt(){
 const CAMERA_FIELDS = ['camRotX', 'camRotY', 'camDist', 'camWx', 'camWy', 'camWz', 'camRotXTarget', 'camRotYTarget', 'camDistTarget',
   'camWxTarget', 'camWyTarget', 'camWzTarget', '_topDownActive'];
 
-let _rappels = { openScene: () => {}, redessiner: () => {}, version: '', ouvrirConfiguration: () => {}, fermerConfiguration: () => {}, ongletConfiguration: () => 'general' };
+let _rappels = { openScene: () => {}, redessiner: () => {}, version: '', ouvrirConfiguration: () => {}, fermerConfiguration: () => {}, ongletConfiguration: () => 'general',
+  snapshot: () => {}, dropSnapshot: () => {}, undoDepth: () => 0, render: () => {}, busy: () => null };
+
+const pageOfScene = (id) => { const s = S.scenes.find(x => x.id === id); return (s && s.pages && s.pages[0]) || null; };
+
+/** Opens the Scene if it is not the one shown, and waits until it is built. */
+async function openBuilt(id){
+  await untilBuilt();
+  if (S.editingSceneId !== id) _rappels.openScene(id);
+  await untilBuilt();
+}
+
+/**
+ * An image of a Scene, opened and built: from `camera` (cameraOfView) if given, set on its Panel for this image
+ * only and put back after; `size` as boardImage's.
+ */
+async function sceneImage(scene, camera = null, size = null){
+  await openBuilt(scene.id);
+  const api = window.storyboarderAPI;
+  const panel = camera && scene.pages && scene.pages[0] && scene.pages[0].objects.find(o => o.type === 'panel');
+  const saved = panel ? Object.fromEntries(CAMERA_FIELDS.map(k => [k, panel[k]])) : null;
+  if (panel) {
+    for (const [k, v] of Object.entries(camera)) { panel[k] = v; panel[k + 'Target'] = v; }
+    panel._topDownActive = false;
+    _rappels.redessiner();
+  }
+  try {
+    await frames(3);
+    // The canvas first (drawn even in a hidden window); a screenshot only if it cannot be read (not for a
+    // change's small images: none then).
+    const own = boardImage($('board'), size);
+    if (own || size) return own;
+    const r = $('board').getBoundingClientRect();
+    return await api.mcpCapture({ x: r.left, y: r.top, width: r.width, height: r.height });
+  } finally {
+    if (panel) { Object.assign(panel, saved); _rappels.redessiner(); }
+  }
+}
+
+/** The view a change's images are taken from: framed on the objects and the area, with the Scene's own optics. */
+function changeView(states, area, sceneId){
+  // The Scene's canvas size is the Scene's own (a Volume's), not its page's (state.js currentPage).
+  const page = S.scenes.find(x => x.id === sceneId);
+  const b = boundsOfObjects(states);
+  const bounds = !area ? b : !b ? { ...area, maxY: 0, building: false }
+    : { minX: Math.min(b.minX, area.minX), maxX: Math.max(b.maxX, area.maxX), minZ: Math.min(b.minZ, area.minZ),
+      maxZ: Math.max(b.maxZ, area.maxZ), maxY: b.maxY, building: false };
+  if (!bounds || !page || !(page.w > 0) || !(page.h > 0)) return null;
+  // The Panel camera's field (scene3d.js framePanelCamera3D): from the page's height, at the default distance.
+  const fovY = 2 * Math.atan((page.h / WALL_PX_PER_UNIT_3D) / 2 / PANEL_CAM_DEFAULT_DIST_3D) * 180 / Math.PI;
+  return framingView(bounds, { fovY, pageAspect: page.w / page.h, imageAspect: CHANGE_IMAGE.width / CHANGE_IMAGE.height });
+}
+
+/**
+ * The downloads an AI made for a Scene (textures, models), for its changes' review: which object state uses
+ * one, which must stay whatever the review says (owned before the AI, or used elsewhere in the Project), and
+ * how to remove those nothing uses any more at « Validate » (ai-changes.js, plan). Until the stores' tools
+ * fill them in, nothing is deleted.
+ */
+const AI_DOWNLOADS = {
+  /** (state, { kind, id }) => boolean. Null: no download is ever deleted. */
+  uses: null,
+  /** ({ kind, id }, journaledObjectIds) => boolean. */
+  keep: () => true,
+  /** async ([{ kind, id }]) => void. */
+  remove: async () => {},
+};
+
+let _runner = null;
+const _listeners = new Set();
+
+/**
+ * After an undo (events.js): the journals of the AI's changes made true to the undo stack again (a change no
+ * longer in its Scene leaves the review; a validation undone brings its changes back).
+ */
+export function reconcileAiChanges(){ if (_runner) _runner.reconcile(); }
+
+/**
+ * The review of the AI's changes, for the Scene being edited unless another id is given: its changes in call
+ * order, the counts, refusing and keeping (marks only, with the cascade), « Validate », and a listener called
+ * whenever a journal changes (returns how to remove it). See ai-changes.js.
+ */
+export const aiReview = {
+  changes: (sceneId = S.editingSceneId) => (_runner ? _runner.changes(sceneId) : []),
+  counts: (sceneId = S.editingSceneId) => (_runner ? _runner.counts(sceneId) : { kept: 0, refused: 0, downloads: 0 }),
+  mark: (changeId, refused, sceneId = S.editingSceneId) => (_runner ? _runner.mark(sceneId, changeId, refused) : []),
+  markAll: (refused, sceneId = S.editingSceneId) => (_runner ? _runner.markAll(sceneId, refused) : []),
+  validate: (sceneId = S.editingSceneId) => (_runner ? _runner.validate(sceneId) : Promise.resolve({ restored: 0, deleted: [] })),
+  onChange: (fn) => { _listeners.add(fn); return () => _listeners.delete(fn); },
+};
 
 /**
  * Wires the connection once (events.js): `openScene(id)`, the application's; `redessiner()`, the page drawn
  * again; `version`, its version;
- * `ouvrirConfiguration(onglet)`, `fermerConfiguration()`, `ongletConfiguration()`: Settings, for demanderIA.
+ * `ouvrirConfiguration(onglet)`, `fermerConfiguration()`, `ongletConfiguration()`: Settings, for demanderIA;
+ * for the AI's changes (ai-changes.js): `snapshot()`, `dropSnapshot()` (the step just pushed, popped),
+ * `undoDepth()`, `render()` (page and 3D set drawn again), `busy()` (a sentence when an editor holds the Scene).
  * The tools are made here; their list is given to the main process, which keeps it for the bridge.
  */
 export function cablerConnexionIA(rappels){
   _rappels = { ..._rappels, ...rappels };
   const api = window.storyboarderAPI;
   if (!api || !api.onMcpRequest) return;
+  _runner = makeAiChangeRunner({
+    sceneObjects: (id) => { const p = pageOfScene(id); return p ? p.objects : null; },
+    sceneName: (id) => { const s = S.scenes.find(x => x.id === id); return s ? s.name || '' : ''; },
+    busy: () => _rappels.busy(),
+    open: (id) => openBuilt(id),
+    view: (states, area, id) => changeView(states, area, id),
+    image: async (id, view) => {
+      const scene = S.scenes.find(x => x.id === id);
+      return scene ? sceneImage(scene, view ? cameraOfView(view) : null, CHANGE_IMAGE) : null;
+    },
+    snapshot: () => _rappels.snapshot(), dropSnapshot: () => _rappels.dropSnapshot(),
+    undoDepth: () => _rappels.undoDepth(), undoStack: () => S.undoStack,
+    render: () => _rappels.render(),
+    downloads: AI_DOWNLOADS,
+    changed: () => { for (const fn of _listeners) fn(); },
+  });
   const tools = makeTools({
     scenes: () => S.scenes,
     importPlace: (args) => importerPourIA(args),
-    preview: async (scene, camera = null) => {
-      await untilBuilt();
-      if (S.editingSceneId !== scene.id) _rappels.openScene(scene.id);
-      await untilBuilt();
-      // A view asked (#487): set on the Scene's Panel for this image, its own camera put back after.
-      const panel = camera && scene.pages && scene.pages[0] && scene.pages[0].objects.find(o => o.type === 'panel');
-      const saved = panel ? Object.fromEntries(CAMERA_FIELDS.map(k => [k, panel[k]])) : null;
-      if (panel) {
-        for (const [k, v] of Object.entries(camera)) { panel[k] = v; panel[k + 'Target'] = v; }
-        panel._topDownActive = false;
-        _rappels.redessiner();
-      }
-      try {
-        await frames(3);
-        // The canvas first (drawn even in a hidden window); a screenshot only if it cannot be read.
-        const own = boardImage($('board'));
-        if (own) return own;
-        const r = $('board').getBoundingClientRect();
-        return await api.mcpCapture({ x: r.left, y: r.top, width: r.width, height: r.height });
-      } finally {
-        if (panel) { Object.assign(panel, saved); _rappels.redessiner(); }
-      }
-    },
+    preview: (scene, camera = null) => sceneImage(scene, camera),
+    change: (scene, meta, apply) => _runner.change(scene, meta, apply),
+    noteDownload: (scene, download) => _runner.noteDownload(scene.id, download),
   });
   const serverInfo = { name: 'storyboarder', title: 'Storyboarder', version: _rappels.version || '' };
   api.onMcpRequest(async (n, message) => {

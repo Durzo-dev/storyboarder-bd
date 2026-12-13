@@ -19,7 +19,7 @@ test('a frame is waited for at most FRAME_WAIT_MS', () => {
 });
 
 test('the image from the board\'s canvas first, the screenshot only as a fallback', () => {
-  const i = link.indexOf('const own = boardImage($(\'board\'));'), j = link.indexOf('return await api.mcpCapture(');
+  const i = link.indexOf('const own = boardImage($(\'board\'), size);'), j = link.indexOf('return await api.mcpCapture(');
   assert.ok(i > 0 && j > i);
 });
 

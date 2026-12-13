@@ -18,7 +18,9 @@ import http from 'node:http';
 
 const { schemaErrors } = await import('../src/mcp-schema.js');
 const { handleMessage, ToolError, PROTOCOL_VERSIONS } = await import('../src/mcp-protocol.js');
-const { makeTools, sceneSummary, sceneListItem } = await import('../src/mcp-tools.js');
+const { makeTools, sceneSummary, sceneListItem, boundsOfObjects, framingView, cameraOfView } = await import('../src/mcp-tools.js');
+const { makeAiChangeRunner } = await import('../src/ai-changes.js');
+const { toolText } = await import('../src/mcp-protocol.js');
 const { translateOsm } = await import('../src/osm-scene.js');
 const { sceneContentOf } = await import('../src/real-place-import.js');
 const { layRealPlace } = await import('../src/real-place-lay.js');
@@ -165,6 +167,225 @@ describe('MCP, the tools on a real Scene', () => {
   });
   test('a Scene made by hand: no place', () => {
     assert.equal(sceneListItem(createScene()).place, null);
+  });
+  test('the images of a change: one building from three-quarters, whole in the image; anything else from above', () => {
+    const optic = { fovY: 40, pageAspect: 1.5, imageAspect: 360 / 220 };
+    const house = scene.pages[0].objects.find(o => o.objType === 'batiment' && o.name === 'Chapelle Saint-Léon IX');
+    const b = boundsOfObjects([house]);
+    assert.equal(b.building, true);
+    const v = framingView(b, optic);
+    assert.deepEqual([v.facing, v.pitch], [45, 30]);
+    assert.deepEqual([v.look_at_x, v.look_at_z], [+(house.wxFloor).toFixed(2), +(house.wzFloor).toFixed(2)]);
+    // The cylinder around it (its foot's circle, ground to top) seen whole, tilted 30°: every point of its rim,
+    // top and bottom, projected through the camera, falls inside the image; and it is not lost in it.
+    const r = (b.maxX - b.minX) / 2, H = b.maxY, p = 30 * Math.PI / 180;
+    const tanH = Math.tan(20 * Math.PI / 180) * 1.5, tanV = tanH / optic.imageAspect;
+    const spread = (dist, tH, tV) => {
+      let u = 0, w = 0;
+      for (let a = 0; a < 360; a += 5) for (const y of [-H / 2, H / 2]) {
+        const side = r * Math.cos(a * Math.PI / 180), along = r * Math.sin(a * Math.PI / 180);   // along: toward the camera
+        const depth = dist - (along * Math.cos(p) + y * Math.sin(p));
+        u = Math.max(u, Math.abs(side) / depth / tH);
+        w = Math.max(w, Math.abs(-along * Math.sin(p) + y * Math.cos(p)) / depth / tV);
+      }
+      return Math.max(u, w);
+    };
+    const fill = spread(v.distance, tanH, tanV);
+    assert.ok(fill <= 1, `whole (${fill.toFixed(2)} of the image)`);
+    // Real value 0.89 (the margin, 1.1, seen through the perspective); 0.74 with a fit that adds the near
+    // edge's offset to the widest point's distance.
+    assert.ok(fill > 0.85, `not lost in the image (${fill.toFixed(2)})`);
+    // A wider drawing: its sides are cut, the height decides.
+    const wide = framingView(b, { ...optic, pageAspect: 2 });
+    const wideFill = spread(wide.distance, Math.tan(20 * Math.PI / 180) * optic.imageAspect, Math.tan(20 * Math.PI / 180));
+    assert.ok(wideFill <= 1 && wideFill > 0.85, `cut at the sides (${wideFill.toFixed(2)})`);
+    assert.notEqual(wide.distance, v.distance);
+    cameraOfView(v);
+    // Two buildings, a zone: from straight above, north up, their bounds inside.
+    const two = scene.pages[0].objects.filter(o => o.objType === 'batiment').slice(0, 2);
+    const g = framingView(boundsOfObjects(two), optic);
+    assert.deepEqual([g.facing, g.pitch, g.look_at_height], [0, 90, 0]);
+    const t = boundsOfObjects(two);
+    assert.ok((t.maxX - t.minX) / 2 <= (g.distance - t.maxY) * tanH + 1e-6 && (t.maxZ - t.minZ) / 2 <= (g.distance - t.maxY) * tanV + 1e-6);
+    const zone = scene.pages[0].objects.find(o => o.type === 'tracé' && o.world);
+    assert.equal(boundsOfObjects([zone]).building, false);
+    assert.equal(boundsOfObjects([panel]), null, 'the Panel has no place on the ground');
+    assert.equal(framingView(null, optic), null);
+    assert.equal(framingView(boundsOfObjects([{ type: 'objet3d', wxFloor: 3, wzFloor: 4, realHeightFloor: 1 }]), optic).distance, 8, 'a small thing: not closer than 8 m');
+  });
+});
+
+// ── A change by the AI: the wrapper every writing tool goes through ───────────────────────────────
+
+describe('MCP, a change by the AI (deps.change)', () => {
+  const uses = (state, d) => state.texture === d.id;
+  const tex = { kind: 'texture', id: 'polyhaven:slab' };
+  /** A stand-in application: a Scene's objects, an undo stack of whole copies, images that say what they saw. */
+  function fakeApp(){
+    const app = { objects: [{ id: 'P', type: 'panel', camDist: 60 }, { id: 'b1', type: 'objet3d', name: 'Palais', levels: 3 },
+      { id: 'z1', type: 'tracé', name: 'Square', texture: 'pave' }], stack: [], renders: 0, images: [], removed: [], busy: null, notified: 0, opened: 0 };
+    app.runner = makeAiChangeRunner({
+      sceneObjects: (id) => (id === 'sc' ? app.objects : null),
+      sceneName: () => 'Place',
+      busy: () => app.busy,
+      open: async () => { app.opened++; },
+      view: (states, area) => ({ ids: states.map(o => o.id), area }),
+      image: async (id, view) => { const img = { saw: JSON.parse(JSON.stringify(app.objects)), view }; app.images.push(img); return img; },
+      snapshot: () => app.stack.push(JSON.stringify(app.objects)),
+      dropSnapshot: () => app.stack.pop(),
+      undoDepth: () => app.stack.length,
+      undoStack: () => app.stack,
+      render: () => { app.renders++; },
+      downloads: { uses, keep: () => false, remove: async (l) => { app.removed.push(...l); } },
+      changed: () => { app.notified++; },
+    });
+    // Ctrl+Z as events.js does it: the whole copy back (new objects), then the journals reconciled.
+    app.undo = () => { app.objects = JSON.parse(app.stack.pop()); app.runner.reconcile(); };
+    app.handEdit = (fn) => { app.stack.push(JSON.stringify(app.objects)); fn(app.objects); };
+    app.scene = { id: 'sc', name: 'Place' };
+    // A writing tool as the next ones will be: it goes through deps.change, and says what it refuses.
+    app.tools = [{
+      name: 'set_levels', title: 'Set levels', description: 'A stand-in writing tool.',
+      inputSchema: { type: 'object', additionalProperties: false, required: ['id', 'levels'], properties: {
+        id: { type: 'string' }, levels: { type: 'integer' }, add_tree: { type: 'boolean' }, texture: { type: 'string' }, remove: { type: 'string' } } },
+      run: ({ id, levels, add_tree = false, texture, remove }) => app.runner.change(app.scene,
+        { label: { en: `${levels} levels`, fr: `${levels} niveaux` }, ids: [id] }, (objects) => {
+          const o = objects.find(x => x.id === id);
+          if (add_tree) objects.push({ id: 't9', type: 'objet3d', name: 'Tree' });
+          if (texture) { const z = objects.find(x => x.id === 'z1'); z.texture = texture; z.edits = (z.edits || 0) + 1; }
+          if (remove) objects.splice(objects.findIndex(x => x.id === remove), 1);
+          if (!o) throw new ToolError(`No object "${id}". Call read_scene for the ids.`);
+          if (levels < 1) { o.levels = levels; throw new ToolError('A building has one level at least.'); }
+          o.levels = levels;
+          objects[0].camDist = 61;   // the Panel: not journaled
+          return toolText(`Now ${levels} levels.`);
+        }),
+    }];
+    app.call = (args) => call(app.tools, 'set_levels', args).then(r => r.result);
+    return app;
+  }
+
+  test('one call: one undo step, the Scene drawn again, one change journaled with its states and its two images', async () => {
+    const app = fakeApp();
+    const r = await app.call({ id: 'b1', levels: 2 });
+    assert.equal(r.content[0].text, 'Now 2 levels.');
+    assert.equal(app.stack.length, 1);
+    assert.equal(JSON.parse(app.stack[0])[1].levels, 3, 'the step holds the Scene as it was');
+    assert.equal(app.renders, 1);
+    const [c] = app.runner.changes('sc');
+    assert.deepEqual(c.label, { en: '2 levels', fr: '2 niveaux' });
+    assert.equal(c.group, 'Palais', 'one object touched: its name');
+    assert.deepEqual(c.objectIds, ['b1'], 'the Panel is not journaled');
+    assert.equal(c.images.before.saw[1].levels, 3);
+    assert.equal(c.images.after.saw[1].levels, 2);
+    assert.deepEqual(c.images.before.view, c.images.after.view, 'both from the same view');
+    assert.deepEqual(c.images.before.view.ids, ['b1'], 'framed on what the call is about');
+    assert.ok(app.notified >= 1);
+    assert.ok(!JSON.stringify(r).includes('saw'), 'the images never go to the AI');
+  });
+  test('a ToolError leaves nothing: the objects as they were, no undo step, no change; the AI reads why', async () => {
+    const app = fakeApp();
+    const panelBefore = app.objects[0];
+    const r = await app.call({ id: 'b1', levels: 0, add_tree: true });
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /one level at least/);
+    assert.deepEqual(app.objects.map(o => o.id), ['P', 'b1', 'z1'], 'the object it made is gone');
+    assert.equal(app.objects[1].levels, 3);
+    assert.equal(app.objects[0], panelBefore, 'an object it did not touch keeps its identity');
+    assert.deepEqual(app.stack, []);
+    assert.deepEqual(app.runner.changes('sc'), []);
+  });
+  test('a call that changes nothing: no undo step, no change', async () => {
+    const app = fakeApp();
+    await app.call({ id: 'b1', levels: 3 });
+    assert.deepEqual(app.stack, []);
+    assert.deepEqual(app.runner.changes('sc'), []);
+  });
+  test('objects created and removed are found without the tool saying so', async () => {
+    const app = fakeApp();
+    await app.call({ id: 'b1', levels: 2, add_tree: true });
+    const [c] = app.runner.changes('sc');
+    assert.deepEqual(c.objectIds.sort(), ['b1', 't9']);
+    assert.equal(c.group, 'Place', 'several objects: the Scene\'s name');
+  });
+  test('Ctrl+Z after an AI call undoes the whole call and takes it out of the review; after a hand edit, it stays', async () => {
+    const app = fakeApp();
+    await app.call({ id: 'b1', levels: 2 });
+    await app.call({ id: 'b1', levels: 4 });
+    app.handEdit(o => { o[2].name = 'Big square'; });
+    app.undo();
+    assert.equal(app.runner.changes('sc').length, 2, 'the hand edit undone: both AI changes stay');
+    app.undo();
+    assert.equal(app.objects[1].levels, 2);
+    assert.deepEqual(app.runner.changes('sc').map(c => c.label.en), ['2 levels']);
+  });
+  test('refusing moves nothing; « Validate » restores in one undo step, which Ctrl+Z takes back with the review', async () => {
+    const app = fakeApp();
+    await app.call({ id: 'b1', levels: 2 });
+    await app.call({ id: 'b1', levels: 4 });
+    const [c1] = app.runner.changes('sc');
+    const seen = JSON.stringify(app.objects);
+    app.runner.mark('sc', c1.id, true);
+    assert.equal(JSON.stringify(app.objects), seen, 'nothing moves before « Validate »');
+    assert.deepEqual(app.runner.counts('sc'), { kept: 0, refused: 2, downloads: 0 });
+    // A third change removes the square, refused too: it comes back.
+    await app.call({ id: 'b1', levels: 4, remove: 'z1' });
+    app.runner.markAll('sc', true);
+    // Edited by hand since: refusing wins.
+    app.handEdit(o => { o[1].levels = 7; });
+    const r = await app.runner.validate('sc');
+    assert.equal(r.restored, 2, 'the building and the square');
+    assert.equal(app.objects[1].levels, 3, 'as before the AI');
+    assert.deepEqual(app.objects.map(o => o.id).sort(), ['P', 'b1', 'z1'], 'the square removed by a refused change is back');
+    assert.equal(app.stack.length, 5, 'one undo step for the validation');
+    assert.deepEqual(app.runner.changes('sc'), []);
+    app.undo();
+    assert.equal(app.objects[1].levels, 7, 'Ctrl+Z: the state before the validation');
+    assert.deepEqual(app.runner.changes('sc').map(c => c.refused), [true, true, true], 'and the review with its marks');
+  });
+  test('the downloads: noted, put to use by a change, deleted at « Validate » once nothing uses them', async () => {
+    const app = fakeApp();
+    app.runner.noteDownload('sc', tex);
+    app.runner.noteDownload('sc', { kind: 'model', id: 'sketchfab:bench' });
+    await app.call({ id: 'b1', levels: 2, texture: tex.id });
+    const [c] = app.runner.changes('sc');
+    assert.deepEqual(c.downloads, [tex], 'the texture this change put to use, not the bench');
+    await app.call({ id: 'b1', levels: 3, texture: tex.id });
+    assert.deepEqual(app.runner.changes('sc')[1].downloads, [], 'the square already had it: not put to use by this one');
+    assert.equal(app.runner.counts('sc').downloads, 1, 'the bench, used nowhere');
+    app.runner.markAll('sc', true);
+    assert.equal(app.runner.counts('sc').downloads, 2);
+    const r = await app.runner.validate('sc');
+    assert.deepEqual(r.deleted.map(d => d.id).sort(), ['polyhaven:slab', 'sketchfab:bench']);
+    assert.deepEqual(app.removed.length, 2);
+    assert.equal(app.objects[2].texture, 'pave');
+  });
+  test('an editor holding the Scene: the call is refused before anything, with what to tell the user', async () => {
+    const app = fakeApp();
+    app.busy = 'The user is editing a building in Storyboarder\'s building editor: ask them to close it, then call again.';
+    const r = await app.call({ id: 'b1', levels: 2 });
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /building editor/);
+    assert.equal(app.opened, 0);
+    assert.deepEqual(app.stack, []);
+  });
+  test('another Project opened: the review is empty', async () => {
+    const app = fakeApp();
+    await app.call({ id: 'b1', levels: 2 });
+    app.stack = ['another Project\'s step'];   // the same depth, another stack
+    assert.deepEqual(app.runner.changes('sc'), []);
+  });
+  test('calls run one after the other: the second starts from the first one\'s result', async () => {
+    const app = fakeApp();
+    await Promise.all([app.call({ id: 'b1', levels: 2 }), app.call({ id: 'b1', levels: 5 })]);
+    const [c1, c2] = app.runner.changes('sc');
+    assert.equal(c2.images.before.saw[1].levels, 2);
+    assert.deepEqual([c1.label.en, c2.label.en], ['2 levels', '5 levels']);
+  });
+  test('a change without its label in both languages is a mistake of the tool, said before anything', () => {
+    const app = fakeApp();
+    assert.throws(() => app.runner.change(app.scene, { label: { en: 'x' } }, () => {}), /label/);
+    assert.deepEqual(app.stack, []);
   });
 });
 

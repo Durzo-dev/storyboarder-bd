@@ -64,6 +64,9 @@ const EN_ATTENTE = {
   // `demanderIA`, the gate every action that needs an AI goes through, written before its first caller:
   // the facades read by the AI. Deadline: #474d.
   demanderIA: '#474d',
+  // #505a — `aiReview`, the review of the AI's changes (marks, counts, « Validate », its listener), written with
+  // the journal and the wrapper of the writing tools, before the review window that calls it. Deadline: #505g.
+  aiReview: '#505g',
   // #414a — L'ÉCLAIRAGE : LA DÉCISION EST ARRIVÉE AVANT SON APPLICATION, comme le magasin d'images
   // de #403a en son temps. Ces exports ne sont pas morts, ils sont EN AVANCE, et chaque échéance
   // est un NUMÉRO DE TÂCHE : c'est la leçon que #403 a laissée ici même, « à brancher plus tard »
@@ -417,7 +420,8 @@ describe('Aucun export de src/ ne reste sans appelant', () => {
     // Raised to 1 on 12 Nov. 2026 (asked by Durzo): `demanderIA`, ahead of #474d, its first caller.
     // Raised to 3 on 13 Nov. 2026 (decided by Durzo): the aerial photo's plan and credit, ahead of #477f; back to 1
     // the same day, #477f calling both.
-    assert.equal(Object.keys(EN_ATTENTE).length, 1,
+    // Raised to 2 on 13 Dec. 2026: `aiReview`, the AI changes' review, ahead of #505g, its window.
+    assert.equal(Object.keys(EN_ATTENTE).length, 2,
       'une décision de plus a été REPORTÉE au lieu d\'être prise');
   });
 });

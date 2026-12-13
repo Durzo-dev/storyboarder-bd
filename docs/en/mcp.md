@@ -18,8 +18,10 @@ Scenes, import a real place, and see a Scene as an image.
 | `src/mcp-tools.js` | The tools: what the AI reads (name, description, schema) and what they do, through injected gestures. |
 | `src/mcp-link.js` | The window's side: receives the messages, binds the tools to the application, the AI tab of Settings. |
 | `src/mcp-status.js` | PURE. What the AI tab says: the connection, and each client's state. |
+| `src/ai-changes.js` | PURE. The journal of the AI's changes to a Scene (marks, cascade, what « Validate » does, kept true to undo) and the wrapper every writing tool goes through (`makeAiChangeRunner`). |
 | `electron/mcp-clients.js` | Gemini CLI's settings file: Storyboarder's entry added, the rest kept. |
-| `tests/mcp.test.mjs` | Schema, protocol, the tools on a real Scene, the endpoint, the bridge. |
+| `tests/mcp.test.mjs` | Schema, protocol, the tools on a real Scene, the framing of a change's images, the wrapper of the writing tools (a stand-in application), the endpoint, the bridge. |
+| `tests/ai-changes.test.mjs` | The journal: the cascade both ways, what is restored and deleted, undo. |
 
 ## Turning it on
 
@@ -116,12 +118,73 @@ detail, country }`.
 Every tool's arguments are checked before `run`; a mistake, an unknown id or a failed import comes back
 as the tool's result with `isError: true` and a sentence the AI can act on, never as a crash.
 
+## A change by the AI
+
+A tool that writes applies its change at once (the AI sees its result) and the user reviews the AI's changes
+afterwards, refusing any of them. Every writing tool goes through `deps.change(scene, meta, apply)`
+(`makeAiChangeRunner`, `src/ai-changes.js`, bound to the application in `mcp-link.js`):
+
+- `meta`: `label` (`{ en, fr }`, the review's line), `group` (the name it shows under; by default the name of
+  the one object touched, else the Scene's), `ids` (the objects the call is about to change) and `area`
+  (`{ minX, maxX, minZ, maxZ }`, metres, where it will create something): both only frame the images.
+- `apply(objects)`: mutates the Scene's live objects array IN PLACE (push, splice, an object's fields),
+  synchronously when it can, and returns the tool's result, which `change` returns. It refuses with a
+  `ToolError`. It does not say what it touched: the wrapper finds it.
+
+The order, one call after the other (concurrent calls wait their turn): refused at once if an editor holds the
+Scene (terrain editor, building editor: `busy`, the sentence tells the AI what to ask the user); the Scene
+opened and built; the image BEFORE; each object serialised; `snapshot()` (ONE undo step per call);
+`apply`; each object compared with its copy: changed, created (no copy) or removed (no longer there), the
+Scene's Panel apart (camera, credits: not journaled); nothing changed: the step is dropped
+(`undoLastNoOpSnapshot`) and nothing journaled; else `renderAll()` (page and 3D set: their caches are keyed
+on the objects' content), the image AFTER, the change recorded. If `apply` throws, every object is put back
+(those untouched keep their identity), the step dropped, the Scene drawn again, nothing journaled, and the
+`ToolError` reaches the AI as `isError`.
+
+The images (`boardImage` with a size: 360 × 220 JPEG cut out of the middle of the board's canvas, from a view
+set on the Panel for that image only, as `scene_preview` does) are framed by `framingView` (PURE,
+`mcp-tools.js`) on `boundsOfObjects` of the objects in `ids` and the `area`: one building from
+three-quarters (facing north-east, 30° down) at the distance from which the cylinder around it (the circle around its foot, ground to top) is whole in the image; anything else
+from straight above, north up, over their bounds. Both images use the same view. They stay in memory, in
+the journal, and are never sent to the AI. Without `ids` nor `area`, the Scene's own camera.
+
+### The journal
+
+One per Scene (`createAiChanges`), for the session only: a Project opened (the undo stack replaced) empties
+them. A change: `id`, `label`, `group`, `objects` (`{ [id]: { before, after } }`, deep copies; `null` before:
+created, `null` after: removed), `downloads` (`{ kind: 'texture' | 'model', id }` it put to use: used after,
+not before), `images`, `depth`, `refused`. Invalid data is refused before anything is written.
+
+- **Marks.** Refusing is a mark: nothing moves in the Scene. Refusing a change refuses every LATER change
+  sharing an object with it, transitively (they were made on top of it); keeping it again keeps every EARLIER
+  change sharing an object with it, transitively. So a kept change never stands on a refused one.
+  `markAll`: all refused, or all kept.
+- **« Validate ».** For each object a refused change touched, the state BEFORE its EARLIEST refused change is
+  put back (`null`: removed; an object a refused change removed comes back, at the end of the list). An
+  object edited by hand since is restored all the same: that is what refusing means. The restoring is ONE undo
+  step: Ctrl+Z gives the Scene back as it was before « Validate », and the review with its marks. Then the
+  downloads (every texture or model noted for the Scene, `noteDownload` or a change's) that no object will use
+  once restored (`uses(state, download)`), and that `keep(download, objectIds)` lets go (owned before the AI,
+  or used in the Project outside the journal's objects), are removed (`remove`). These three come from
+  `AI_DOWNLOADS` in `mcp-link.js`: until the stores' tools fill them in, nothing is deleted. The review's count
+  (`counts`: kept, refused, downloads to delete) uses the same plan, so it says what « Validate » will do.
+- **True to undo.** Ctrl+Z after an AI call undoes the whole call. Each change remembers the undo stack's depth
+  after its step, counted from the session's start (`undoDepth` in `events.js`: a step shifted out by
+  `MAX_UNDO` still counts, so a depth is never reused). `undo()` then calls `reconcileAiChanges()`: every
+  change deeper than the stack now is leaves the journal; a validation that pushed a step and is undone
+  brings its changes back. The journal never lists a change that is no longer in the Scene.
+
+For the review (`aiReview`, `mcp-link.js`, on the Scene being edited unless an id is given): `changes()` in
+call order, `counts()`, `mark(changeId, refused)` and `markAll(refused)` (they return the ids whose mark
+changed: more than one means the cascade went on), `validate()`, `onChange(fn)` (a change recorded, a mark,
+a validation, an undo).
+
 ## Extending
 
 Add a tool in `makeTools` (`src/mcp-tools.js`): a name in snake_case, a description that says what it
 returns and when to use it, a closed `inputSchema` (`additionalProperties: false`), and a `run` that
 throws `ToolError` for what the AI must correct. Anything that needs the window goes through `deps`, given
-by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`.
+by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`. A tool that writes goes through `deps.change` (above), never around it.
 
 ## Pitfalls
 
@@ -129,3 +192,13 @@ by `mcp-link.js`. Test it in `tests/mcp.test.mjs` with stand-in `deps`.
 - The extension embeds the absolute path of `mcp.json`: it is made on the computer that uses it, never
   shipped as a file.
 - The extension is not signed: Claude Desktop says so in its installation window.
+- `snapshot()` serialises the whole Project at every writing call, and the wrapper serialises the Scene's
+  objects twice more (before and after): on a large realistic Scene this is the cost of a call.
+- `apply` mutates the array it is given: replacing `page.objects` would escape the comparison and the
+  rollback. It should not wait (no `await` between its first change and its return): the user may act meanwhile.
+- The undo stack keeps its identity (a model or image renamed rewrites it in place): only opening a Project
+  replaces it, and that is how the journals know the Project changed.
+- A download deleted at « Validate » is not brought back by Ctrl+Z: the objects then restored point to a
+  texture or a model no longer there.
+- The Panel is not journaled: a change of the Scene's credits or camera stays when the change that made it is
+  refused.

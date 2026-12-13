@@ -18,8 +18,10 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/mcp-tools.js` | Les outils : ce que l'IA lit (nom, description, schéma) et ce qu'ils font, par des gestes injectés. |
 | `src/mcp-link.js` | Le côté fenêtre : reçoit les messages, relie les outils à l'application, l'onglet IA de la Configuration. |
 | `src/mcp-status.js` | PUR. Ce que dit l'onglet IA : la connexion, et l'état de chaque client. |
+| `src/ai-changes.js` | PUR. Le journal des changements de l'IA dans une Scène (marques, cascade, ce que fait « Valider », fidèle à l'annulation) et l'enveloppe par laquelle passe tout outil qui écrit (`makeAiChangeRunner`). |
 | `electron/mcp-clients.js` | Le fichier de réglages de Gemini CLI : l'entrée de Storyboarder ajoutée, le reste gardé. |
-| `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le point d'accès, le pont. |
+| `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le cadrage des images d'un changement, l'enveloppe des outils qui écrivent (une application de remplacement), le point d'accès, le pont. |
+| `tests/ai-changes.test.mjs` | Le journal : la cascade dans les deux sens, ce qui est remis et supprimé, l'annulation. |
 
 ## L'activer
 
@@ -125,12 +127,77 @@ Les arguments de chaque outil sont vérifiés avant `run` ; une erreur, un id in
 revient comme résultat de l'outil avec `isError: true` et une phrase sur laquelle l'IA peut agir, jamais
 comme un plantage.
 
+## Un changement fait par l'IA
+
+Un outil qui écrit applique son changement tout de suite (l'IA voit son résultat), et l'utilisateur revoit
+ensuite les changements de l'IA, chacun refusable. Tout outil qui écrit passe par `deps.change(scene, meta, apply)`
+(`makeAiChangeRunner`, `src/ai-changes.js`, relié à l'application dans `mcp-link.js`) :
+
+- `meta` : `label` (`{ en, fr }`, la ligne de la revue), `group` (le nom sous lequel elle se range ; par défaut
+  le nom du seul objet touché, sinon celui de la Scène), `ids` (les objets que l'appel va changer) et `area`
+  (`{ minX, maxX, minZ, maxZ }`, en mètres, où il va créer quelque chose) : ces deux-là ne servent qu'à cadrer
+  les images.
+- `apply(objects)` : modifie SUR PLACE le tableau vivant des objets de la Scène (push, splice, les champs d'un
+  objet), de façon synchrone s'il le peut, et rend le résultat de l'outil, que `change` rend. Il refuse par
+  une `ToolError`. Il ne dit pas ce qu'il a touché : l'enveloppe le trouve.
+
+L'ordre, un appel après l'autre (des appels simultanés attendent leur tour) : refusé d'emblée si un éditeur
+tient la Scène (éditeur de terrain, éditeur de bâtiment : `busy`, la phrase dit à l'IA quoi demander à
+l'utilisateur) ; la Scène ouverte et construite ; l'image AVANT ; chaque objet sérialisé ; `snapshot()` (UNE
+étape d'annulation par appel) ; `apply` ; chaque objet comparé à sa copie : changé, créé (pas de copie) ou
+retiré (plus là), la Case de la Scène à part (caméra, crédits : pas dans le journal) ; rien de changé : l'étape
+est retirée (`undoLastNoOpSnapshot`) et rien n'est noté ; sinon `renderAll()` (la page et le décor 3D : leurs
+caches se fondent sur le contenu des objets), l'image APRÈS, le changement noté. Si `apply` lève, chaque objet
+est remis (ceux qu'il n'a pas touchés gardent leur identité), l'étape retirée, la Scène redessinée, rien n'est
+noté, et la `ToolError` arrive à l'IA en `isError`.
+
+Les images (`boardImage` avec une taille : JPEG de 360 × 220 découpé au milieu du canevas du plan de travail,
+depuis une vue mise sur la Case pour cette image seulement, comme le fait `scene_preview`) sont cadrées par
+`framingView` (PUR, `mcp-tools.js`) sur `boundsOfObjects` des objets de `ids` et sur `area` : un bâtiment de
+trois quarts (regard vers le nord-est, 30° vers le bas) à la distance d'où le cylindre qui l'entoure (le cercle autour de son pied, du sol au faîte) tient en entier dans l'image ; tout
+le reste de dessus, nord en haut, sur leur emprise. Les deux images ont la même vue. Elles restent en mémoire,
+dans le journal, et ne partent jamais à l'IA. Sans `ids` ni `area` : la caméra de la Scène.
+
+### Le journal
+
+Un par Scène (`createAiChanges`), pour la session seulement : un Projet ouvert (la pile d'annulation
+remplacée) les vide. Un changement : `id`, `label`, `group`, `objects` (`{ [id]: { before, after } }`, copies
+profondes ; `null` avant : créé, `null` après : retiré), `downloads` (les `{ kind: 'texture' | 'model', id }`
+qu'il a mis en usage : utilisés après, pas avant), `images`, `depth`, `refused`. Une donnée invalide est refusée
+avant toute écriture.
+
+- **Les marques.** Refuser est une marque : rien ne bouge dans la Scène. Refuser un changement refuse tous les
+  changements SUIVANTS qui partagent un objet avec lui, de proche en proche (ils ont été faits par-dessus) ; le
+  garder de nouveau garde tous les changements PRÉCÉDENTS qui partagent un objet avec lui, de proche en proche.
+  Un changement gardé ne repose donc jamais sur un refusé. `markAll` : tout refusé, ou tout gardé.
+- **« Valider ».** Pour chaque objet qu'un changement refusé a touché, l'état d'AVANT son PREMIER changement
+  refusé est remis (`null` : retiré ; un objet qu'un changement refusé a retiré revient, en fin de liste). Un
+  objet retouché à la main depuis est remis quand même : c'est ce que veut dire refuser. La remise est UNE
+  étape d'annulation : Ctrl+Z rend la Scène telle qu'avant « Valider », et la revue avec ses marques. Puis les
+  téléchargements (chaque texture ou modèle noté pour la Scène, par `noteDownload` ou par un changement) dont
+  aucun objet ne se servira une fois remis (`uses(state, download)`), et que `keep(download, objectIds)` laisse
+  partir (possédé avant l'IA, ou utilisé dans le Projet hors des objets du journal), sont supprimés (`remove`).
+  Ces trois-là viennent de `AI_DOWNLOADS` dans `mcp-link.js` : tant que les outils des stores ne les
+  remplissent pas, rien n'est supprimé. Le compte de la revue (`counts` : gardés, refusés, téléchargements à
+  supprimer) suit le même plan, et dit donc ce que fera « Valider ».
+- **Fidèle à l'annulation.** Ctrl+Z après un appel de l'IA défait l'appel entier. Chaque changement retient la
+  profondeur de la pile d'annulation après son étape, comptée depuis le début de la session (`undoDepth` dans
+  `events.js` : une étape sortie par `MAX_UNDO` compte encore, une profondeur ne resert donc jamais).
+  `undo()` appelle alors `reconcileAiChanges()` : tout changement plus profond que la pile ne l'est quitte le
+  journal ; une validation qui avait ajouté une étape et qu'on défait ramène ses changements. Le journal ne
+  liste jamais un changement qui n'est plus dans la Scène.
+
+Pour la revue (`aiReview`, `mcp-link.js`, sur la Scène en cours d'édition sauf id donné) : `changes()` dans
+l'ordre des appels, `counts()`, `mark(changeId, refused)` et `markAll(refused)` (ils rendent les ids dont la
+marque a changé : plus d'un veut dire que la cascade a suivi), `validate()`, `onChange(fn)` (un changement
+noté, une marque, une validation, une annulation).
+
 ## Étendre
 
 Ajouter un outil dans `makeTools` (`src/mcp-tools.js`) : un nom en snake_case, une description qui dit ce
 qu'il rend et quand s'en servir, un `inputSchema` fermé (`additionalProperties: false`), et un `run` qui
 lève `ToolError` pour ce que l'IA doit corriger. Ce qui a besoin de la fenêtre passe par `deps`, fourni
-par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de remplacement.
+par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de remplacement. Un outil qui écrit passe par `deps.change` (plus haut), jamais à côté.
 
 ## Pièges
 
@@ -138,3 +205,14 @@ par `mcp-link.js`. Le tester dans `tests/mcp.test.mjs` avec des `deps` de rempla
 - L'extension contient le chemin absolu de `mcp.json` : elle est faite sur l'ordinateur qui s'en sert,
   jamais distribuée comme fichier.
 - L'extension n'est pas signée : Claude Desktop le dit dans sa fenêtre d'installation.
+- `snapshot()` sérialise tout le Projet à chaque appel qui écrit, et l'enveloppe sérialise encore deux fois les
+  objets de la Scène (avant et après) : sur une grande Scène réaliste, c'est le coût d'un appel.
+- `apply` modifie le tableau qu'on lui donne : remplacer `page.objects` échapperait à la comparaison et à la
+  remise. Il ne doit pas attendre (pas d'`await` entre son premier changement et son retour) : l'utilisateur
+  peut agir entre-temps.
+- La pile d'annulation garde son identité (un modèle ou une image renommé la réécrit sur place) : seule
+  l'ouverture d'un Projet la remplace, et c'est ainsi que les journaux savent que le Projet a changé.
+- Un téléchargement supprimé à « Valider » ne revient pas par Ctrl+Z : les objets alors remis renvoient à une
+  texture ou un modèle qui n'est plus là.
+- La Case n'est pas dans le journal : un changement des crédits ou de la caméra de la Scène reste quand le
+  changement qui l'a fait est refusé.

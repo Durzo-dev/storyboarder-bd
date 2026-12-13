@@ -117,12 +117,87 @@ export function cameraOfView(view){
 }
 
 /**
+ * Where some Scene objects stand, metres from the Scene's centre (x east, z south): { minX, maxX, minZ, maxZ,
+ * maxY, building } (`building`: they are one building), or null when none has a place on the ground (the
+ * Panel). A building or an object counts by the circle around its foot that holds it whatever its turn.
+ */
+export function boundsOfObjects(states){
+  const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, maxY: 0 };
+  const add = (x, z, r = 0, y = 0) => {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    b.minX = Math.min(b.minX, x - r); b.maxX = Math.max(b.maxX, x + r);
+    b.minZ = Math.min(b.minZ, z - r); b.maxZ = Math.max(b.maxZ, z + r);
+    b.maxY = Math.max(b.maxY, y);
+  };
+  const placed = (states || []).filter(Boolean);
+  for (const o of placed) {
+    if (estUnBatimentPlace(o)) {
+      const s = encombrementDuBatiment(o.batiment);
+      add(o.wxFloor, o.wzFloor, Math.hypot(s.largeur, s.profondeur) / 2, s.hauteur);
+    } else if (o.type === 'tracé' && o.world) {
+      const w = o.world, up = Number(o.wallHeight) || 0;
+      if (Array.isArray(w.pts)) w.pts.forEach(p => add(p.x, p.z, (Number(w.width) || 0) / 2, up));
+      else if (Array.isArray(w.corners)) w.corners.forEach(p => add(p.x, p.z, 0, up));
+      else add(w.cx, w.cz, Math.hypot(w.w || 0, w.h || 0) / 2, up);
+    } else if (o.type === 'objet3d' || o.type === 'perso') {
+      const h = Number(o.realHeightFloor) || 1;
+      add(o.wxFloor, o.wzFloor, Math.max(0.5, h / 2), h);
+    }
+  }
+  if (!(b.minX <= b.maxX)) return null;
+  return { ...b, building: placed.length === 1 && estUnBatimentPlace(placed[0]) };
+}
+
+/** How a change's images look at what it touched: a building from three-quarters, the rest from above. */
+export const FRAMING = Object.freeze({ facing: 45, pitch: 30, margin: 1.1, closest: 8 });
+
+/**
+ * The view (for cameraOfView) that shows `bounds` (boundsOfObjects) whole in an image of `imageAspect`
+ * (width / height) cut out of the middle of the Scene's drawing, whose camera has the vertical field `fovY`
+ * (degrees) and the aspect `pageAspect`. One building: from three-quarters (FRAMING.facing, .pitch), all of
+ * it inside; anything else (ground, paths, several objects): from straight above, north up, over their
+ * bounds. Null bounds: null (the Scene's own camera).
+ */
+export function framingView(bounds, { fovY, pageAspect, imageAspect }){
+  if (!bounds) return null;
+  const tv = Math.tan((fovY * Math.PI / 180) / 2), th = tv * pageAspect;
+  // The image keeps the middle of the drawing: its sides, or its top and bottom, are cut.
+  const [tanH, tanV] = pageAspect > imageAspect ? [tv * imageAspect, tv] : [th, th / imageAspect];
+  const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2;
+  const halfX = (bounds.maxX - bounds.minX) / 2, halfZ = (bounds.maxZ - bounds.minZ) / 2;
+  const [lo, hi] = VIEW_LIMITS.distance;
+  const within = (d) => round(Math.min(hi, Math.max(lo, FRAMING.closest, d)), 2);
+  if (bounds.building) {
+    // The cylinder around the building (the circle around its foot, from ground to top), seen tilted: the
+    // distance from which every point of its two rims falls inside the image (a point nearer the camera than
+    // the middle needs more distance than its offset alone says).
+    const r = Math.max(halfX, halfZ), half = bounds.maxY / 2, p = FRAMING.pitch * Math.PI / 180;
+    let fit = 0;
+    for (let a = 0; a < 360; a += 5) for (const y of [-half, half]) {
+      const side = r * Math.cos(a * Math.PI / 180), along = r * Math.sin(a * Math.PI / 180);   // along: toward the camera
+      const near = along * Math.cos(p) + y * Math.sin(p), up = y * Math.cos(p) - along * Math.sin(p);
+      fit = Math.max(fit, Math.abs(side) / tanH + near, Math.abs(up) / tanV + near);
+    }
+    const d = fit * FRAMING.margin;
+    return { look_at_x: round(cx, 2), look_at_z: round(cz, 2), look_at_height: round(bounds.maxY / 2, 2),
+      distance: within(d), facing: FRAMING.facing, pitch: FRAMING.pitch };
+  }
+  // From above: the ground's bounds fit, the camera lifted by what stands on them.
+  const d = Math.max(halfX / tanH, halfZ / tanV) * FRAMING.margin + bounds.maxY;
+  return { look_at_x: round(cx, 2), look_at_z: round(cz, 2), look_at_height: 0, distance: within(d), facing: 0, pitch: 90 };
+}
+
+/**
  * The tools, bound to the application's gestures. `deps`:
  *   - scenes(): the Project's Scenes;
  *   - importPlace({ query, lat, lon, sideM, detail }): imports a real place as a new Scene, shown to the user
  *     as the « New scene » window would; resolves to { scene } or { error } (a sentence);
  *   - preview(scene, camera): opens the Scene, waits for it to be built and drawn, resolves to { data, mimeType }
- *     (an image of the Scene's view, base64); `camera` (cameraOfView), when given, the view for this image only.
+ *     (an image of the Scene's view, base64); `camera` (cameraOfView), when given, the view for this image only;
+ *   - change(scene, meta, apply): EVERY TOOL THAT WRITES goes through it (ai-changes.js, makeAiChangeRunner):
+ *     one undo step and one journaled change per call; `apply(objects)` mutates the Scene's objects array in
+ *     place and returns the tool's result, a ToolError it throws leaves nothing changed;
+ *   - noteDownload(scene, { kind, id }): a texture or a model downloaded for this Scene.
  */
 export function makeTools(deps){
   return [

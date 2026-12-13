@@ -406,7 +406,8 @@ describe('Section Images : le câblage', () => {
     const corps = corpsDuRenommage();
     //   pile d'annulation → Ctrl+Z ressusciterait l'ancien nom, donc des Cases « introuvable » ;
     //   cache             → l'image resterait affichée sous son ancien nom jusqu'au prochain Projet.
-    assert.match(corps, /S\.undoStack = repointerPileImages3D/);
+    // Rewritten IN PLACE: the stack keeps its identity (the AI's review reads a new stack as another Project).
+    assert.match(corps, /S\.undoStack\.splice\(0, S\.undoStack\.length, \.\.\.repointerPileImages3D/);
     assert.match(corps, /clearImageCache\(\)/);
     // Et surtout PAS de snapshot() : annuler restaurerait l'ancien nom alors que le disque porte le
     // nouveau, ce qui casserait les Cases pour une opération qui a réussi.

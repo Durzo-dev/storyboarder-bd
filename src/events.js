@@ -49,7 +49,7 @@ import { initialiserMiseAJour, rafraichirTextesMaj, fermerModaleMaj } from './up
 import { verifierRessources, rafraichirApresChangementDeDossier, simulationRessources } from './missing-resources.js';
 import { cablerStore, rafraichirTextesStore, fermerStore, rafraichirBibliothequeLocale, basculerStore, ouvrirStore, nomsAffichesModeles } from './store-ui.js';
 import { cablerLieuReel } from './real-place-ui.js';
-import { cablerConnexionIA } from './mcp-link.js';
+import { cablerConnexionIA, reconcileAiChanges } from './mcp-link.js';
 import { cablerMonuments } from './monuments-ui.js';
 import { layRealPlace, placeOnGround } from './real-place-lay.js';
 import { groupMembers, groupOrigins, movedGroup, turnedGroup, dissolveGroup } from './object-group.js';
@@ -543,12 +543,16 @@ function assignNextPanelNumber(page, panelObj){
 // ════════════════════════════════════════════════════════════
 // UNDO / HISTORY
 // ════════════════════════════════════════════════════════════
+// The steps shifted out of the undo stack (MAX_UNDO): with its length, the stack's depth counted from the
+// session's start, which never goes back to a value an older step had (the AI's changes remember it, ai-changes.js).
+let undoShifted = 0;
+const undoDepth = () => undoShifted + S.undoStack.length;
 function snapshot(){
   // #462 : pendant l'Éditeur de terrain, rien n'est encore sur la Scène (« Valider ») : une fenêtre de
   // réglage qui modifie une Zone ou un Tracé note l'état dans l'historique de l'ÉDITEUR, pas ici.
   if (editeurDeTerrainOuvert()) { noterModificationDuTerrain(); return; }
   S.undoStack.push(JSON.stringify({ tomes: S.tomes, formats: S.formats, currentTomeIndex: S.currentTomeIndex, currentPageIndex: S.currentPageIndex, scenes: S.scenes, editingSceneId: S.editingSceneId }));
-  if (S.undoStack.length > MAX_UNDO) S.undoStack.shift();
+  if (S.undoStack.length > MAX_UNDO) { S.undoStack.shift(); undoShifted++; }
   const btn = document.getElementById('undoBtn');
   if (btn) btn.disabled = false;
   // Called right BEFORE every Project modification (cf. all its call sites): marks the Project as
@@ -567,6 +571,8 @@ function undo(){
   const btn = document.getElementById('undoBtn');
   if (btn) btn.disabled = S.undoStack.length === 0;
   S.projectDirty = true;
+  // The AI's changes undone leave its review (mcp-link.js).
+  reconcileAiChanges();
 }
 
 // ---------- DROPDOWNS ----------
@@ -680,6 +686,7 @@ function undoLastNoOpSnapshot(){
   S.undoStack.pop();
   const btn = document.getElementById('undoBtn');
   if (btn) btn.disabled = S.undoStack.length === 0;
+  reconcileAiChanges();
 }
 
 // ════════════════════════════════════════════════════════════
@@ -4607,7 +4614,7 @@ async function _renommerModele(ancien, nomVoulu){
   // de remplacement, pour une opération qui a réussi. La pile existante est réécrite pour la même
   // raison : elle cite l'ancien nom dans TOUS ses états.
   repointerModele3D({ tomes: S.tomes, scenes: S.scenes }, ancien, r.name);
-  S.undoStack = repointerPileAnnulation3D(S.undoStack, ancien, r.name);
+  S.undoStack.splice(0, S.undoStack.length, ...repointerPileAnnulation3D(S.undoStack, ancien, r.name));
   S.projectDirty = true;
   // Les AUTRES Projets, eux, citent encore l'ancien nom. On ne peut pas les corriger d'ici, mais on
   // note ce qu'on a fait : à leur prochaine ouverture, la réparation leur sera proposée.
@@ -4716,7 +4723,7 @@ async function _renommerImage(ancien, nomVoulu){
   // « Image introuvable » pour une opération qui a réussi. La pile existante est réécrite pour la
   // même raison : elle cite l'ancien nom dans TOUS ses états.
   repointerImage3D({ tomes: S.tomes }, ancien, r.name);
-  S.undoStack = repointerPileImages3D(S.undoStack, ancien, r.name);
+  S.undoStack.splice(0, S.undoStack.length, ...repointerPileImages3D(S.undoStack, ancien, r.name));
   S.projectDirty = true;
   // Le cache garde l'image décodée sous l'ANCIEN nom : le vider force sa relecture sous le nouveau.
   clearImageCache();
@@ -9302,6 +9309,13 @@ cablerConnexionIA({
   ouvrirConfiguration: (onglet, { sansOuvrir = false } = {}) => { ongletConfig = onglet; if (!sansOuvrir) openSettingsModal(); },
   fermerConfiguration: () => closeSettingsModal(),
   ongletConfiguration: () => ongletConfig,
+  // The AI's writing tools (ai-changes.js): one undo step per call, the Scene drawn again after it.
+  snapshot: () => snapshot(), dropSnapshot: () => undoLastNoOpSnapshot(), undoDepth, render: () => renderAll(),
+  busy: () => (editeurDeTerrainOuvert()
+    ? 'The user is editing this Scene\'s ground in Storyboarder\'s terrain editor: ask them to validate or quit it, then call again.'
+    : editeurDeBatimentOuvert()
+      ? 'The user is editing a building in Storyboarder\'s building editor: ask them to close it, then call again.'
+      : null),
 });
 cablerLieuReel({
   creerSceneManuelle: () => {
