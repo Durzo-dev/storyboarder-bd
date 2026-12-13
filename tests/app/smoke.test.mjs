@@ -73,7 +73,7 @@ test('WebGL 2 is available to the page', async () => {
 
 test('the AI connection lists its tools and draws a Scene', async () => {
   const { tools } = await driven.mcp(null);
-  assert.deepEqual(tools.map(t => t.name).sort(), ['create_scene_from_place', 'list_scenes', 'read_building', 'read_scene', 'scene_preview', 'set_building', 'set_openings']);
+  assert.deepEqual(tools.map(t => t.name).sort(), ['add_object', 'create_scene_from_place', 'edit_objects', 'list_scenes', 'read_building', 'read_scene', 'scene_preview', 'set_building', 'set_ground', 'set_openings']);
   const r = await driven.mcp('scene_preview', { scene_id: 'sc4' });
   const img = r.content.find(p => p.type === 'image');
   assert.equal(img.mimeType, 'image/jpeg');

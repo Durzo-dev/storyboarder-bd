@@ -44,8 +44,8 @@ describe('MCP, the tools that correct a building, on a real Scene', () => {
   const state = () => JSON.stringify(objects);
 
   test('both tools are listed after scene_preview, with closed schemas and descriptions that name their handles', () => {
-    assert.deepEqual(tools.slice(-2).map(t => t.name), ['set_building', 'set_openings']);
-    for (const t of tools.slice(-2)) {
+    assert.deepEqual(tools.slice(-5, -3).map(t => t.name), ['set_building', 'set_openings']);
+    for (const t of tools.slice(-5, -3)) {
       assert.equal(t.inputSchema.additionalProperties, false);
       assert.match(t.description, /read_building/);
       assert.ok(t.description.length > 600, `${t.name} says enough for a first call`);
@@ -60,8 +60,8 @@ describe('MCP, the tools that correct a building, on a real Scene', () => {
     assert.ok(!r.isError, r.content[0].text);
     const meta = calls[calls.length - 1];
     const move = before === 2 ? '2 levels' : `${before} ${before === 1 ? 'level' : 'levels'} → 2 levels`;
-    assert.equal(meta.label.en, `${move} (4.3 and 5 m); Dressed stone facade, slate hipped roof, slope 45°, tint #59606b`);
-    assert.match(meta.label.fr, /^\d niveaux?( → 2 niveaux)? \(4,3 et 5 m\); Façade en pierre de taille, toit à quatre pans en ardoise, pente 45°, teinte #59606b$/);
+    assert.equal(meta.label.en, `${move} (4.3 and 5 m); Dressed stone facade, slate hipped roof, slope 45°, grey tint`);
+    assert.match(meta.label.fr, /^\d niveaux?( → 2 niveaux)? \(4,3 et 5 m\); Façade en pierre de taille, toit à quatre pans en ardoise, pente 45°, teinte grise$/);
     assert.equal(meta.group, subject.name || subject.batiment.nom);
     assert.deepEqual(meta.ids, [subject.id]);
     const b = subject.batiment;
@@ -79,8 +79,8 @@ describe('MCP, the tools that correct a building, on a real Scene', () => {
     const r = (await call(tools, 'set_openings', { ...ids, facades: [f.id], levels: [0], windows: { spacing_m: 3.4, width_m: 1.3, height_m: 2.4, sill_m: 0.7 } })).result;
     assert.ok(!r.isError, r.content[0].text);
     const meta = calls[calls.length - 1];
-    assert.equal(meta.label.en, 'Windows 1.3 × 2.4 m every 3.4 m (level 0)');
-    assert.equal(meta.label.fr, 'Fenêtres 1,3 × 2,4 m tous les 3,4 m (niveau 0)');
+    assert.equal(meta.label.en, 'Windows 1.3 × 2.4 m, every 3.4 m, 1 facade (level 0)');
+    assert.equal(meta.label.fr, 'Fenêtres 1,3 × 2,4 m, tous les 3,4 m, 1 façade (niveau 0)');
     assert.match(r.content[0].text, /Level 0: \d+ windows? laid/);
     const read = (await call(tools, 'read_building', ids)).result.structuredContent;
     const facade = read.facades.find(x => x.id === f.id);
@@ -92,13 +92,13 @@ describe('MCP, the tools that correct a building, on a real Scene', () => {
     const f = facades[0];
     const r = (await call(tools, 'set_openings', { ...ids, facades: [f.id], door: { bay: 1, width_m: 1.2, height_m: 2.8, glazed: true, leaves: 2 } })).result;
     assert.ok(!r.isError, r.content[0].text);
-    assert.equal(calls[calls.length - 1].label.en, `Door 1.2 × 2.8 m on ${f.id}`);
-    assert.equal(calls[calls.length - 1].label.fr, `Porte 1,2 × 2,8 m sur ${f.id}`);
+    assert.equal(calls[calls.length - 1].label.en, 'Door 1.2 × 2.8 m');
+    assert.equal(calls[calls.length - 1].label.fr, 'Porte 1,2 × 2,8 m');
     const door = (await call(tools, 'read_building', ids)).result.structuredContent.facades.find(x => x.id === f.id).levels[0].doors.find(d => d.width_m === 1.2);
     assert.equal(door.bay, 1);
     const blind = (await call(tools, 'set_openings', { ...ids, facades: [f.id], blind: true })).result;
-    assert.equal(calls[calls.length - 1].label.en, `Facade ${f.id} made blind`);
-    assert.equal(calls[calls.length - 1].label.fr, `Façade ${f.id} aveuglée`);
+    assert.equal(calls[calls.length - 1].label.en, '1 facade made blind');
+    assert.equal(calls[calls.length - 1].label.fr, '1 façade aveuglée');
     assert.equal((await call(tools, 'read_building', ids)).result.structuredContent.facades.find(x => x.id === f.id).openings, 0);
     assert.match(blind.content[0].text, /Blind: level 0: \d+ openings? removed/);
   });
@@ -139,12 +139,12 @@ describe('MCP, the tools that correct a building, on a real Scene', () => {
 
   test('an unnamed building is grouped under a readable fallback; labels read well in both languages', () => {
     const request = { facade: { colour: '#e9dfc6' } };
-    assert.deepEqual(buildingLabel(request, { facade: { texture: null, colour: '#e9dfc6' } }), { en: 'Facade tinted #e9dfc6', fr: 'Façade teintée #e9dfc6' });
+    assert.deepEqual(buildingLabel(request, { facade: { texture: null, colour: '#e9dfc6' } }), { en: 'Pale beige facade', fr: 'Façade beige clair' });
     assert.deepEqual(buildingLabel({ facade: { material: 'pierre' }, roof: { covering: 'ardoise' } }, { facade: { texture: 'int:facade:pierre', colour: null } }),
       { en: 'Dressed stone facade, slate roof', fr: 'Façade en pierre de taille, toit en ardoise' });
     assert.deepEqual(buildingLabel({}, { levels: { before: { count: 3 }, after: { count: 3, levels: [{ height_m: 3 }, { height_m: 3 }, { height_m: 2.6 }] } } }),
       { en: '3 levels (3, 3 and 2.6 m)', fr: '3 niveaux (3, 3 et 2,6 m)' });
-    assert.equal(openingsLabel({ facades: ['dressed'], windows: { bays: 5, type: 'bay' } }).en, 'Bays 2.4 × 2.2 m 5 per facade');
+    assert.equal(openingsLabel({ facades: ['dressed'], windows: { bays: 5, type: 'bay' } }).en, 'Bays 2.4 × 2.2 m, 5 per facade');
     assert.equal(openingsLabel({ facades: ['dressed'], blind: true }).fr, 'Façades percées aveuglées');
   });
 });

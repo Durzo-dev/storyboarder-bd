@@ -7,6 +7,7 @@
  */
 
 import { ToolError, toolText } from './mcp-protocol.js';
+import { colourName } from './colour-name.js';
 import { estUnBatimentPlace, appliquerBatiment } from './batiment-element.js';
 import { correctBuilding, CorrectionError, CORRECTION_LIMITS, bundledTextures } from './building-corrections.js';
 import { TYPES_TOIT, BORDURES_TOIT } from './batiment-toits.js';
@@ -19,7 +20,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // ── The journal's label, in both languages ──────────────────────────────────────────────────────
 
 /** A number as the language writes it: 4.3 or 4,3. */
-const num = (v, lang) => { const s = `${round(v)}`; return lang === 'fr' ? s.replace('.', ',') : s; };
+export const num = (v, lang) => { const s = `${round(v)}`; return lang === 'fr' ? s.replace('.', ',') : s; };
 /** « 4.3 and 5 m »: a list of lengths, the unit once. */
 const metresList = (list, lang) => {
   const w = lang === 'fr' ? 'et' : 'and', xs = list.map(v => num(v, lang));
@@ -39,7 +40,7 @@ function materialName(id, lang){
 const facadePhrase = (account, lang) => {
   const f = account.facade, name = materialName(f.texture, lang);
   if (name) return lang === 'fr' ? `façade en ${name}` : `${name} facade`;
-  return f.colour ? (lang === 'fr' ? `façade teintée ${f.colour}` : `facade tinted ${f.colour}`) : (lang === 'fr' ? 'façade unie' : 'plain facade');
+  return f.colour ? (lang === 'fr' ? `façade ${colourName(f.colour, 'fr', { fem: true, n: 1 })}` : `${colourName(f.colour, 'en')} facade`) : (lang === 'fr' ? 'façade unie' : 'plain facade');
 };
 function roofPhrase(spec, lang){
   const cover = spec.covering === undefined ? null : materialName(spec.covering === 'none' ? null : roofId(spec.covering), lang);
@@ -48,7 +49,7 @@ function roofPhrase(spec, lang){
   if (spec.slope_deg !== undefined) extras.push(lang === 'fr' ? `pente ${spec.slope_deg}°` : `slope ${spec.slope_deg}°`);
   if (spec.overhang_m !== undefined) extras.push(lang === 'fr' ? `débord ${num(spec.overhang_m, lang)} m` : `overhang ${num(spec.overhang_m, lang)} m`);
   if (spec.edge !== undefined) extras.push(EDGE[lang][spec.edge]);
-  if (spec.colour !== undefined) extras.push(lang === 'fr' ? `teinte ${spec.colour}` : `tint ${spec.colour}`);
+  if (spec.colour !== undefined) extras.push(lang === 'fr' ? `teinte ${colourName(spec.colour, 'fr', { fem: true, n: 1 })}` : `${colourName(spec.colour, 'en')} tint`);
   const base = lang === 'fr'
     ? `toit${shape ? ` ${shape}` : ''}${cover ? ` en ${cover}` : ''}`
     : `${[cover, shape].filter(Boolean).join(' ')}${cover || shape ? ' ' : ''}roof`;
@@ -83,19 +84,21 @@ export function buildingLabel(request, account){
 export function openingsLabel(request){
   const { facades, levels, windows, door, blind } = request;
   const set = facades.length === 1 && (facades[0] === 'dressed' || facades[0] === 'all') ? facades[0] : null;
-  const where = set ? null : facades.length <= 4 ? facades.join(', ') : plural(facades.length, 'facade');
+  // The facades' ids (f3) are the AI's words: a person reads how many.
+  const n = facades.length;
   if (blind) {
-    return { en: `${set ? (set === 'all' ? 'All facades' : 'Dressed facades') : `${facades.length === 1 ? 'Facade' : 'Facades'} ${where}`} made blind${levelsText(levels, 'en')}`,
-      fr: `${set ? (set === 'all' ? 'Toutes les façades aveuglées' : 'Façades percées aveuglées') : `${facades.length === 1 ? 'Façade' : 'Façades'} ${where} aveuglée${facades.length === 1 ? '' : 's'}`}${levelsText(levels, 'fr')}` };
+    return { en: `${set ? (set === 'all' ? 'All facades' : 'Dressed facades') : plural(n, 'facade')} made blind${levelsText(levels, 'en')}`,
+      fr: `${set ? (set === 'all' ? 'Toutes les façades aveuglées' : 'Façades percées aveuglées') : `${n} façade${n === 1 ? '' : 's'} aveuglée${n === 1 ? '' : 's'}`}${levelsText(levels, 'fr')}` };
   }
   if (door) {
     const size = (lang) => `${num(door.width_m === undefined ? 0.9 : door.width_m, lang)} × ${num(door.height_m === undefined ? 2.1 : door.height_m, lang)} m`;
-    return { en: `Door ${size('en')} on ${where}`, fr: `Porte ${size('fr')} sur ${where}` };
+    return { en: `Door ${size('en')}`, fr: `Porte ${size('fr')}` };
   }
   const bay = windows.type === 'bay';
   const size = (lang) => `${num(windows.width_m === undefined ? (bay ? 2.4 : 1.2) : windows.width_m, lang)} × ${num(windows.height_m === undefined ? (bay ? 2.2 : 1.2) : windows.height_m, lang)} m`;
   const rhythm = (lang) => (windows.spacing_m !== undefined ? `${lang === 'fr' ? 'tous les' : 'every'} ${num(windows.spacing_m, lang)} m` : lang === 'fr' ? `${windows.bays} par façade` : `${windows.bays} per facade`);
-  return { en: `${bay ? 'Bays' : 'Windows'} ${size('en')} ${rhythm('en')}${levelsText(levels, 'en')}`, fr: `${bay ? 'Baies' : 'Fenêtres'} ${size('fr')} ${rhythm('fr')}${levelsText(levels, 'fr')}` };
+  const onFew = (lang) => (set ? '' : lang === 'fr' ? `, ${n} façade${n === 1 ? '' : 's'}` : `, ${plural(n, 'facade')}`);
+  return { en: `${bay ? 'Bays' : 'Windows'} ${size('en')}, ${rhythm('en')}${onFew('en')}${levelsText(levels, 'en')}`, fr: `${bay ? 'Baies' : 'Fenêtres'} ${size('fr')}, ${rhythm('fr')}${onFew('fr')}${levelsText(levels, 'fr')}` };
 }
 
 // ── What the AI is told ─────────────────────────────────────────────────────────────────────────

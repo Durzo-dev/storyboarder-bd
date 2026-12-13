@@ -18,7 +18,7 @@ import http from 'node:http';
 
 const { schemaErrors } = await import('../src/mcp-schema.js');
 const { handleMessage, ToolError, PROTOCOL_VERSIONS } = await import('../src/mcp-protocol.js');
-const { makeTools, sceneSummary, sceneListItem, boundsOfObjects, framingView, cameraOfView } = await import('../src/mcp-tools.js');
+const { makeTools, sceneSummary, sceneListItem, boundsOfObjects, framingView, facadesToShow, FRAMING, cameraOfView } = await import('../src/mcp-tools.js');
 const { makeAiChangeRunner } = await import('../src/ai-changes.js');
 const { toolText } = await import('../src/mcp-protocol.js');
 const { translateOsm } = await import('../src/osm-scene.js');
@@ -100,8 +100,8 @@ describe('MCP, the tools on a real Scene', () => {
     importPlace: async (a) => { imported.push(a); return a.query === 'nowhere' ? { error: 'No place found for « nowhere ».' } : { scene }; },
     preview: async (s, camera) => { previews.push(s.id); lastCamera = camera; return { data: 'AAAA', mimeType: 'image/jpeg' }; },
   });
-  test('the seven tools, each with a description and a closed schema', () => {
-    assert.deepEqual(tools.map(t => t.name), ['list_scenes', 'read_scene', 'read_building', 'create_scene_from_place', 'scene_preview', 'set_building', 'set_openings']);
+  test('the ten tools, each with a description and a closed schema', () => {
+    assert.deepEqual(tools.map(t => t.name), ['list_scenes', 'read_scene', 'read_building', 'create_scene_from_place', 'scene_preview', 'set_building', 'set_openings', 'set_ground', 'edit_objects', 'add_object']);
     for (const t of tools) { assert.ok(t.description.length > 40, t.name); assert.equal(t.inputSchema.additionalProperties, false, t.name); }
   });
   test('list_scenes: what each Scene holds, and its place', async () => {
@@ -168,45 +168,86 @@ describe('MCP, the tools on a real Scene', () => {
   test('a Scene made by hand: no place', () => {
     assert.equal(sceneListItem(createScene()).place, null);
   });
-  test('the images of a change: one building from three-quarters, whole in the image; anything else from above', () => {
-    const optic = { fovY: 40, pageAspect: 1.5, imageAspect: 360 / 220 };
+  test('the images of a change: a building from three-quarters, what stands tilted, the ground from above, all inside', () => {
+    const optic = { pageAspect: 1.5, imageAspect: 360 / 220 };
+    // The image is the middle of the drawing: here its top and bottom are cut.
+    const tanH = Math.tan(FRAMING.field * Math.PI / 360), tanV = tanH / optic.imageAspect;
+    /** How much of the image the points take (1: they touch its edge), seen from the view. */
+    const fill = (points, v, tH = tanH, tV = tanV) => {
+      const f = v.facing * Math.PI / 180, p = Math.min(89.9, v.pitch) * Math.PI / 180;
+      const right = [Math.cos(f), 0, Math.sin(f)], up = [Math.sin(f) * Math.sin(p), Math.cos(p), -Math.cos(f) * Math.sin(p)];
+      const ahead = [Math.sin(f) * Math.cos(p), -Math.sin(p), -Math.cos(f) * Math.cos(p)];
+      const dot = (q, w) => q[0] * w[0] + q[1] * w[1] + q[2] * w[2];
+      let most = 0;
+      for (const q of points) {
+        const rel = [q[0] - v.look_at_x, q[1] - v.look_at_height, q[2] - v.look_at_z];
+        const depth = v.distance + dot(rel, ahead);
+        assert.ok(depth > 0, 'in front of the camera');
+        most = Math.max(most, Math.abs(dot(rel, right)) / depth / tH, Math.abs(dot(rel, up)) / depth / tV);
+      }
+      return most;
+    };
     const house = scene.pages[0].objects.find(o => o.objType === 'batiment' && o.name === 'Chapelle Saint-Léon IX');
     const b = boundsOfObjects([house]);
     assert.equal(b.building, true);
     const v = framingView(b, optic);
-    assert.deepEqual([v.facing, v.pitch], [45, 30]);
+    assert.deepEqual([v.facing, v.pitch, v.field], [45, 30, 50]);
     assert.deepEqual([v.look_at_x, v.look_at_z], [+(house.wxFloor).toFixed(2), +(house.wzFloor).toFixed(2)]);
-    // The cylinder around it (its foot's circle, ground to top) seen whole, tilted 30°: every point of its rim,
-    // top and bottom, projected through the camera, falls inside the image; and it is not lost in it.
-    const r = (b.maxX - b.minX) / 2, H = b.maxY, p = 30 * Math.PI / 180;
-    const tanH = Math.tan(20 * Math.PI / 180) * 1.5, tanV = tanH / optic.imageAspect;
-    const spread = (dist, tH, tV) => {
-      let u = 0, w = 0;
-      for (let a = 0; a < 360; a += 5) for (const y of [-H / 2, H / 2]) {
-        const side = r * Math.cos(a * Math.PI / 180), along = r * Math.sin(a * Math.PI / 180);   // along: toward the camera
-        const depth = dist - (along * Math.cos(p) + y * Math.sin(p));
-        u = Math.max(u, Math.abs(side) / depth / tH);
-        w = Math.max(w, Math.abs(-along * Math.sin(p) + y * Math.cos(p)) / depth / tV);
-      }
-      return Math.max(u, w);
-    };
-    const fill = spread(v.distance, tanH, tanV);
-    assert.ok(fill <= 1, `whole (${fill.toFixed(2)} of the image)`);
-    // Real value 0.89 (the margin, 1.1, seen through the perspective); 0.74 with a fit that adds the near
-    // edge's offset to the widest point's distance.
-    assert.ok(fill > 0.85, `not lost in the image (${fill.toFixed(2)})`);
+    // The cylinder around it (its foot's circle, ground to top) whole, and not lost in the image.
+    const r = (b.maxX - b.minX) / 2, rim = [];
+    for (let a = 0; a < 360; a += 5) for (const y of [0, b.maxY]) rim.push([house.wxFloor + r * Math.cos(a * Math.PI / 180), y, house.wzFloor + r * Math.sin(a * Math.PI / 180)]);
+    const whole = fill(rim, v);
+    // Real value 0.89 (the margin, 1.1, through the perspective); 0.6 to 0.78 with a sphere around the building or the near edge's offset added to the widest point's distance.
+    assert.ok(whole <= 1 && whole > 0.85, `whole and not lost (${whole.toFixed(2)})`);
     // A wider drawing: its sides are cut, the height decides.
     const wide = framingView(b, { ...optic, pageAspect: 2 });
-    const wideFill = spread(wide.distance, Math.tan(20 * Math.PI / 180) * optic.imageAspect, Math.tan(20 * Math.PI / 180));
+    const tv = Math.tan(FRAMING.field * Math.PI / 360) / 2;
+    const wideFill = fill(rim, wide, tv * optic.imageAspect, tv);
     assert.ok(wideFill <= 1 && wideFill > 0.85, `cut at the sides (${wideFill.toFixed(2)})`);
     assert.notEqual(wide.distance, v.distance);
-    cameraOfView(v);
-    // Two buildings, a zone: from straight above, north up, their bounds inside.
+    assert.ok(cameraOfView(v, 0, 1.5)._previewFovY > 0, 'the view carries its field to the camera');
+    // A building too large to be seen whole (a circle of more than 22 m): one facade, from its open side.
+    const large = { minX: -60, maxX: 60, minZ: -60, maxZ: 60, maxY: 12, building: true };
+    const south = { centre: { x: 10, z: 40 }, faces_degrees: 180, length_m: 80 };
+    const part = framingView(large, optic, [south]);
+    assert.deepEqual([part.look_at_x, part.look_at_z, part.look_at_height, part.pitch], [10, 40, 6, FRAMING.partPitch]);
+    assert.equal(part.facing, 25, 'looking north at a wall that faces south, 25° off its axis');
+    const stretch = [-16, 16].flatMap(k => [0, 12].map(y => [10 + k, y, 40]));
+    const partFill = fill(stretch, part);
+    assert.ok(partFill <= 1 && partFill > 0.85, `32 m of the facade, ground to top (${partFill.toFixed(2)})`);
+    assert.ok(part.distance < framingView(large, optic).distance / 3, 'much closer than the whole building');
+    // The camera is on the facade's open side: south of a wall that faces south.
+    assert.ok(part.look_at_z + Math.cos(part.facing * Math.PI / 180) * Math.cos(part.pitch * Math.PI / 180) * part.distance > 40);
+    assert.equal(framingView({ ...large, minX: -10, maxX: 10, minZ: -10, maxZ: 10 }, optic, [south]).facing, 45, 'a small building: whole, whatever its facades');
+    // Trees between the camera and the best facade hide it: the next one is shown; hidden everywhere, the least hidden.
+    const east = { centre: { x: 60, z: 0 }, faces_degrees: 90, length_m: 60 };
+    const grove = [{ x: 8, z: 50 }, { x: 12, z: 55 }];
+    assert.equal(framingView(large, optic, [south, east], grove).look_at_x, 60, 'the east facade, clear');
+    assert.equal(framingView(large, optic, [south, east], [...grove, { x: 70, z: 0 }, { x: 72, z: 2 }, { x: 75, z: -2 }]).look_at_x, 10, 'the south one: two trees against three');
+    assert.equal(framingView(large, optic, [south, east], [{ x: 8, z: 30 }, { x: 300, z: 300 }]).look_at_x, 10, 'a tree behind the wall or far away hides nothing');
+    assert.equal(framingView(large, optic, [south, east], [{ x: 8, z: 50 }, { x: 70, z: 0 }]).look_at_x, 10, 'as hidden one as the other: the better facade');
+    // Which facade: the longest that looks at something open; party walls and courtyards only if nothing else.
+    const reading = { facades: [
+      { id: 'f0', centre: { x: 0, z: 0 }, faces_degrees: 0, length_m: 40, looks_at: { kind: 'party_wall' } }, { id: 'f1', centre: { x: 0, z: 0 }, faces_degrees: 0, length_m: 12, looks_at: { kind: 'zone' } },
+      { id: 'f2', centre: { x: 0, z: 0 }, faces_degrees: 0, length_m: 18, looks_at: { kind: 'path' } }, { id: 'f3', centre: { x: 0, z: 0 }, faces_degrees: 0, length_m: 30, looks_at: { kind: 'courtyard' } }] };
+    assert.deepEqual(facadesToShow(reading).map(f => f.id), ['f2', 'f1', 'f0', 'f3'], 'the open ones by length, then the others by length');
+    assert.deepEqual(facadesToShow({ facades: [] }), []);
+    // What stands (trees): tilted so that a height shows, north up, all inside.
+    const trees = { minX: -20, maxX: 20, minZ: -5, maxZ: 5, maxY: 9, building: false };
+    const tilted = framingView(trees, optic);
+    assert.deepEqual([tilted.facing, tilted.pitch, tilted.look_at_height], [0, FRAMING.standingPitch, 4.5]);
+    const box = [-20, 20].flatMap(x => [-5, 5].flatMap(z => [0, 9].map(y => [x, y, z])));
+    const treesFill = fill(box, tilted);
+    assert.ok(treesFill <= 1 && treesFill > 0.85, `the trees' box (${treesFill.toFixed(2)})`);
+    // The ground (a zone, two buildings' worth of bounds with nothing standing): from straight above, north up.
+    const flat = { minX: -30, maxX: 10, minZ: -8, maxZ: 8, maxY: 0, building: false };
+    const g = framingView(flat, optic);
+    assert.deepEqual([g.facing, g.pitch, g.look_at_height, g.look_at_x, g.look_at_z], [0, 90, 0, -10, 0]);
+    const groundFill = fill([-30, 10].flatMap(x => [-8, 8].map(z => [x, 0, z])), g);
+    assert.ok(groundFill <= 1 && groundFill > 0.85, `the ground's bounds (${groundFill.toFixed(2)})`);
+    // Several buildings are not « one building »: tilted, as what stands.
     const two = scene.pages[0].objects.filter(o => o.objType === 'batiment').slice(0, 2);
-    const g = framingView(boundsOfObjects(two), optic);
-    assert.deepEqual([g.facing, g.pitch, g.look_at_height], [0, 90, 0]);
-    const t = boundsOfObjects(two);
-    assert.ok((t.maxX - t.minX) / 2 <= (g.distance - t.maxY) * tanH + 1e-6 && (t.maxZ - t.minZ) / 2 <= (g.distance - t.maxY) * tanV + 1e-6);
+    assert.equal(framingView(boundsOfObjects(two), optic).pitch, FRAMING.standingPitch);
     const zone = scene.pages[0].objects.find(o => o.type === 'tracé' && o.world);
     assert.equal(boundsOfObjects([zone]).building, false);
     assert.equal(boundsOfObjects([panel]), null, 'the Panel has no place on the ground');

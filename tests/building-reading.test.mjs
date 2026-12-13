@@ -399,6 +399,12 @@ describe('a view from a standing point (cameraOfFrom)', () => {
       close(field.horizontal_deg, 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * c.aspect) * 180 / Math.PI, 1e-9, `${w}×${h} horizontal`);
     }
     close(cameraFieldOf({ w: 480, h: 360 }).vertical_deg, 17.06, 0.01);
+    // A field asked for one image takes its place (the AI's previews); none, or zero: the Scene's own.
+    const c = new globalThis.THREE.PerspectiveCamera();
+    framePanelCamera3D(c, { camDist: 10, _previewFovY: 40 }, { w: 480, h: 360, objects: [] });
+    assert.equal(c.fov, 40);
+    framePanelCamera3D(c, { camDist: 10, _previewFovY: 0 }, { w: 480, h: 360, objects: [] });
+    close(c.fov, 17.06, 0.01);
   });
 });
 

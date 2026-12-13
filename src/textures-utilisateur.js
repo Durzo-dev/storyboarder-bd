@@ -131,6 +131,12 @@ export function batimentDe(entree){
 /** Les textures de bâtiment de l'utilisateur, par identifiant (`tex:<dossier>`). */
 const _batiment = new Map();
 
+/** Les usages déclarés de chaque texture de « Mes textures » (`tex:<dossier>`), même ceux qu'aucun menu n'offre. */
+const _usages = new Map();
+
+/** Where a texture of « My textures » says it serves (its `usages`), or null when it is not installed: for a refusal that names them. */
+export const usagesDeLaTexture = (id) => { const u = _usages.get(id); return u ? u.slice() : null; };
+
 /**
  * LES TEXTURES DES BULLES (demandé : n'importe quelle texture qui a un grain). Celles de « Mes
  * textures », par identifiant `tex:<dossier>` : `{ grain, teinte }`.
@@ -164,6 +170,7 @@ export function installerTexturesUtilisateur(entrees){
   for (let i = GROUND_TYPE_DEFS.length - 1; i >= 0; i--) if (GROUND_TYPE_DEFS[i].importee) GROUND_TYPE_DEFS.splice(i, 1);
   _traces.clear();
   _batiment.clear();
+  _usages.clear();
   _bulles.clear();
   const grains = new Map();
   for (const e of Array.isArray(entrees) ? entrees : []) {
@@ -172,7 +179,7 @@ export function installerTexturesUtilisateur(entrees){
     if (trace) _traces.set(trace.id, trace);
     if (bati) _batiment.set(bati.id, bati);
     // Toute texture qui a un grain peut habiller une Bulle : son grain se charge aussi.
-    if (utilisable(e)) _bulles.set(idDe(e), { grain: cleDuGrain(e), teinte: couleur(e.teinte) });
+    if (utilisable(e)) { _bulles.set(idDe(e), { grain: cleDuGrain(e), teinte: couleur(e.teinte) }); _usages.set(idDe(e), e.usages.slice()); }
     if (sol || trace || bati || utilisable(e)) grains.set(cleDuGrain(e), e);
   }
   return [...grains].map(([cle, entree]) => ({ cle, entree }));

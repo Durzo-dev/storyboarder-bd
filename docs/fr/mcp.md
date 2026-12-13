@@ -129,6 +129,9 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | `read_building` | Un bâtiment façade par façade : niveaux, finition, toit, et pour chaque façade son id, sa longueur, sa direction de boussole, ce qu'elle regarde et ses ouvertures niveau par niveau. |
 | `set_building` | Les niveaux d'un bâtiment (hauteurs, le total gardé sur demande), la finition de façade (matière, teinte) et le toit (forme, pente, débord, bordure, couverture, teinte). Voir « Corriger un bâtiment ». |
 | `set_openings` | Des fenêtres (par travées ou entraxe, taille, allège, volets, encadrement, balcon), une porte (à une travée), ou des façades aveugles, sur des façades et niveaux donnés. Voir « Corriger un bâtiment ». |
+| `set_ground` | La matière, la teinte et la hauteur de Zones et de Tracés, choisis par ids ou par un filtre nom/genre (une place et ses routes en un appel). Voir « Corriger le sol et les objets ». |
+| `edit_objects` | Déplacer, redimensionner (le pied reste), tourner, changer l'essence ou le modèle de, ou retirer des objets (arbres, mobilier urbain, modèles), par ids ou par filtre. Voir « Corriger le sol et les objets ». |
+| `add_object` | Ajoute un objet intégré, un arbre d'une essence, un modèle ou des copies d'un objet à des positions données dans la zone de la Scène. Voir « Corriger le sol et les objets ». |
 | `create_scene_from_place` | Importe un lieu (nom ou `lat`/`lon`, `size_m`, `detail`) par la fenêtre « Nouvelle scène », que l'utilisateur voit et peut annuler (`importerPourIA`). Après 40 s, il répond que l'import continue (`pending` : un client abandonnerait), la Scène à retrouver par `list_scenes`. Il n'attend pas la revue de l'import (les monuments : la fenêtre reste ouverte dessus pour l'utilisateur) ; un nouvel import est refusé tant que cette revue attend. |
 | `scene_preview` | Ouvre la Scène, attend qu'elle soit construite (un import en cours, `importEnCours` ; pas la fenêtre « Nouvelle scène », qui peut rester ouverte sur une revue), rend un JPEG de sa vue, lu dans le canevas du plan de travail (`boardImage` : dessiné même fenêtre couverte ou réduite, la page jamais ralentie, `backgroundThrottling: false` ; chaque image attendue 120 ms au plus ; `mcp:capture`, une capture d'écran, seulement si le canevas ne se lit pas), 1280 px de large au plus. Avec une `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` en degrés de boussole, `pitch` en degrés vers le bas), la caméra de la Case y est mise pour cette image (`cameraOfView` : le point d'orbite, `camDist`, `camRotX` l'inclinaison, `camRotY` = −facing) puis remise. Avec `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), le cadrage d'une photo prise dans la rue (voir « Une vue depuis un point »). |
 
@@ -187,7 +190,7 @@ la caméra est en orbite + arrière · `camDist`, donc le point d'orbite est pos
 avec `framePanelCamera3D` à partir des champs). Un point dans un bâtiment (son emprise au sol, et l'épaisseur de ses murs) est refusé avec une sortie (`buildingAt`), sauf si l'œil est au-dessus du bâtiment. `view` et `from` s'excluent.
 
 LE CHAMP. La caméra de la Scène en a un étroit, que `framePanelCamera3D` tire de la hauteur de la Scène : 2·atan(h / 40 / 2 / 30), 17° en vertical sur 23° en horizontal
-pour une Scène par défaut (480 × 360), un téléobjectif (`cameraFieldOf`) ; `view` le garde. Une vue `from` prend à la place le champ d'une photo : `field`, degrés à
+pour une Scène par défaut (480 × 360), un téléobjectif (`cameraFieldOf`) ; `view` le garde sauf s'il donne son propre `field` (degrés à l'horizontale, 15 à 110). Une vue `from` prend à la place le champ d'une photo : `field`, degrés à
 l'horizontale (15 à 110 ; 65 par défaut, une photo de téléphone), converti en champ vertical de la caméra par le rapport de la Scène et porté par `_previewFovY`, que
 `framePanelCamera3D` utilise à la place du sien quand il est posé. `sceneImage` (`mcp-link.js`) le pose sur la Case pour l'image et le retire après : ce n'est jamais un
 champ propre à la Case, et il n'est pas enregistré.
@@ -220,9 +223,19 @@ noté, et la `ToolError` arrive à l'IA en `isError`.
 
 Les images (`boardImage` avec une taille : JPEG de 360 × 220 découpé au milieu du canevas du plan de travail,
 depuis une vue mise sur la Case pour cette image seulement, comme le fait `scene_preview`) sont cadrées par
-`framingView` (PUR, `mcp-tools.js`) sur `boundsOfObjects` des objets de `ids` et sur `area` : un bâtiment de
-trois quarts (regard vers le nord-est, 30° vers le bas) à la distance d'où le cylindre qui l'entoure (le cercle autour de son pied, du sol au faîte) tient en entier dans l'image ; tout
-le reste de dessus, nord en haut, sur leur emprise. Les deux images ont la même vue. Elles restent en mémoire,
+`framingView` (PUR, `mcp-tools.js`) sur `boundsOfObjects` des objets de `ids` et sur `area`, avec un champ de 50° (`FRAMING`),
+pour que ce qui a changé se voie de près :
+
+- un bâtiment : de trois quarts (regard vers le nord-est, 30° vers le bas) à la distance d'où le cylindre qui l'entoure (le
+  cercle autour de son pied, du sol au faîte) tient en entier dans l'image (`fitDistance` : la distance exacte pour un jeu de points) ;
+- un bâtiment trop grand pour cela (un cercle de plus de 22 m autour de son pied) : 32 m d'une façade, du sol au faîte, depuis
+  le côté dégagé de cette façade, à 25° de son axe et 35° vers le bas. `facadesToShow` ordonne les façades de sa lecture
+  (`readBuilding`) : d'abord celles qui donnent sur une place, une rue ou un sol dégagé, par longueur. La première sans arbre ni
+  autre bâtiment entre la caméra et le mur est montrée, sinon la moins cachée (`changeView`, `mcp-link.js`, donne la lecture et les obstacles) ;
+- ce qui est debout (arbres, objets, clôtures, plusieurs bâtiments) : incliné de 40°, nord en haut, tout dans l'image ;
+- le sol seul (Zones, routes) : de dessus, nord en haut, sur son emprise.
+
+Les deux images ont la même vue. Elles restent en mémoire,
 dans le journal, et ne partent jamais à l'IA. Sans `ids` ni `area` : la caméra de la Scène.
 
 ### Le journal
@@ -329,10 +342,66 @@ compte rendu (ce qui est posé, refusé avec sa raison, remplacé, retiré, les 
 outils d'écriture convertissent vers le sens propre du mur (`runsRight`), si bien qu'un numéro de travée, `skip_bays` et `from_left_m` disent la même chose sur chaque mur, quel que soit son sens de tracé.
 
 **Le libellé** (`buildingLabel`, `openingsLabel`) : anglais et français, court, nombres écrits comme la langue les écrit (4,3 en français) : « 3 niveaux → 2 niveaux (4,3 et 5 m) », « Fenêtres 1,3 × 3 m
-tous les 3,4 m (niveau 1) », « Porte 1,2 × 2,8 m sur f2 », « Façade en pierre de taille, toit en ardoise ». `group` est le nom du bâtiment, sinon « Building <id> » ; `ids` est le bâtiment.
+tous les 3,4 m (niveau 1) », « Porte 1,2 × 2,8 m », « Façade beige clair » (une couleur est nommée, `colourName`, `colour-name.js` ; l'identifiant d'une façade est un mot de l'IA et n'entre pas dans un libellé), « Façade en pierre de taille, toit en ardoise ». `group` est le nom du bâtiment, sinon « Building <id> » ; `ids` est le bâtiment.
 
 **Tester.** `tests/building-corrections.test.mjs` (le module pur, sur des bâtiments faits avec les fonctions de l'éditeur et relus par la lecture de `read_building`),
 `tests/mcp-building-tools.test.mjs` (les outils sur une vraie Scène, par un `deps.change` de remplacement : libellés, groupe, un refus ne note rien, un appel qui ne change rien).
+
+## Corriger le sol et les objets
+
+`set_ground`, `edit_objects` et `add_object` (`src/mcp-scene-tools.js`) corrigent ce qui entoure les bâtiments. Chacun passe par `deps.change` (plus haut) : UNE étape d'annulation
+et UN changement journalisé par appel. Les décisions sont dans `src/scene-corrections.js` (PUR), qui reprend celles de l'application : les sols sont `GROUND_TYPE_DEFS` (la liste de la fenêtre du
+terrain), les matières d'un Tracé sont ce que le store offre pour son genre (`texturesIntegrees`, `USAGE_DU_TRACE`, `valeurChoisie`), la teinte d'une Zone est celle de `teinteDuSol3D`, les
+essences celles de `SPECIES`, les objets intégrés ceux du menu « Ajouter » (`OBJECT_REAL_HEIGHT_M`, faits par `newBuiltInObject`, `src/new-object.js`, l'usine que `layRealPlace` reçoit comme `newObject`), un objet se pose sur le Sol par `placeOnGround`, un modèle est celui de la banque (`MODEL_BANK`) ou l'un de « Mes modèles » (`deps.ownedModels`, la liste du
+dossier du Projet sans les fichiers de la banque).
+
+**Le déroulé d'un appel.** L'outil joue toute la demande sur une COPIE de ce qu'elle peut toucher (les Zones et Tracés, ou les objets ; les bâtiments sont partagés et jamais écrits) : une demande invalide
+quelque part est refusée par une phrase (`SceneCorrectionError`, un `ToolError` pour l'IA) avant que rien soit écrit, sans image ni étape d'annulation ; une demande qui ne change rien le dit et n'est pas
+journalisée. Sinon le libellé se fait de la demande et du compte rendu, et `deps.change` joue la même fonction sur les objets vivants (en place ; un objet retiré est enlevé du tableau, un objet créé
+y est ajouté). La réponse est un texte et un contenu structuré (le compte rendu), avec le rappel de regarder par `scene_preview`.
+
+**`set_ground(scene_id, { ids | where, material?, colour?, height_m? })`**
+
+- Choisir : `ids` (Zones et Tracés de `read_scene` : `zone_list`, `path_list`) OU `where` `{ name?, kind? }` : `name` comme `read_scene` le donne (entier, casse et accents ignorés), `kind` `zone` ou un genre de
+  Tracé (`route`, `chemin`, `trottoir`, `muret`, `cloture`, `haie`, `barriere`, `riviere`, `rails`, `escalier`). Une place est une seule surface : sa Zone et les routes qui la traversent se font en un appel
+  (`where: { name }`). Les deux donnés, aucun, un filtre vide (il prendrait tout), un filtre qui ne trouve rien, ou un id qui n'est ni une Zone ni un Tracé (un bâtiment renvoie à `set_building`, un objet à
+  `edit_objects`) sont refusés.
+- `material` : pour une Zone, un sol (`herbe`… `paves`, `pierre`, `eau` : l'id, le nom anglais ou français, accents ignorés) ou une texture `tex:…` de « Mes textures » dont les usages comptent `sol` ; pour un Tracé,
+  une texture que la fenêtre du Tracé offre pour son genre (`USAGE_DU_TRACE` : `route`, `chemin`, `muret`, `cloture`, `haie` ; aujourd'hui une route prend `paves`, un chemin `paves` et `gravier`, un muret `pierre` et
+  `enduit`), `original` pour la texture propre du genre, ou une texture `tex:…` dont les usages comptent le genre. Un trottoir, une rivière, des rails, un escalier et une barrière n'en prennent pas (la fenêtre n'en
+  offre pas). Une matière inconnue est refusée avec la liste de ce genre ; une texture `tex:…` dont les usages ne servent pas le lieu est refusée par la phrase qui le dit, avec ses usages
+  (`usagesDeLaTexture`, `textures-utilisateur.js`).
+- `colour` : `#rrggbb`, ou `natural`. Une Zone : `terrainColor` par `teinteDuSol3D` (la couleur propre de la matière n'en stocke aucune ; l'eau n'en prend pas : refusé). Un Tracé : `color` (`natural` : celle par
+  défaut du genre, qui montre la texture au naturel). Une Zone qui change de matière perd sa teinte, comme dans la fenêtre du terrain (le compte rendu le dit) ; un Tracé garde sa couleur (elle teinte la
+  nouvelle texture : le compte rendu le dit).
+- `height_m` : `wallHeight`, pour `muret`, `cloture`, `haie`, `barriere` seulement (ceux de la fenêtre du Tracé), de 0,1 à 10 m ; toute autre chose choisie fait refuser tout l'appel.
+- Le compte rendu : Zones et Tracés changés (par genre), les ids, ceux qui l'avaient déjà, les notes. Le libellé : « Dallage clair sur Place de la Libération » (matière, teinte, `sur` le nom commun ou le nombre et le genre),
+  « Clôtures de 3,4 m, noires » (la hauteur d'abord : le genre au pluriel, la hauteur, la matière et le nom de la teinte, `colourName`). `group` : le nom commun, sinon celui de la Scène.
+
+**`edit_objects(scene_id, { edits: [{ ids | where, move_to?, height_m?, rotation_deg?, species?, model?, remove? }] })`**
+
+- Une modification nomme ses objets par `ids` ou `where` `{ type?, species?, model?, name?, near: { x, z, radius_m }?, box: { min_x, max_x, min_z, max_z }? }` : chaque critère donné doit tenir, un au moins, un filtre
+  qui ne trouve rien est refusé. `type` est ce que `read_scene` donne ou l'usage d'un modèle (`fontaine`). Les bâtiments, Zones, Tracés et la Case ne sont pas des objets ici : refusés avec l'outil à employer.
+- `move_to` `{ x, z }` (UN objet par modification ; dans la zone de la Scène : `panel.lieu.size_m` de côté centrée sur l'origine, sinon ±1000 m) : `placeOnGround`, donc posé sur le Sol (un objet non aimanté garde sa hauteur).
+  `height_m` (0,05 à 200) : LE PIED RESTE (`resizeKeepingFoot`) : le cadre 2D change d'échelle autour de son bas-milieu, donc la position dans le monde, le bas du cadre et son centre ne bougent pas, les proportions sont gardées,
+  `realHeightFloor` suit. La base du curseur de taille reste tant que la hauteur est dans les 10 à 400 % de l'éditeur, sinon la base devient la nouvelle taille. Une lumière n'a pas de hauteur à régler. `rotation_deg` : le
+  tour autour de la verticale (`rotY`), comme `read_scene` le donne. `species` : parmi celles du type de l'objet (`speciesOfType`), refusée avec la liste. `model` : pour un objet modèle seulement, un fichier de la banque
+  (`bank--banc-1.glb`) ou de « Mes modèles » ; le cadre 2D suit le rapport largeur sur hauteur d'un modèle de la banque. `remove: true` est seul.
+- Les modifications se jouent dans l'ordre, sur la Scène telle que les précédentes l'ont laissée (un objet retiré ne se modifie plus). Libellé : un segment par (action, valeur, type), les nombres additionnés :
+  « 17 arbres ramenés à 4,5 m ; 2 fontaines retirées », les participes accordés (« 2 fontaines retirées ») ; plus de quatre segments : « 9 objets modifiés ». `group` : le nom de l'objet quand il n'y en a qu'un, sinon celui de la Scène.
+
+**`add_object(scene_id, { type | species | model | copy_of, at: [{ x, z, height_m?, rotation_deg? }], height_m?, rotation_deg?, name? })`**
+
+- Exactement un parmi : `type` (`builtInObjectTypes()` : ceux du menu « Ajouter », sans murs, ouvertures, lumières, modèles ni bâtiments), `species` (un arbre : l'essence donne son type, son `essence`, une variante, sa hauteur
+  habituelle), `model` (un fichier de la banque ou possédé ; un modèle de la banque apporte son usage et son rapport), `copy_of` (l'id d'un objet : la copie garde sa hauteur, son tour, son essence et son modèle, et quitte son
+  groupe). `at` : de 1 à 200 positions dans la zone (refusé hors d'elle, en nommant la zone) ; chaque objet est fait par `newBuiltInObject` / `createModelElement`, posé sur le Sol à sa position, puis amené à la hauteur
+  demandée (le pied reste), nommé sans collision. `meta.area` cadre les images du journal sur les nouveaux objets. Un `type` intégré est la forme générique (teinte `#3E5FA8`) : un modèle de la banque rend mieux.
+
+**Où se branchent les outils des stores.** Une texture ou un modèle téléchargé pour une Scène sert à `set_ground` par son id `tex:…` dès que `installerTexturesUtilisateur` l'a inscrite (ses `usages` décident où elle est
+acceptée), et à `add_object` / `edit_objects` par son nom de fichier, dès qu'il est dans `deps.ownedModels()`. Rien d'autre n'est à changer dans ces outils.
+
+**Tester.** `tests/scene-corrections.test.mjs` (le module pur sur une vraie Scène : le pied, les filtres, les usages, les bornes, les refus), `tests/mcp-scene-tools.test.mjs` (les outils par un `deps.change` de remplacement :
+libellés dans les deux langues, groupes, `area`, un refus n'écrit rien et ne journalise rien) ; la Scène est `tests/helpers/ground-scene.mjs`.
 
 ## Étendre
 

@@ -121,6 +121,9 @@ the application opens.
 | `read_building` | One building facade by facade: levels, finish, roof, and for each facade its id, length, compass direction, what it looks at and its openings level by level. |
 | `set_building` | A building's levels (heights, the total kept on request), facade finish (material, tint) and roof (shape, slope, overhang, edge, covering, tint). See « Correcting a building ». |
 | `set_openings` | Windows (by bays or spacing, size, sill, shutters, surround, balcony), a door (at a bay), or blind facades, on given facades and levels. See « Correcting a building ». |
+| `set_ground` | The material, tint and height of Zones and Paths, chosen by ids or by a name/kind filter (a square and its roads in one call). See « Correcting the ground and the objects ». |
+| `edit_objects` | Move, resize (the foot stays), turn, change the species or the model of, or remove objects (trees, street furniture, models), by ids or a filter. See « Correcting the ground and the objects ». |
+| `add_object` | Adds a built-in object, a tree of a species, a model or copies of an object at given positions inside the Scene's zone. See « Correcting the ground and the objects ». |
 | `create_scene_from_place` | Imports a place (name or `lat`/`lon`, `size_m`, `detail`) through the « New scene » window, which the user sees and may cancel (`importerPourIA`). After 40 s it answers that the import goes on (`pending`: a client would time out), the Scene to be found with `list_scenes`. It does not wait for the review of the import (the monuments: the window stays open on it for the user); a new import is refused while that review waits. |
 | `scene_preview` | Opens the Scene, waits until it is built (an import under way, `importEnCours`; not the « New scene » window, which may stay open on a review), returns a JPEG of its view, read from the board's canvas (`boardImage`: drawn even when the window is covered or minimised, the page never throttled, `backgroundThrottling: false`; each frame waited at most 120 ms; `mcp:capture`, a screenshot, only if the canvas cannot be read), at most 1280 px wide. With a `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` in compass degrees, `pitch` in degrees down), the Panel's camera is set to it for this image (`cameraOfView`: the orbit point, `camDist`, `camRotX` the pitch, `camRotY` = −facing) and put back after. With `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), the framing of a photo taken in the street (see « A view from a standing point »). |
 
@@ -183,7 +186,7 @@ with `framePanelCamera3D` from the fields). A point inside a building (its groun
 unless the eye is above the building. `view` and `from` are exclusive.
 
 THE FIELD OF VIEW. The Scene's own camera has a narrow one, which `framePanelCamera3D` derives from the Scene's height: 2·atan(h / 40 / 2 / 30), 17° vertical by 23°
-horizontal for a default Scene (480 × 360), a telephoto lens (`cameraFieldOf`); `view` keeps it. A `from` view takes a photo's field instead: `field`, horizontal
+horizontal for a default Scene (480 × 360), a telephoto lens (`cameraFieldOf`); `view` keeps it unless it gives its own `field` (horizontal degrees, 15 to 110). A `from` view takes a photo's field instead: `field`, horizontal
 degrees (15 to 110; 65 by default, a phone's photo), turned into the camera's vertical field through the Scene's aspect and carried as `_previewFovY`, which
 `framePanelCamera3D` uses in place of its own when it is set. `sceneImage` (`mcp-link.js`) sets it on the Panel for the image and takes it away after: it is never a
 Panel's own field, and is not saved.
@@ -215,9 +218,19 @@ on the objects' content), the image AFTER, the change recorded. If `apply` throw
 
 The images (`boardImage` with a size: 360 × 220 JPEG cut out of the middle of the board's canvas, from a view
 set on the Panel for that image only, as `scene_preview` does) are framed by `framingView` (PURE,
-`mcp-tools.js`) on `boundsOfObjects` of the objects in `ids` and the `area`: one building from
-three-quarters (facing north-east, 30° down) at the distance from which the cylinder around it (the circle around its foot, ground to top) is whole in the image; anything else
-from straight above, north up, over their bounds. Both images use the same view. They stay in memory, in
+`mcp-tools.js`) on `boundsOfObjects` of the objects in `ids` and the `area`, with a field of 50° (`FRAMING`), so that what
+changed is seen from near:
+
+- one building: from three-quarters (facing north-east, 30° down) at the distance from which the cylinder around it (the circle
+  around its foot, ground to top) is whole in the image (`fitDistance`: the exact distance for a set of points);
+- one building too large for that (a circle of more than 22 m around its foot): 32 m of one facade, ground to top, from that
+  facade's open side, 25° off its axis and 35° down. `facadesToShow` orders the facades of its reading (`readBuilding`): those
+  that look at a square, a street or open ground first, by length. The first one with no tree and no other building between
+  the camera and the wall is shown, else the least hidden (`changeView`, `mcp-link.js`, gives the reading and the obstacles);
+- what stands (trees, objects, fences, several buildings): tilted 40°, north up, all of it inside;
+- the ground alone (Zones, roads): from straight above, north up, over its bounds.
+
+Both images use the same view. They stay in memory, in
 the journal, and are never sent to the AI. Without `ids` nor `area`, the Scene's own camera.
 
 ### The journal
@@ -320,10 +333,67 @@ The answer is text and structured content: the account (what was laid, refused w
 writing tools convert to the wall's own direction (`runsRight`), so a bay number, `skip_bays` and `from_left_m` mean the same on every wall whichever way it was drawn.
 
 **The label** (`buildingLabel`, `openingsLabel`): English and French, short, numbers written as the language writes them (4,3 in French): « 3 levels → 2 levels (4.3 and 5 m) », « Windows 1.3 × 3 m
-every 3.4 m (level 1) », « Door 1.2 × 2.8 m on f2 », « Dressed stone facade, slate roof ». `group` is the building's name, else « Building <id> »; `ids` is the building.
+every 3.4 m (level 1) », « Door 1.2 × 2.8 m », « Pale beige facade » (a colour is named, `colourName`, `colour-name.js`; a facade's id is the AI's word and is not in a label), « Dressed stone facade, slate roof ». `group` is the building's name, else « Building <id> »; `ids` is the building.
 
 **Testing.** `tests/building-corrections.test.mjs` (the pure module, on buildings made with the editor's own functions and read back with `read_building`'s reading),
 `tests/mcp-building-tools.test.mjs` (the tools on a real Scene, through a stand-in `deps.change`: labels, group, refusals journal nothing, a call that changes nothing).
+
+## Correcting the ground and the objects
+
+`set_ground`, `edit_objects` and `add_object` (`src/mcp-scene-tools.js`) correct what lies around the buildings. Each goes through `deps.change` (above): ONE undo
+step and ONE journaled change per call. The decisions are in `src/scene-corrections.js` (PURE), which reuses the application's own: the ground kinds are
+`GROUND_TYPE_DEFS` (the terrain window's list), the materials of a Path are what the store offers for its kind (`texturesIntegrees`, `USAGE_DU_TRACE`, `valeurChoisie`), a
+Zone's tint is `teinteDuSol3D`'s, the species are `SPECIES`', the built-in objects are the « Add » menu's (`OBJECT_REAL_HEIGHT_M`, made by `newBuiltInObject`,
+`src/new-object.js`, the factory `layRealPlace` is given as `newObject`), an object stands on the Ground through `placeOnGround`, a model is the bank's (`MODEL_BANK`)
+or one of « My models » (`deps.ownedModels`, the Project folder's list without the bank's files).
+
+**The flow of a call.** The tool runs the whole request on a COPY of what it may touch (the Zones and Paths, or the objects; the buildings are shared and never written): a request
+invalid anywhere is refused with a sentence (`SceneCorrectionError`, a `ToolError` for the AI) before anything is written, costing no image and no undo step; one that changes
+nothing says so and is not journaled. Otherwise the label is made from the request and the account, and `deps.change` runs the same function on the live objects (in place;
+a removed object is spliced out, a created one pushed). The answer is text and structured content (the account) and a reminder to look with `scene_preview`.
+
+**`set_ground(scene_id, { ids | where, material?, colour?, height_m? })`**
+
+- Choosing: `ids` (Zones and Paths from `read_scene`: `zone_list`, `path_list`) OR `where` `{ name?, kind? }`: `name` as `read_scene` reports it (whole, case and accents ignored),
+  `kind` `zone` or a Path kind (`route`, `chemin`, `trottoir`, `muret`, `cloture`, `haie`, `barriere`, `riviere`, `rails`, `escalier`). A square is one surface: its Zone and the roads that cross it
+  take one call (`where: { name }`). Both given, none given, an empty filter (it would match everything), a filter matching nothing, or an id that is not a Zone or a Path
+  (a building is sent to `set_building`, an object to `edit_objects`) are refused.
+- `material`: for a Zone, a ground kind (`herbe`… `paves`, `pierre`, `eau`: the id, the English or the French name, accents ignored) or a `tex:…` texture of « My textures » whose usages
+  include `sol`; for a Path, a texture the Path window offers for its kind (`USAGE_DU_TRACE`: `route`, `chemin`, `muret`, `cloture`, `haie`; today a road takes `paves`, a path `paves` and
+  `gravier`, a low wall `pierre` and `enduit`), `original` for the kind's own texture, or a `tex:…` texture whose usages include the kind. A pavement, a river, rails, steps and a barrier take none
+  (the window offers none). An unknown material is refused with the list for that kind; a `tex:…` texture whose usages do not serve the place is refused with the sentence that says so
+  and its usages (`usagesDeLaTexture`, `textures-utilisateur.js`).
+- `colour`: `#rrggbb`, or `natural`. A Zone: `terrainColor` through `teinteDuSol3D` (the material's own colour stores none; water takes none: refused). A Path: `color`
+  (`natural`: the kind's default, which shows the texture as it is). A Zone given another material loses its tint, as in the terrain window (the account says it); a Path keeps its colour (it tints the
+  new texture: the account says so).
+- `height_m`: `wallHeight`, for `muret`, `cloture`, `haie`, `barriere` only (the Path window's), 0.1 to 10 m; any other selected thing refuses the whole call.
+- The account: Zones and Paths changed (by kind), the ids, the ones that already had it, the notes. The label: « Light slabs on Place de la Libération » (material, tint, `on` the common name or the count and kind),
+  « Fences 3.4 m, black » (height first: the kind plural, the height, the material and the tint's name, `colourName`). `group`: the common name, else the Scene's.
+
+**`edit_objects(scene_id, { edits: [{ ids | where, move_to?, height_m?, rotation_deg?, species?, model?, remove? }] })`**
+
+- An edit names its objects by `ids` or `where` `{ type?, species?, model?, name?, near: { x, z, radius_m }?, box: { min_x, max_x, min_z, max_z }? }`: every given criterion must hold, at least one,
+  a filter matching nothing is refused. `type` is what `read_scene` reports or a model's use (`fontaine`). Buildings, Zones, Paths and the Panel are not objects here: refused with the tool to use instead.
+- `move_to` `{ x, z }` (ONE object per edit; inside the Scene's zone: `panel.lieu.size_m` a side centred on the origin, else ±1000 m): `placeOnGround`, so it stands on the Ground (an object that is not magnetised keeps its height).
+  `height_m` (0.05 to 200): THE FOOT STAYS (`resizeKeepingFoot`): the 2D box scales about its bottom centre, so the world position, the box's bottom and its centre do not move, the proportions are kept, `realHeightFloor` follows.
+  The size slider's base is left alone while the height is within the editor's 10 to 400 % of it, else the base becomes the new size. A light has no height to set. `rotation_deg`: the turn about the vertical (`rotY`), as `read_scene` reports it.
+  `species`: among those of the object's type (`speciesOfType`), refused with the list. `model`: for a model object only, a bundled file (`bank--banc-1.glb`) or one of « My models »; the 2D box follows a bundled model's width over height.
+  `remove: true` stands alone.
+- The edits run in order on the Scene as the earlier ones left it (a removed object cannot be edited again). Label: one segment per (action, value, type), counts summed: « 17 trees brought to 4.5 m; 2 fountains removed »,
+  French participles agreeing (« 2 fontaines retirées »); more than four segments: « 9 objects edited ». `group`: the object's name when one, else the Scene's.
+
+**`add_object(scene_id, { type | species | model | copy_of, at: [{ x, z, height_m?, rotation_deg? }], height_m?, rotation_deg?, name? })`**
+
+- Exactly one of: `type` (`builtInObjectTypes()`: the « Add » menu's, without walls, openings, lights, models and buildings), `species` (a tree: the species gives its type, its `essence`, a variant, its usual height), `model` (a bundled or owned
+  file; a bundled one brings its use and its ratio), `copy_of` (an object's id: a copy keeps its height, turn, species and model, and leaves its group). `at`: 1 to 200 positions inside the zone (refused outside, naming the zone); each object is made by
+  `newBuiltInObject` / `createModelElement`, put on the Ground at its position, then brought to the height asked (the foot stays), named without clashing. `meta.area` frames the journal's images on the new objects. A built-in `type` is the
+  generic shape (tinted `#3E5FA8`): a bundled model looks better.
+
+**What the stores' tools plug into.** A texture or a model downloaded for a Scene is used by `set_ground` through its `tex:…` id once `installerTexturesUtilisateur` has registered it (its `usages` decide where it is accepted), and by
+`add_object` / `edit_objects` through its file name, once it is in `deps.ownedModels()`. Nothing else is to be changed in these tools.
+
+**Testing.** `tests/scene-corrections.test.mjs` (the pure module on a real Scene: foot, filters, usages, bounds, refusals), `tests/mcp-scene-tools.test.mjs` (the tools through a stand-in `deps.change`: labels in both languages, groups,
+`area`, a refusal writes nothing and journals nothing); the Scene is `tests/helpers/ground-scene.mjs`.
 
 ## Extending
 

@@ -7,8 +7,11 @@
 
 import { S, tr } from './state.js';
 import { handleMessage, describeTool } from './mcp-protocol.js';
-import { makeTools, INSTRUCTIONS, cameraOfView, groundYAt, cameraFieldOf, boundsOfObjects, framingView } from './mcp-tools.js';
+import { makeTools, INSTRUCTIONS, cameraOfView, groundYAt, aspectOf, boundsOfObjects, framingView, facadesToShow } from './mcp-tools.js';
+import { readBuilding, surroundingsOf } from './building-reading.js';
+import { estUnBatimentPlace } from './batiment-element.js';
 import { makeAiChangeRunner } from './ai-changes.js';
+import { listModels } from './model-store.js';
 import { importerPourIA, importEnCours } from './real-place-ui.js';
 import { connectionTexts, iaPrete } from './mcp-status.js';
 
@@ -132,7 +135,16 @@ function changeView(states, area, sceneId){
     : { minX: Math.min(b.minX, area.minX), maxX: Math.max(b.maxX, area.maxX), minZ: Math.min(b.minZ, area.minZ),
       maxZ: Math.max(b.maxZ, area.maxZ), maxY: b.maxY, building: false };
   if (!bounds || !page || !(page.w > 0) || !(page.h > 0)) return null;
-  return framingView(bounds, { fovY: cameraFieldOf(page).vertical_deg, pageAspect: page.w / page.h, imageAspect: CHANGE_IMAGE.width / CHANGE_IMAGE.height });
+  // A building too large to be seen whole: one of its facades, read with what surrounds it.
+  let facades = null, obstacles = [];
+  if (bounds.building) {
+    const objects = (page.pages && page.pages[0] && page.pages[0].objects) || [];
+    const o = states.find(Boolean);
+    try { facades = facadesToShow(readBuilding(o, surroundingsOf(objects, o.id, estUnBatimentPlace))); } catch (e) { facades = null; }
+    // What may hide a facade from the camera: the trees, and the other buildings.
+    obstacles = objects.filter(x => x.id !== o.id && (x.objType === 'arbre' || estUnBatimentPlace(x))).map(x => ({ x: x.wxFloor, z: x.wzFloor }));
+  }
+  return framingView(bounds, { pageAspect: page.w / page.h, imageAspect: CHANGE_IMAGE.width / CHANGE_IMAGE.height }, facades, obstacles);
 }
 
 /**
@@ -193,7 +205,7 @@ export function cablerConnexionIA(rappels){
     view: (states, area, id) => changeView(states, area, id),
     image: async (id, view) => {
       const scene = S.scenes.find(x => x.id === id);
-      return scene ? sceneImage(scene, view ? cameraOfView(view, groundYAt(scene, view.look_at_x, view.look_at_z)) : null, CHANGE_IMAGE) : null;
+      return scene ? sceneImage(scene, view ? cameraOfView(view, groundYAt(scene, view.look_at_x, view.look_at_z), aspectOf(scene)) : null, CHANGE_IMAGE) : null;
     },
     snapshot: () => _rappels.snapshot(), dropSnapshot: () => _rappels.dropSnapshot(),
     undoDepth: () => _rappels.undoDepth(), undoStack: () => S.undoStack,
@@ -208,6 +220,7 @@ export function cablerConnexionIA(rappels){
     change: (scene, meta, apply) => _runner.change(scene, meta, apply),
     noteDownload: (scene, download) => _runner.noteDownload(scene.id, download),
     translate: tr,
+    ownedModels: () => listModels(),
   });
   const serverInfo = { name: 'storyboarder', title: 'Storyboarder', version: _rappels.version || '' };
   api.onMcpRequest(async (n, message) => {

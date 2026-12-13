@@ -12,6 +12,7 @@ import { DETAIL_LEVELS, ZONE_SIDE_MAX } from './osm-scene.js';
 import { estUnBatimentPlace, encombrementDuBatiment } from './batiment-element.js';
 import { makeReadTools } from './mcp-read-tools.js';
 import { makeBuildingTools } from './mcp-building-tools.js';
+import { makeSceneTools } from './mcp-scene-tools.js';
 import { readSceneThings, LIST_CAP } from './scene-reading.js';
 import { buildingAt } from './building-reading.js';
 import { hauteurDuRelief } from './terrain-relief.js';
@@ -110,6 +111,9 @@ export function sceneSummary(scene, { near = null, max = LIST_CAP } = {}){
   };
 }
 
+/** The aspect (width / height) of a Scene's drawing. */
+export const aspectOf = (scene) => (scene && scene.w > 0 && scene.h > 0 ? scene.w / scene.h : 4 / 3);
+
 /** The world height of a Scene's ground at (x, z) metres: the Panel's ground plus its relief there. */
 export function groundYAt(scene, x, z){
   const panel = panelOf(scene);
@@ -127,7 +131,7 @@ function cameraOfStanding(scene, from){
     throw new ToolError(`The point (${from.x}, ${from.z}) is inside the building ${inside.id} « ${inside.name} » (${inside.height_m} m high): a camera there sees its walls from within. `
       + `Stand outside, for example at (${inside.exit.x}, ${inside.exit.z}), or raise eye_height above ${inside.height_m} m.`);
   }
-  return cameraOfFrom(from, groundYAt(scene, from.x, from.z), scene.w > 0 && scene.h > 0 ? scene.w / scene.h : 4 / 3);
+  return cameraOfFrom(from, groundYAt(scene, from.x, from.z), aspectOf(scene));
 }
 
 /** The bounds of a view asked for scene_preview (metres, degrees). */
@@ -140,7 +144,7 @@ export const VIEW_LIMITS = Object.freeze({ distance: [1, 2000], pitch: [2, 90], 
  * degrees (90: from straight above). The camera's own fields (scene3d.js: an orbit point, a distance, rotX the
  * pitch, rotY the turn; rotY 0 looks north, the camera on the south). Throws on a value out of bounds.
  */
-export function cameraOfView(view, groundY = GROUND_Y_DEFAULT_3D){
+export function cameraOfView(view, groundY = GROUND_Y_DEFAULT_3D, aspect = 4 / 3){
   const num = (k, d) => (view[k] === undefined ? d : Number(view[k]));
   const v = { x: num('look_at_x', 0), z: num('look_at_z', 0), y: num('look_at_height', 0), distance: num('distance', 60),
     facing: num('facing', 0), pitch: num('pitch', 35) };
@@ -150,9 +154,20 @@ export function cameraOfView(view, groundY = GROUND_Y_DEFAULT_3D){
   within(v.pitch, VIEW_LIMITS.pitch, 'pitch');
   within(v.y, VIEW_LIMITS.height, 'look_at_height');
   const rad = Math.PI / 180;
-  return { camRotX: Math.min(89.9, v.pitch) * rad, camRotY: -((((v.facing % 360) + 360) % 360) * rad), camDist: v.distance,
+  const camera = { camRotX: Math.min(89.9, v.pitch) * rad, camRotY: -((((v.facing % 360) + 360) % 360) * rad), camDist: v.distance,
     camWx: v.x, camWy: groundY + v.y, camWz: v.z };
+  // A field asked (horizontal): the camera's vertical one for this image; none: the Scene's own.
+  if (view.field !== undefined) {
+    const field = Number(view.field);
+    if (!Number.isFinite(field)) throw new ToolError('view.field must be a number.');
+    within(field, FROM_LIMITS.field, 'field');
+    camera._previewFovY = verticalField(field, aspect);
+  }
+  return camera;
 }
+
+/** The camera's vertical field (degrees, scene3d.js) for a horizontal one asked, through the image's aspect. */
+const verticalField = (horizontal, aspect) => Math.round(2 * Math.atan(Math.tan(horizontal * Math.PI / 360) / aspect) * 180 / Math.PI * 100) / 100;
 
 /** The bounds of a `from` view asked for scene_preview (metres, degrees). */
 export const FROM_LIMITS = Object.freeze({ eyeHeight: [0.3, 500], pitch: [-80, 80], coordinate: [-5000, 5000], field: [15, 110] });
@@ -189,9 +204,7 @@ export function cameraOfFrom(from, groundY = GROUND_Y_DEFAULT_3D, aspect = 4 / 3
   const rad = Math.PI / 180, f = (((v.facing % 360) + 360) % 360) * rad, p = v.pitch * rad;
   // The line of sight: north is −z, east +x; pitch down lowers y.
   const ahead = { x: Math.sin(f) * Math.cos(p), y: -Math.sin(p), z: -Math.cos(f) * Math.cos(p) };
-  // The camera's field is vertical (scene3d.js): the horizontal one asked, through the image's aspect.
-  const fovY = 2 * Math.atan(Math.tan(v.field * rad / 2) / aspect) / rad;
-  return { camRotX: p, camRotY: -f, camDist: FROM_AHEAD, _previewFovY: Math.round(fovY * 100) / 100,
+  return { camRotX: p, camRotY: -f, camDist: FROM_AHEAD, _previewFovY: verticalField(v.field, aspect),
     camWx: v.x + ahead.x * FROM_AHEAD, camWy: groundY + v.eye_height + ahead.y * FROM_AHEAD, camWz: v.z + ahead.z * FROM_AHEAD };
 }
 
@@ -227,43 +240,103 @@ export function boundsOfObjects(states){
   return { ...b, building: placed.length === 1 && estUnBatimentPlace(placed[0]) };
 }
 
-/** How a change's images look at what it touched: a building from three-quarters, the rest from above. */
-export const FRAMING = Object.freeze({ facing: 45, pitch: 30, margin: 1.1, closest: 8 });
+/**
+ * How a change's images look at what it touched (degrees, metres): `field`, their horizontal field of view;
+ * a building from three-quarters (`facing`, `pitch`), whole when the circle around its foot is within
+ * `wholeRadius`, else one of its facades, `partHalf` to each side of its middle, seen `partSkew` off its axis
+ * and `partPitch` down; what stands (higher than `standing`: trees, objects, fences) tilted `standingPitch` down
+ * so that a height shows; the ground from straight above. `margin` around, never closer than `closest`.
+ */
+export const FRAMING = Object.freeze({ field: 50, facing: 45, pitch: 30, wholeRadius: 22, partHalf: 16, partSkew: 25, partPitch: 35,
+  standing: 0.5, standingPitch: 40, margin: 1.1, closest: 8 });
 
 /**
- * The view (for cameraOfView) that shows `bounds` (boundsOfObjects) whole in an image of `imageAspect`
- * (width / height) cut out of the middle of the Scene's drawing, whose camera has the vertical field `fovY`
- * (degrees) and the aspect `pageAspect`. One building: from three-quarters (FRAMING.facing, .pitch), all of
- * it inside; anything else (ground, paths, several objects): from straight above, north up, over their
- * bounds. Null bounds: null (the Scene's own camera).
+ * From how far a camera looking toward `facing` (compass degrees), `pitch` degrees down, holds every one of
+ * `points` ([x east, y up, z south], metres from the point looked at) in an image whose half-fields have the
+ * tangents tanH and tanV. A point nearer the camera than the point looked at needs more distance than its
+ * offset in the image alone says.
  */
-export function framingView(bounds, { fovY, pageAspect, imageAspect }){
+export function fitDistance(points, facing, pitch, tanH, tanV){
+  const f = facing * Math.PI / 180, p = pitch * Math.PI / 180;
+  const right = [Math.cos(f), 0, Math.sin(f)];
+  const up = [Math.sin(f) * Math.sin(p), Math.cos(p), -Math.cos(f) * Math.sin(p)];
+  const back = [-Math.sin(f) * Math.cos(p), Math.sin(p), Math.cos(f) * Math.cos(p)];
+  const dot = (q, v) => q[0] * v[0] + q[1] * v[1] + q[2] * v[2];
+  let fit = 0;
+  for (const q of points) {
+    const near = dot(q, back);
+    fit = Math.max(fit, Math.abs(dot(q, right)) / tanH + near, Math.abs(dot(q, up)) / tanV + near);
+  }
+  return fit;
+}
+
+/**
+ * The facades of a building (building-reading.js, readBuilding) a change's image may show when the building is
+ * too large to be seen whole, the best first: those that look at something open (a square, a street, open
+ * ground) by length, then the others by length.
+ */
+export function facadesToShow(reading){
+  const facades = ((reading && reading.facades) || []).filter(f => f.centre && Number.isFinite(f.faces_degrees));
+  const open = (f) => !!f.looks_at && !['party_wall', 'courtyard', 'building'].includes(f.looks_at.kind);
+  return facades.slice().sort((p, q) => (open(q) - open(p)) || (q.length_m - p.length_m));
+}
+
+/** Is the point p inside the triangle a, b, c (on the ground: { x, z })? */
+function inTriangle(p, a, b, c){
+  const side = (u, v) => (p.x - v.x) * (u.z - v.z) - (u.x - v.x) * (p.z - v.z);
+  const d1 = side(a, b), d2 = side(b, c), d3 = side(c, a);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
+
+/**
+ * The view (for cameraOfView, with its `field`) that shows `bounds` (boundsOfObjects) in an image of
+ * `imageAspect` (width / height) cut out of the middle of the Scene's drawing, of aspect `pageAspect`. One
+ * building: from three-quarters, all of it inside; too large for that (FRAMING.wholeRadius) and `facades`
+ * given (facadesToShow: [{ centre: { x, z }, faces_degrees, length_m }], the best first): a stretch of one of
+ * them, from its open side, the first with the fewest `obstacles` ([{ x, z }]: trees, other buildings) standing
+ * between the camera and the wall. What stands: tilted, north up. The ground: from straight above, north up.
+ * Null bounds: null (the Scene's own camera).
+ */
+export function framingView(bounds, { pageAspect, imageAspect }, facades = null, obstacles = []){
   if (!bounds) return null;
-  const tv = Math.tan((fovY * Math.PI / 180) / 2), th = tv * pageAspect;
+  const th = Math.tan((FRAMING.field * Math.PI / 180) / 2), tv = th / pageAspect;
   // The image keeps the middle of the drawing: its sides, or its top and bottom, are cut.
   const [tanH, tanV] = pageAspect > imageAspect ? [tv * imageAspect, tv] : [th, th / imageAspect];
   const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2;
-  const halfX = (bounds.maxX - bounds.minX) / 2, halfZ = (bounds.maxZ - bounds.minZ) / 2;
+  const halfX = (bounds.maxX - bounds.minX) / 2, halfZ = (bounds.maxZ - bounds.minZ) / 2, half = bounds.maxY / 2;
   const [lo, hi] = VIEW_LIMITS.distance;
-  const within = (d) => round(Math.min(hi, Math.max(lo, FRAMING.closest, d)), 2);
+  const view = (x, z, y, points, facing, pitch) => ({ look_at_x: round(x, 2), look_at_z: round(z, 2), look_at_height: round(y, 2),
+    distance: round(Math.min(hi, Math.max(lo, FRAMING.closest, fitDistance(points, facing, pitch, tanH, tanV) * FRAMING.margin)), 2),
+    facing: round(((facing % 360) + 360) % 360, 2), pitch, field: FRAMING.field });
   if (bounds.building) {
-    // The cylinder around the building (the circle around its foot, from ground to top), seen tilted: the
-    // distance from which every point of its two rims falls inside the image (a point nearer the camera than
-    // the middle needs more distance than its offset alone says).
-    const r = Math.max(halfX, halfZ), half = bounds.maxY / 2, p = FRAMING.pitch * Math.PI / 180;
-    let fit = 0;
-    for (let a = 0; a < 360; a += 5) for (const y of [-half, half]) {
-      const side = r * Math.cos(a * Math.PI / 180), along = r * Math.sin(a * Math.PI / 180);   // along: toward the camera
-      const near = along * Math.cos(p) + y * Math.sin(p), up = y * Math.cos(p) - along * Math.sin(p);
-      fit = Math.max(fit, Math.abs(side) / tanH + near, Math.abs(up) / tanV + near);
+    const r = Math.max(halfX, halfZ);
+    if (facades && facades.length && r > FRAMING.wholeRadius) {
+      // A stretch of a facade, ground to top: the camera on its open side, a little off its axis for the relief.
+      let best = null;
+      for (const facade of facades) {
+        const n = facade.faces_degrees * Math.PI / 180, w = Math.min(facade.length_m / 2, FRAMING.partHalf);
+        const along = [Math.cos(n), 0, Math.sin(n)];
+        const points = [-1, 1].flatMap(k => [-half, half].map(y => [along[0] * w * k, y, along[2] * w * k]));
+        const v = view(facade.centre.x, facade.centre.z, half, points, facade.faces_degrees + 180 + FRAMING.partSkew, FRAMING.partPitch);
+        // What stands between the camera (its foot on the ground) and the stretch of wall hides it.
+        const f = v.facing * Math.PI / 180, reach = v.distance * Math.cos(v.pitch * Math.PI / 180);
+        const foot = { x: v.look_at_x - Math.sin(f) * reach, z: v.look_at_z + Math.cos(f) * reach };
+        const ends = [-1, 1].map(k => ({ x: facade.centre.x + along[0] * w * k, z: facade.centre.z + along[2] * w * k }));
+        const hidden = obstacles.filter(o => inTriangle(o, foot, ends[0], ends[1])).length;
+        if (!best || hidden < best.hidden) best = { v, hidden };
+        if (!hidden) break;
+      }
+      return best.v;
     }
-    const d = fit * FRAMING.margin;
-    return { look_at_x: round(cx, 2), look_at_z: round(cz, 2), look_at_height: round(bounds.maxY / 2, 2),
-      distance: within(d), facing: FRAMING.facing, pitch: FRAMING.pitch };
+    // The cylinder around the building: the circle around its foot, from ground to top.
+    const points = [];
+    for (let a = 0; a < 360; a += 5) for (const y of [-half, half]) points.push([r * Math.cos(a * Math.PI / 180), y, r * Math.sin(a * Math.PI / 180)]);
+    return view(cx, cz, half, points, FRAMING.facing, FRAMING.pitch);
   }
-  // From above: the ground's bounds fit, the camera lifted by what stands on them.
-  const d = Math.max(halfX / tanH, halfZ / tanV) * FRAMING.margin + bounds.maxY;
-  return { look_at_x: round(cx, 2), look_at_z: round(cz, 2), look_at_height: 0, distance: within(d), facing: 0, pitch: 90 };
+  const stands = bounds.maxY > FRAMING.standing;
+  const ys = stands ? [-half, half] : [0];
+  const points = [-1, 1].flatMap(i => [-1, 1].flatMap(k => ys.map(y => [halfX * i, y, halfZ * k])));
+  return view(cx, cz, stands ? half : 0, points, 0, stands ? FRAMING.standingPitch : 90);
 }
 
 /**
@@ -355,7 +428,7 @@ export function makeTools(deps){
         + 'the distance, the direction faced and the tilt) or `from` (standing at x, z with the eye at a height, looking toward a compass direction, '
         + 'as a photo taken in the street, with a photo\'s wide field; refused inside a building). Opens the Scene in Storyboarder; a view chosen '
         + 'is for this image only, the Scene\'s camera is put back. With `view` the field is the Scene camera\'s, narrow (about 17° by 23° for a default Scene: '
-        + 'a telephoto lens, good from far and from above); with `from` it is the one asked (`field`).',
+        + 'a telephoto lens, good from far and from above) unless `field` is given; with `from` it is a photo\'s (`field`, 65° by default).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -370,6 +443,7 @@ export function makeTools(deps){
               distance: { type: 'number', description: 'From how far, metres (1 to 2000; 60 by default).' },
               facing: { type: 'number', description: 'The direction the camera looks toward, compass degrees: 0 north, 90 east, 180 south, 270 west (0 by default).' },
               pitch: { type: 'number', description: 'How far it looks down, degrees: 90 from straight above, 10 nearly level (2 to 90; 35 by default).' },
+              field: { type: 'number', description: `The horizontal field of view, degrees (${FROM_LIMITS.field[0]} to ${FROM_LIMITS.field[1]}); without it, the Scene camera's own narrow field.` },
             },
           },
           from: {
@@ -390,17 +464,18 @@ export function makeTools(deps){
       run: async ({ scene_id, view, from }) => {
         const scene = sceneOf(deps.scenes(), scene_id);
         if (view && from) throw new ToolError('Give view or from, not both.');
-        const camera = view ? cameraOfView(view, groundYAt(scene, Number(view.look_at_x) || 0, Number(view.look_at_z) || 0)) : from ? cameraOfStanding(scene, from) : null;
+        const camera = view ? cameraOfView(view, groundYAt(scene, Number(view.look_at_x) || 0, Number(view.look_at_z) || 0), aspectOf(scene)) : from ? cameraOfStanding(scene, from) : null;
         const img = await deps.preview(scene, camera);
         if (!img || !img.data) throw new ToolError('The Scene could not be drawn (was it closed while drawn?). Try again.');
         const said = from ? `Scene « ${scene.name} », from (${from.x}, ${from.z}) toward ${from.facing}°, eye ${from.eye_height === undefined ? 1.6 : from.eye_height} m above the ground; field of view ${from.field === undefined ? FROM_FIELD : from.field}° horizontal.`
-          : camera ? `Scene « ${scene.name} », from the view asked.` : `Scene « ${scene.name} », as its camera sees it.`;
+          : camera ? `Scene « ${scene.name} », from the view asked${view.field === undefined ? `, with the Scene's own field of view (${Math.round(cameraFieldOf(scene).horizontal_deg)}° horizontal)` : ''}.` : `Scene « ${scene.name} », as its camera sees it.`;
         return { content: [{ type: 'image', data: img.data, mimeType: img.mimeType || 'image/jpeg' }, { type: 'text', text: said }] };
       },
     },
   ];
-  // The reading tools go right after read_scene; the tools that correct a building after scene_preview.
+  // The reading tools go right after read_scene; the tools that correct a building after scene_preview, then those that correct the ground and the objects.
   tools.splice(tools.findIndex(t => t.name === 'read_scene') + 1, 0, ...makeReadTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeBuildingTools(deps, { sceneOf, objectsOf }));
+  tools.push(...makeSceneTools(deps, { sceneOf, objectsOf }));
   return tools;
 }
