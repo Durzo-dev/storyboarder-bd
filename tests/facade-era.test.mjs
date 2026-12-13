@@ -122,7 +122,9 @@ describe('the facade of a dwelling, by its era', () => {
     assert.equal(of(1880, 3).balcony.kind, 'single');
     assert.equal(of(1880, 2).balcony, null, 'a house of two levels has none');
     assert.equal(of(1930, 3).balcony, null);
-    assert.deepEqual([of(1930, 4).balcony.railing, of(1930, 4).balcony.alternate], ['wall', true]);
+    // Seen at Lyon's États-Unis and Villeurbanne's Gratte-ciel: few balconies, one window in four, in a stack.
+    assert.deepEqual([of(1930, 4).balcony.railing, of(1930, 4).balcony.every, of(1930, 4).balcony.alternate], ['wall', 4, undefined]);
+    assert.equal(of(2000, 3).balcony.alternate, true);
     assert.equal(of(1960, 3).balcony, null);
     assert.deepEqual([of(1960, 4).balcony.kind, of(1960, 4).balcony.levels], ['running', 'upper']);
     assert.equal(of(2000, 2).balcony, null);
@@ -153,6 +155,9 @@ describe('where a balcony hangs', () => {
     assert.equal(balconyAt({ ...noble, levels: 'upper' }, 6, 6), null);
     assert.deepEqual([0, 1, 2, 3].map(bay => !!balconyAt({ ...noble, levels: 'upper', alternate: true }, 1, 4, bay)), [true, false, true, false]);
     assert.deepEqual([0, 1, 2].map(bay => !!balconyAt({ ...noble, levels: 'upper' }, 1, 4, bay)), [true, true, true]);
+    // `every`: one window in so many, the middle one of each run (a wall of two windows has none), the same on every floor.
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(bay => !!balconyAt({ ...noble, levels: 'upper', every: 4 }, 1, 4, bay)), [false, false, true, false, false, false, true]);
+    assert.deepEqual([1, 2, 3].map(level => !!balconyAt({ ...noble, levels: 'upper', every: 4 }, level, 4, 2)), [true, true, true]);
     assert.equal(balconyAt(null, 2, 6), null);
   });
   test('group: balconies two windows wide, a bare window between them', () => {
@@ -236,14 +241,14 @@ describe('at the import (« Realistic »)', () => {
     assert.deepEqual(front.map(o => !!o.balcony), [true, true, false, true, true]);
     assert.equal(balconiesOf(b).length, 6, 'two balconies a floor, never one over the whole facade');
   });
-  test('a block of 1930 with four levels: masonry balconies, one window in two', () => {
+  test('a block of 1930 with four levels: masonry balconies, one window in four', () => {
     const t = translateOsm({ elements: [road, way(7, BOXES[2], { 'building:levels': '4' })] }, { centre, halfSize: 75, records: readBdnb([row('c', BOXES[2], 1930)], centre), detail: 'realistic' });
     const b = t.buildings[0].building;
     const front = windows(b).filter(o => south(b, o) && levelOf(b, o) === 2).sort((p, q) => p.le - q.le);
     assert.ok(front.length >= 6, `${front.length} windows on the street side of the second floor`);
     const hung = front.map(o => !!o.balcony);
     assert.ok(hung.some(Boolean) && hung.some(v => !v));
-    for (let i = 1; i < hung.length; i++) assert.notEqual(hung[i], hung[i - 1], 'one in two');
+    assert.deepEqual(hung, hung.map((_, i) => i % 4 === 2), 'one in four, the third of each run');
     assert.ok(b.ouvertures.filter(o => o.balcony).every(o => o.balcony === 'single' && o.railing === 'wall' && o.railingColour === RAILING_COLOURS.wall));
   });
   test('the street side is every wall that runs the way of the door wall: a facade in two walls, not the cut corner, not the back', () => {

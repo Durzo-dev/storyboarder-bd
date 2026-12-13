@@ -118,10 +118,10 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    window of the street side that has no balcony), what its region changes in a period (`REGION_RULES`: Alsace
    before 1850 has a low window on a sill and no guard), and its balconies by count of levels (`ERA_RULES`, `balconyAt`: the two
    running balconies of a block of 1850-1914 with five levels or more, single ones on the first floor of a
-   smaller one, masonry ones one window in two from 1915, balconies two windows wide with a bare window between them (`group`) on every floor from 1946, glazed ones
+   smaller one, masonry ones one window in four from 1915 (`every`, the third of each run of four, none on a short wall: a block of the 1930s has few, in a stack), balconies two windows wide with a bare window between them (`group`) on every floor from 1946, glazed ones
    after 1975), ⚠️ a table from general knowledge, checked against street photos for the city blocks of before 1915
    (Lyon, Montpellier; Paris as a control) and the old houses of a small town (Eguisheim, Pézenas; Obernai and
-   Uzès as controls), not for what was built after 1914; the region keeps the colours; a
+   Uzès as controls), and the blocks of the 1930s (Lyon's États-Unis; Villeurbanne's Gratte-ciel as a control), not for what was built after 1945; the region keeps the colours; a
    building that is not a dwelling, or whose year is unknown, keeps the facade above. In `generateOpenings`
    (osm-scene.js): a tall window is cut to leave `WINDOW_HEAD` under the ceiling; balconies hang on the street
    side only (the walls that run the way of a ground-floor wall holding a door, within 15°), never on the ground

@@ -49,16 +49,17 @@ export const PLAIN_SPACING = 2.6;
  * WHAT EACH PERIOD SHOWS (a dwelling's facade). `window`: its size and sill (m); `spacing`: a window every so
  * many metres of wall (with shutters, wide enough for two open leaves between two windows: seen, the shutters
  * of neighbours touching); `shutters`, `surround`: does it wear them (a block of more than `shuttersUpTo` levels,
- * 4 unless said, never wears shutters); `balconies`: [{ from, kind, railing, depth, levels, alternate?, group? }], the FIRST rule whose
+ * 4 unless said, never wears shutters); `balconies`: [{ from, kind, railing, depth, levels, alternate?, every?, group? }], the FIRST rule whose
  * `from` the building's count of levels reaches applies (the tallest first). `levels`: 'noble' (the second floor and the top
  * one, a Haussmann block's two running balconies), 'first' (the first floor), 'upper' (every floor above the
- * ground); `alternate`: one window in two; `group`: so many windows share a balcony, the next has none.
+ * ground); `alternate`: one window in two; `every`: one window in so many, the middle one of each run, so that a short wall has none (seen on street
+ * photos of Lyon's États-Unis and Villeurbanne's Gratte-ciel: a block of the 1930s has few balconies, in a stack); `group`: so many windows share a balcony, the next has none.
  *   - before 1700: small windows set far apart, shutters, stone surrounds, no balcony;
  *   - 1700-1849: taller windows, closer, shutters, surrounds, no balcony;
  *   - 1850-1914: tall French windows; a block of five levels or more has its two running balconies of
  *     ironwork, a house of three or four levels single ones on its first floor;
  *   - 1915-1945: wider windows, shutters, no surround; a block of four levels or more has masonry balconies,
- *     one window in two;
+ *     one window in four;
  *   - 1946-1975: wide windows far apart, no shutters (roller blinds), no surround; a block of four levels or
  *     more has balconies two windows wide on every floor;
  *   - after 1975: wide windows, no shutters, no surround; a block of three levels or more has glazed balconies.
@@ -90,7 +91,7 @@ export const ERA_RULES = Object.freeze({
     { from: 5, kind: 'running', railing: 'bars', depth: 0.8, levels: 'noble' },
     { from: 3, kind: 'single', railing: 'bars', depth: 0.6, levels: 'first' }] },
   '1915-1945': { window: { largeur: 1.2, hauteur: 1.5, y: 0.9 }, spacing: 3, shutters: true, surround: false, balconies: [
-    { from: 4, kind: 'single', railing: 'wall', depth: 0.8, levels: 'upper', alternate: true }] },
+    { from: 4, kind: 'single', railing: 'wall', depth: 0.8, levels: 'upper', every: 4 }] },
   '1946-1975': { window: { largeur: 1.6, hauteur: 1.4, y: 0.9 }, spacing: 3.4, shutters: false, surround: false, balconies: [
     { from: 4, kind: 'running', railing: 'bars', depth: 1, levels: 'upper', group: 2 }] },
   'after-1975': { window: { largeur: 1.5, hauteur: 1.35, y: 0.9 }, spacing: 3.2, shutters: false, surround: false, balconies: [
@@ -105,7 +106,7 @@ export const ERA_RULES = Object.freeze({
 export function balconyAt(balcony, level, count, bay = 0){
   if (!balcony || level < 1 || level >= count) return null;
   const on = balcony.levels === 'noble' ? level === 2 || level === count - 1 : balcony.levels === 'first' ? level === 1 : true;
-  if (!on || (balcony.alternate && bay % 2 === 1)) return null;
+  if (!on || (balcony.alternate && bay % 2 === 1) || (balcony.every > 0 && bay % balcony.every !== balcony.every >> 1)) return null;
   // In groups: `group` windows share a balcony, the next one has none (it cuts the run: balconies.js).
   if (balcony.group > 0 && bay % (balcony.group + 1) === balcony.group) return null;
   return { kind: balcony.kind, railing: balcony.railing, depth: balcony.depth };
