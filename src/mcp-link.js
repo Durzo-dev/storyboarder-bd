@@ -15,6 +15,7 @@ import { listModels } from './model-store.js';
 import { importerPourIA, importEnCours } from './real-place-ui.js';
 import { connectionTexts, iaPrete } from './mcp-status.js';
 import { streetPhotoView } from './street-photo-image.js';
+import { storeGestures, aiDownloads } from './mcp-stores-link.js';
 
 const $ = (id) => document.getElementById(id);
 /**
@@ -150,18 +151,11 @@ function changeView(states, area, sceneId){
 
 /**
  * The downloads an AI made for a Scene (textures, models), for its changes' review: which object state uses
- * one, which must stay whatever the review says (owned before the AI, or used elsewhere in the Project), and
- * how to remove those nothing uses any more at « Validate » (ai-changes.js, plan). Until the stores' tools
- * fill them in, nothing is deleted.
+ * one, which must stay whatever the review says (used elsewhere in the Project; one the user owned before is
+ * never declared), and how to delete those nothing uses any more at « Validate » (ai-changes.js, plan;
+ * mcp-stores-link.js).
  */
-const AI_DOWNLOADS = {
-  /** (state, { kind, id }) => boolean. Null: no download is ever deleted. */
-  uses: null,
-  /** ({ kind, id }, journaledObjectIds) => boolean. */
-  keep: () => true,
-  /** async ([{ kind, id }]) => void. */
-  remove: async () => {},
-};
+const AI_DOWNLOADS = aiDownloads(() => _rappels.render());
 
 let _runner = null;
 const _listeners = new Set();
@@ -222,6 +216,8 @@ export function cablerConnexionIA(rappels){
     noteDownload: (scene, download) => _runner.noteDownload(scene.id, download),
     translate: tr,
     ownedModels: () => listModels(),
+    downloadsOf: (scene) => _runner.downloadsOf(scene.id),
+    stores: storeGestures(() => _rappels.render()),
     streetPhotos: (bbox) => window.storyboarderAPI.realPlaceStreetPhotos(bbox),
     photoView: (photo, camera) => streetPhotoView(window.storyboarderAPI, photo, camera),
   });

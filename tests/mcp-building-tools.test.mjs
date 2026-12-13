@@ -44,8 +44,10 @@ describe('MCP, the tools that correct a building, on a real Scene', () => {
   const state = () => JSON.stringify(objects);
 
   test('both tools are listed after scene_preview, with closed schemas and descriptions that name their handles', () => {
-    assert.deepEqual(tools.slice(-5, -3).map(t => t.name), ['set_building', 'set_openings']);
-    for (const t of tools.slice(-5, -3)) {
+    const mine = tools.filter(t => ['set_building', 'set_openings'].includes(t.name));
+    assert.deepEqual(mine.map(t => t.name), ['set_building', 'set_openings']);
+    assert.ok(tools.findIndex(t => t.name === 'set_building') > tools.findIndex(t => t.name === 'scene_preview'));
+    for (const t of mine) {
       assert.equal(t.inputSchema.additionalProperties, false);
       assert.match(t.description, /read_building/);
       assert.ok(t.description.length > 600, `${t.name} says enough for a first call`);

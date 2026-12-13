@@ -85,15 +85,26 @@ export function candidatesFor(usage, results){
   const seen = new Set();
   return results.filter(r => {
     if (!r || seen.has(r.id)) return false;
-    const faces = r.details && r.details.faces, name = String(r.nom || '');
-    const fit = FREE.has(r.licence && r.licence.code)
-      && !(r.details && r.details.anime)
-      && faces >= FACES.min && faces <= FACES.max
-      && r.poids > 0 && r.poids <= MAX_BYTES
-      && u.name.test(name) && !EXCLUDED.test(name) && !(u.not && u.not.test(name));
+    const name = String(r.nom || '');
+    const fit = fitsRules(r) && u.name.test(name) && !(u.not && u.not.test(name));
     if (fit) seen.add(r.id);
     return fit;
   });
+}
+
+/**
+ * THE RULES EVERY STORE MODEL MEETS, whoever chooses it (the import, or an AI through search_models): a free
+ * licence, not animated, faces and weight within bounds, and a name that is not a pack, a scene or a cartoon.
+ * What the name must SAY is the caller's (a use's pattern, or the words of a query).
+ */
+export function fitsRules(r){
+  if (!r) return false;
+  const faces = r.details && r.details.faces, name = String(r.nom || '');
+  return FREE.has(r.licence && r.licence.code)
+    && !(r.details && r.details.anime)
+    && faces >= FACES.min && faces <= FACES.max
+    && r.poids > 0 && r.poids <= MAX_BYTES
+    && !EXCLUDED.test(name);
 }
 
 /** The uses an import holds (its elements' built-in objects with no model yet: the bank's first), the most present first. */

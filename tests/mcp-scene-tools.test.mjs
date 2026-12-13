@@ -36,8 +36,10 @@ describe('MCP, the tools that correct the ground and the objects, on a real Scen
 
   test('the three tools are listed after the building tools, with closed schemas and descriptions that name their handles', () => {
     const { tools } = setup();
-    assert.deepEqual(tools.slice(-3).map(t => t.name), ['set_ground', 'edit_objects', 'add_object']);
-    for (const t of tools.slice(-3)) {
+    const mine = tools.filter(t => ['set_ground', 'edit_objects', 'add_object'].includes(t.name));
+    assert.deepEqual(mine.map(t => t.name), ['set_ground', 'edit_objects', 'add_object']);
+    assert.ok(tools.findIndex(t => t.name === 'set_ground') > tools.findIndex(t => t.name === 'set_openings'));
+    for (const t of mine) {
       assert.equal(t.inputSchema.additionalProperties, false);
       assert.match(t.description, /read_scene/);
       assert.ok(t.description.length > 600, `${t.name} says enough for a first call`);

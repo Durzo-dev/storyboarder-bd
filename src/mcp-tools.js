@@ -13,6 +13,7 @@ import { estUnBatimentPlace, encombrementDuBatiment } from './batiment-element.j
 import { makeReadTools } from './mcp-read-tools.js';
 import { makeBuildingTools } from './mcp-building-tools.js';
 import { makeSceneTools } from './mcp-scene-tools.js';
+import { makeStoreTools } from './mcp-store-tools.js';
 import { makePhotoTools } from './mcp-photo-tools.js';
 import { readSceneThings, LIST_CAP } from './scene-reading.js';
 import { buildingAt } from './building-reading.js';
@@ -351,6 +352,7 @@ export function framingView(bounds, { pageAspect, imageAspect }, facades = null,
  *     one undo step and one journaled change per call; `apply(objects)` mutates the Scene's objects array in
  *     place and returns the tool's result, a ToolError it throws leaves nothing changed;
  *   - noteDownload(scene, { kind, id }): a texture or a model downloaded for this Scene;
+ *   - downloadsOf(scene), stores: { textures, models }: what the stores' tools count and fetch with (mcp-store-tools.js);
  *   - translate(en, fr): the application's own wording (the names of the levels it makes).
  */
 export function makeTools(deps){
@@ -478,5 +480,6 @@ export function makeTools(deps){
   tools.splice(tools.findIndex(t => t.name === 'read_scene') + 1, 0, ...makeReadTools(deps, { sceneOf, objectsOf }), ...makePhotoTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeBuildingTools(deps, { sceneOf, objectsOf }));
   tools.push(...makeSceneTools(deps, { sceneOf, objectsOf }));
+  tools.push(...makeStoreTools(deps, { sceneOf, objectsOf }));
   return tools;
 }

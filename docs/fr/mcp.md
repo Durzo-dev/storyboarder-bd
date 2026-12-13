@@ -28,6 +28,9 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `src/mcp-link.js` | Le côté fenêtre : reçoit les messages, relie les outils à l'application, l'onglet IA de la Configuration. |
 | `src/mcp-status.js` | PUR. Ce que dit l'onglet IA : la connexion, et l'état de chaque client. |
 | `src/ai-changes.js` | PUR. Le journal des changements de l'IA dans une Scène (marques, cascade, ce que fait « Valider », fidèle à l'annulation) et l'enveloppe par laquelle passe tout outil qui écrit (`makeAiChangeRunner`). |
+| `src/ai-store-rules.js` | PUR. Ce qu'une IA peut prendre aux stores et ce qu'il en devient : les plafonds par Scène, si une texture sert une place, les modèles Sketchfab offerts, la ligne de crédit, et les téléchargements que « Valider » peut supprimer. |
+| `src/mcp-store-tools.js` | Les outils qui vont chercher aux stores (`search_textures`, `use_texture`, `search_models`, `use_model`), par les gestes des stores dans `deps.stores`. |
+| `src/mcp-stores-link.js` | Leur côté fenêtre : les recherches et téléchargements mêmes de l'application, et ce que « Valider » supprime (`aiDownloads`). |
 | `electron/mcp-clients.js` | Le fichier de réglages de Gemini CLI : l'entrée de Storyboarder ajoutée, le reste gardé. |
 | `tests/mcp.test.mjs` | Schéma, protocole, les outils sur une vraie Scène, le cadrage des images d'un changement, l'enveloppe des outils qui écrivent (une application de remplacement), le point d'accès, le pont. |
 | `tests/building-corrections.test.mjs` | Les corrections d'un bâtiment, sur des bâtiments faits avec les fonctions de l'éditeur et relus par la lecture. |
@@ -37,6 +40,9 @@ les Scènes, importer un lieu réel et voir une Scène en image.
 | `tests/building-reading.test.mjs` | La lecture d'un bâtiment (façades, boussole, ce qu'elles regardent, travées, ouvertures), des listes d'une Scène, et la caméra d'une vue depuis un point, sur des bâtiments faits avec les fonctions de l'éditeur. |
 | `tests/mcp-reading.test.mjs` | Les outils de lecture et le `from` de `scene_preview` sur une vraie Scène. |
 | `tests/ai-changes.test.mjs` | Le journal : la cascade dans les deux sens, ce qui est remis et supprimé, l'annulation. |
+| `tests/ai-store-rules.test.mjs` | Les décisions des stores : plafonds, usages, modèles offerts, ligne de crédit, ce qui est cité. |
+| `tests/mcp-store-tools.test.mjs` | Les outils des stores sur une vraie Scène avec un remplaçant des stores, et ce que « Valider » supprime par le vrai journal. |
+| `tests/app/ai-stores.test.mjs` | Les outils des stores dans l'application réelle aux stores simulés, et la suppression sur ses bibliothèques. |
 
 ## L'activer
 
@@ -139,6 +145,10 @@ par le pont seul fonctionne dès que l'application s'ouvre.
 | `set_ground` | La matière, la teinte et la hauteur de Zones et de Tracés, choisis par ids ou par un filtre nom/genre (une place et ses routes en un appel). Voir « Corriger le sol et les objets ». |
 | `edit_objects` | Déplacer, redimensionner (le pied reste), tourner, changer l'essence ou le modèle de, ou retirer des objets (arbres, mobilier urbain, modèles), par ids ou par filtre. Voir « Corriger le sol et les objets ». |
 | `add_object` | Ajoute un objet intégré, un arbre d'une essence, un modèle ou des copies d'un objet à des positions données dans la zone de la Scène. Voir « Corriger le sol et les objets ». |
+| `search_textures` | Cherche chez Poly Haven et ambientCG une texture qui sert une place (`use`) ; celles que l'utilisateur a déjà viennent d'abord. Voir « Les stores ». |
+| `use_texture` | Télécharge une texture (1k, 6 au plus par Scène), la crédite à la Scène et rend son id `tex:…` et ses usages ; refuse celle qui ne sert pas la place. Voir « Les stores ». |
+| `search_models` | Cherche dans les modèles livrés, ceux de l'utilisateur et, son compte Sketchfab branché, les modèles libres, légers et fixes de Sketchfab. Voir « Les stores ». |
+| `use_model` | Télécharge un modèle offert par `search_models` (14 au plus par Scène), le crédite à la Scène et rend son fichier. Voir « Les stores ». |
 | `create_scene_from_place` | Importe un lieu (nom ou `lat`/`lon`, `size_m`, `detail`) par la fenêtre « Nouvelle scène », que l'utilisateur voit et peut annuler (`importerPourIA`). Après 40 s, il répond que l'import continue (`pending` : un client abandonnerait), la Scène à retrouver par `list_scenes`. Il n'attend pas la revue de l'import (les monuments : la fenêtre reste ouverte dessus pour l'utilisateur) ; un nouvel import est refusé tant que cette revue attend. |
 | `scene_preview` | Ouvre la Scène, attend qu'elle soit construite (un import en cours, `importEnCours` ; pas la fenêtre « Nouvelle scène », qui peut rester ouverte sur une revue), rend un JPEG de sa vue, lu dans le canevas du plan de travail (`boardImage` : dessiné même fenêtre couverte ou réduite, la page jamais ralentie, `backgroundThrottling: false` ; chaque image attendue 120 ms au plus ; `mcp:capture`, une capture d'écran, seulement si le canevas ne se lit pas), 1280 px de large au plus. Avec une `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` en degrés de boussole, `pitch` en degrés vers le bas), la caméra de la Case y est mise pour cette image (`cameraOfView` : le point d'orbite, `camDist`, `camRotX` l'inclinaison, `camRotY` = −facing) puis remise. Avec `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), le cadrage d'une photo prise dans la rue (voir « Une vue depuis un point »). |
 
@@ -283,9 +293,8 @@ avant toute écriture.
   étape d'annulation : Ctrl+Z rend la Scène telle qu'avant « Valider », et la revue avec ses marques. Puis les
   téléchargements (chaque texture ou modèle noté pour la Scène, par `noteDownload` ou par un changement) dont
   aucun objet ne se servira une fois remis (`uses(state, download)`), et que `keep(download, objectIds)` laisse
-  partir (possédé avant l'IA, ou utilisé dans le Projet hors des objets du journal), sont supprimés (`remove`).
-  Ces trois-là viennent de `AI_DOWNLOADS` dans `mcp-link.js` : tant que les outils des stores ne les
-  remplissent pas, rien n'est supprimé. Le compte de la revue (`counts` : gardés, refusés, téléchargements à
+  partir (utilisé dans le Projet hors des objets du journal ; un téléchargement que l'utilisateur possédait avant n'est jamais noté), sont supprimés (`remove`).
+  Ces trois-là viennent de `AI_DOWNLOADS` dans `mcp-link.js` (`aiDownloads`, `mcp-stores-link.js` : voir « Les stores »). Le compte de la revue (`counts` : gardés, refusés, téléchargements à
   supprimer) suit le même plan, et dit donc ce que fera « Valider ».
 - **Fidèle à l'annulation.** Ctrl+Z après un appel de l'IA défait l'appel entier. Chaque changement retient la
   profondeur de la pile d'annulation après son étape, comptée depuis le début de la session (`undoDepth` dans
@@ -424,11 +433,53 @@ y est ajouté). La réponse est un texte et un contenu structuré (le compte ren
   groupe). `at` : de 1 à 200 positions dans la zone (refusé hors d'elle, en nommant la zone) ; chaque objet est fait par `newBuiltInObject` / `createModelElement`, posé sur le Sol à sa position, puis amené à la hauteur
   demandée (le pied reste), nommé sans collision. `meta.area` cadre les images du journal sur les nouveaux objets. Un `type` intégré est la forme générique (teinte `#3E5FA8`) : un modèle de la banque rend mieux.
 
-**Où se branchent les outils des stores.** Une texture ou un modèle téléchargé pour une Scène sert à `set_ground` par son id `tex:…` dès que `installerTexturesUtilisateur` l'a inscrite (ses `usages` décident où elle est
-acceptée), et à `add_object` / `edit_objects` par son nom de fichier, dès qu'il est dans `deps.ownedModels()`. Rien d'autre n'est à changer dans ces outils.
+**Où se branchent les outils des stores.** Une texture ou un modèle téléchargé pour une Scène sert à `set_ground` par son id `tex:…` dès que `installerTexturesUtilisateur` l'a inscrite (ses `usages` décident où elle est acceptée), et à
+`add_object` / `edit_objects` par son nom de fichier, dès qu'il est dans `deps.ownedModels()`. Voir « Les stores ».
 
 **Tester.** `tests/scene-corrections.test.mjs` (le module pur sur une vraie Scène : le pied, les filtres, les usages, les bornes, les refus), `tests/mcp-scene-tools.test.mjs` (les outils par un `deps.change` de remplacement :
 libellés dans les deux langues, groupes, `area`, un refus n'écrit rien et ne journalise rien) ; la Scène est `tests/helpers/ground-scene.mjs`.
+
+## Les stores
+
+`search_textures`, `use_texture`, `search_models` et `use_model` (`src/mcp-store-tools.js`) vont chercher ce qu'une correction demande dans les stores
+qu'utilisent les bibliothèques de l'utilisateur : Poly Haven et ambientCG pour les textures (CC0, 1k), la banque livrée, « Mes modèles » et Sketchfab pour les modèles. Ils font ce que
+font les fenêtres de store de l'utilisateur, par les fonctions mêmes de l'application, reliées dans `src/mcp-stores-link.js` (`storeGestures`, donné aux outils comme `deps.stores`) :
+la recherche, les options et le téléchargement du store de textures (`texturesChercher`, `texturesOptions`, `texturesTelecharger` : 1k, sinon la plus petite offerte ; puis
+`chargerTexturesUtilisateur` l'inscrit pour le Sol, les Tracés et les bâtiments) ; pour les modèles, la session Sketchfab (`sketchfabConnecte`),
+`storeChercher('sketchfab', { texte, facesMax })`, `dejaPossede` et `telechargerEnSilence` (le téléchargement de l'import Réaliste : textures réduites, rangé avec
+« Mes modèles », l'attribution notée), puis `preloadModels`. Ce qui se décide est PUR et dans `src/ai-store-rules.js`.
+
+**Les outils.** Ils ne posent rien dans la Scène : `set_ground`, `set_building`, `add_object` et `edit_objects` le font, avec l'id `tex:…` ou le fichier de modèle qu'ils rendent.
+
+- `search_textures({ query, use?, source? })` : `query` en anglais ; `use`, l'un de `sol`, `route`, `chemin`, `muret`, `cloture`, `haie`, `mur-ext`, `toit`, garde les
+  textures dont les `usages` servent cette place (transmis au store) ; `source` `polyhaven` ou `ambientcg` (les deux par défaut). Les textures de « Mes textures » qui correspondent viennent d'abord, marquées
+  possédées avec leur id `tex:…` (posées sans téléchargement) ; les autres donnent leur source, id, usages, matières, licence. Douze au plus par store ; pas de pagination (affiner la requête). Un store qui
+  ne répond pas est dit, l'autre sert quand même.
+- `use_texture({ scene_id, source, id, for? })` : télécharge (sauf si possédée), déclare, crédite, et répond `texture_id`, `usages`, `downloaded`, `credit` et les outils qui
+  la posent. `for` est la place : une texture dont les usages ne la servent pas est refusée avec ses usages et pourquoi (`textureRefusal`) AVANT le téléchargement quand la recherche de cette connexion les a montrés
+  (ou que la texture est possédée), APRÈS sinon (le téléchargement est alors déclaré, et supprimé à « Valider » si rien ne le garde). Une texture sans image de relief (son grain) ne sert qu'aux murs et aux toits, refusée pour le sol et les Tracés.
+- `search_models({ query })` : la banque livrée et les modèles de l'utilisateur dont le nom dit chaque mot (le « s » d'un pluriel ôté), sans téléchargement ; puis Sketchfab si le compte est connecté (`connected`), sinon une phrase dit que seuls les deux premiers ont été
+  cherchés. Les résultats Sketchfab sont ceux que prend l'import Réaliste (`fitsRules`, `realistic-models.js`, partagé avec lui) : CC0 ou CC BY, pas animé, de 300 à 30 000 faces, 8 Mo au plus, ni lot, ni scène, ni dessin animé, et un nom qui dit la requête.
+- `use_model({ scene_id, id })` : `id` doit être un id que `search_models` a offert dans cette connexion (le résultat, avec son auteur et sa licence, est gardé pour l'attribution) ; les règles sont revérifiées ; le compte doit être encore connecté. Répond le fichier à donner à `add_object` / `edit_objects`.
+
+**Les plafonds.** Pour une Scène, 6 textures et 14 modèles (`STORE_CAPS` ; celui des modèles est le `MAX_DOWNLOADS` de l'import Réaliste), comptés d'après les téléchargements que le journal tient pour la Scène
+(`downloadsOf`) : une texture ou un modèle déjà dans la bibliothèque de l'utilisateur n'en coûte aucun, et le compte repart après « Valider ». Un appel au-delà est refusé AVANT le téléchargement, avec la liste de ce que la Scène tient.
+
+**Ce qui est déclaré, ce qui est crédité.** Chaque téléchargement fait pour un appel est déclaré aussitôt (`deps.noteDownload`) : le changement du journal qui le pose le tient (`uses`), et un téléchargement posé nulle part reste sur la liste. Un téléchargement que l'utilisateur
+avait déjà n'est JAMAIS déclaré : il ne peut donc jamais être supprimé. La ligne de crédit de la Scène (`« Nom » par Auteur, licence, Source`, la ligne qu'écrit l'import Réaliste) est ajoutée aux `creditsDuLieu` du Panneau par `deps.change`, une fois : le Panneau n'est pas journalisé, ce n'est donc ni un changement à
+revoir ni une étape d'annulation.
+
+**À « Valider »** (`aiDownloads`, `mcp-stores-link.js` ; `AI_DOWNLOADS` dans `mcp-link.js`). Un téléchargement est supprimé quand aucun état d'objet laissé après la remise ne le cite (`holds` : toute valeur `tex:…` ou `….glb`, où qu'elle soit dans l'objet : une façade, un Tracé, un modèle)
+ET que rien hors de la revue ne le cite (`citedElsewhere` : chaque objet de chaque Scène et Volume sauf les objets du journal de cette Scène, en UNE passe par plan, non une par téléchargement). Une texture posée par un seul changement refusé est donc supprimée ; posée par deux changements dont un gardé, elle reste ; une texture utilisée par une autre Scène,
+un Volume ou un objet que personne n'a journalisé reste. La suppression fait ce que fait le « Supprimer » de l'utilisateur : une texture par `texturesSupprimer` et le registre relu (elle quitte le menu du Sol) ; un modèle par `deleteModelFile`,
+le cache des modèles, sa correspondance de squelette et sa vignette oubliés ; et sa ligne de crédit quitte la Scène, dans la langue où elle a été écrite. Le compte de la revue (`aiReview.counts().downloads`) est ce plan.
+
+**Limites.** Les autres Projets ne peuvent pas être vérifiés (comme le dit la suppression de l'utilisateur) ; un téléchargement supprimé ne revient pas par Ctrl+Z (les objets alors remis pointent vers ce qui n'est plus là) ; dans le mode des réponses enregistrées de l'application (`STORYBOARD_SIMULER_STORE`)
+les recherches répondent d'après des enregistrements et un téléchargement répond « simulation », rien n'est téléchargé.
+
+**Tester.** `tests/ai-store-rules.test.mjs` (les décisions : les plafonds au seuil et en dessous, les usages, les modèles offerts, le crédit, ce qui est cité), `tests/mcp-store-tools.test.mjs` (les outils sur une vraie Scène avec un remplaçant des stores qui sert les réponses enregistrées
+normalisées par le code même des stores, et l'enveloppe réelle du journal autour de `set_ground` et `add_object` : ce que « Valider » supprime et ne supprime jamais), `tests/app/ai-stores.test.mjs` (l'application réelle aux stores simulés : les recherches par l'IPC réel, une
+texture possédée posée puis refusée, et la suppression sur les bibliothèques mêmes de l'application).
 
 ## Étendre
 

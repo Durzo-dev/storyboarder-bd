@@ -28,6 +28,9 @@ Scenes, import a real place, and see a Scene as an image.
 | `src/mcp-link.js` | The window's side: receives the messages, binds the tools to the application, the AI tab of Settings. |
 | `src/mcp-status.js` | PURE. What the AI tab says: the connection, and each client's state. |
 | `src/ai-changes.js` | PURE. The journal of the AI's changes to a Scene (marks, cascade, what « Validate » does, kept true to undo) and the wrapper every writing tool goes through (`makeAiChangeRunner`). |
+| `src/ai-store-rules.js` | PURE. What an AI may take from the stores and what becomes of it: the caps per Scene, whether a texture serves a place, the Sketchfab models offered, the credit line, and which downloads « Validate » may delete. |
+| `src/mcp-store-tools.js` | The tools that fetch from the stores (`search_textures`, `use_texture`, `search_models`, `use_model`), through the stores' gestures in `deps.stores`. |
+| `src/mcp-stores-link.js` | The window's side of them: the application's own searches and downloads, and what « Validate » deletes (`aiDownloads`). |
 | `electron/mcp-clients.js` | Gemini CLI's settings file: Storyboarder's entry added, the rest kept. |
 | `tests/mcp.test.mjs` | Schema, protocol, the tools on a real Scene, the framing of a change's images, the wrapper of the writing tools (a stand-in application), the endpoint, the bridge. |
 | `tests/building-reading.test.mjs` | The reading of a building (facades, compass, what they look at, bays, openings), of a Scene's lists, and the camera of a view from a standing point, on buildings made with the editor's own functions. |
@@ -37,6 +40,9 @@ Scenes, import a real place, and see a Scene as an image.
 | `tests/mcp-photo-tools.test.mjs` | `place_photos` on a real Scene, through stand-ins for the zone's photos and a photo's picture. |
 | `tests/mcp-building-tools.test.mjs` | `set_building` and `set_openings` on a real Scene, through a stand-in `deps.change`. |
 | `tests/ai-changes.test.mjs` | The journal: the cascade both ways, what is restored and deleted, undo. |
+| `tests/ai-store-rules.test.mjs` | The stores' decisions: caps, usages, offered models, credit line, what is cited. |
+| `tests/mcp-store-tools.test.mjs` | The stores' tools on a real Scene with a stand-in for the stores, and what « Validate » deletes through the real journal. |
+| `tests/app/ai-stores.test.mjs` | The stores' tools in the real application with simulated stores, and the deletion on its own libraries. |
 
 ## Turning it on
 
@@ -131,6 +137,10 @@ the application opens.
 | `set_ground` | The material, tint and height of Zones and Paths, chosen by ids or by a name/kind filter (a square and its roads in one call). See « Correcting the ground and the objects ». |
 | `edit_objects` | Move, resize (the foot stays), turn, change the species or the model of, or remove objects (trees, street furniture, models), by ids or a filter. See « Correcting the ground and the objects ». |
 | `add_object` | Adds a built-in object, a tree of a species, a model or copies of an object at given positions inside the Scene's zone. See « Correcting the ground and the objects ». |
+| `search_textures` | Searches Poly Haven and ambientCG for a texture that serves a place (`use`); those the user already has come first. See « The stores ». |
+| `use_texture` | Downloads a texture (1k, at most 6 per Scene), credits it to the Scene and returns its `tex:…` id and usages; refuses one that does not serve the place. See « The stores ». |
+| `search_models` | Searches the bundled models, the user's models and, with their Sketchfab account connected, Sketchfab's free, light, still models. See « The stores ». |
+| `use_model` | Downloads a model `search_models` offered (at most 14 per Scene), credits it to the Scene and returns its file. See « The stores ». |
 | `create_scene_from_place` | Imports a place (name or `lat`/`lon`, `size_m`, `detail`) through the « New scene » window, which the user sees and may cancel (`importerPourIA`). After 40 s it answers that the import goes on (`pending`: a client would time out), the Scene to be found with `list_scenes`. It does not wait for the review of the import (the monuments: the window stays open on it for the user); a new import is refused while that review waits. |
 | `scene_preview` | Opens the Scene, waits until it is built (an import under way, `importEnCours`; not the « New scene » window, which may stay open on a review), returns a JPEG of its view, read from the board's canvas (`boardImage`: drawn even when the window is covered or minimised, the page never throttled, `backgroundThrottling: false`; each frame waited at most 120 ms; `mcp:capture`, a screenshot, only if the canvas cannot be read), at most 1280 px wide. With a `view` (`look_at_x`, `look_at_z`, `look_at_height`, `distance`, `facing` in compass degrees, `pitch` in degrees down), the Panel's camera is set to it for this image (`cameraOfView`: the orbit point, `camDist`, `camRotX` the pitch, `camRotY` = −facing) and put back after. With `from` (`x`, `z`, `facing`, `eye_height`, `pitch`), the framing of a photo taken in the street (see « A view from a standing point »). |
 
@@ -276,9 +286,8 @@ not before), `images`, `depth`, `refused`. Invalid data is refused before anythi
   object edited by hand since is restored all the same: that is what refusing means. The restoring is ONE undo
   step: Ctrl+Z gives the Scene back as it was before « Validate », and the review with its marks. Then the
   downloads (every texture or model noted for the Scene, `noteDownload` or a change's) that no object will use
-  once restored (`uses(state, download)`), and that `keep(download, objectIds)` lets go (owned before the AI,
-  or used in the Project outside the journal's objects), are removed (`remove`). These three come from
-  `AI_DOWNLOADS` in `mcp-link.js`: until the stores' tools fill them in, nothing is deleted. The review's count
+  once restored (`uses(state, download)`), and that `keep(download, objectIds)` lets go (used in the Project outside the journal's objects; one the user owned before is never noted), are removed (`remove`). These three come from
+  `AI_DOWNLOADS` in `mcp-link.js` (`aiDownloads`, `mcp-stores-link.js`: see « The stores »). The review's count
   (`counts`: kept, refused, downloads to delete) uses the same plan, so it says what « Validate » will do.
 - **True to undo.** Ctrl+Z after an AI call undoes the whole call. Each change remembers the undo stack's depth
   after its step, counted from the session's start (`undoDepth` in `events.js`: a step shifted out by
@@ -417,10 +426,52 @@ a removed object is spliced out, a created one pushed). The answer is text and s
   generic shape (tinted `#3E5FA8`): a bundled model looks better.
 
 **What the stores' tools plug into.** A texture or a model downloaded for a Scene is used by `set_ground` through its `tex:…` id once `installerTexturesUtilisateur` has registered it (its `usages` decide where it is accepted), and by
-`add_object` / `edit_objects` through its file name, once it is in `deps.ownedModels()`. Nothing else is to be changed in these tools.
+`add_object` / `edit_objects` through its file name, once it is in `deps.ownedModels()`. See « The stores ».
 
 **Testing.** `tests/scene-corrections.test.mjs` (the pure module on a real Scene: foot, filters, usages, bounds, refusals), `tests/mcp-scene-tools.test.mjs` (the tools through a stand-in `deps.change`: labels in both languages, groups,
 `area`, a refusal writes nothing and journals nothing); the Scene is `tests/helpers/ground-scene.mjs`.
+
+## The stores
+
+`search_textures`, `use_texture`, `search_models` and `use_model` (`src/mcp-store-tools.js`) fetch what a correction needs from the stores
+the user's own libraries use: Poly Haven and ambientCG for textures (CC0, 1k), the bundled bank, « My models » and Sketchfab for models. They do what
+the user's store windows do, through the application's own functions, bound in `src/mcp-stores-link.js` (`storeGestures`, handed to the tools as `deps.stores`):
+the texture store's search, options and download (`texturesChercher`, `texturesOptions`, `texturesTelecharger`: 1k, else the smallest offered; then
+`chargerTexturesUtilisateur` registers it with the Ground, the Paths and the buildings), and for models the Sketchfab session (`sketchfabConnecte`),
+`storeChercher('sketchfab', { texte, facesMax })`, `dejaPossede` and `telechargerEnSilence` (the Realistic import's download: textures shrunk, filed with
+« My models », the attribution noted), then `preloadModels`. What is decided is PURE and in `src/ai-store-rules.js`.
+
+**The tools.** They lay nothing in the Scene: `set_ground`, `set_building`, `add_object` and `edit_objects` do, with the `tex:…` id or the model file these return.
+
+- `search_textures({ query, use?, source? })`: `query` in English; `use` one of `sol`, `route`, `chemin`, `muret`, `cloture`, `haie`, `mur-ext`, `toit` keeps the
+  textures whose `usages` serve that place (passed to the store); `source` `polyhaven` or `ambientcg` (both by default). The textures of « My textures » that match come first, marked
+  owned with their `tex:…` id (laid with no download); the others give their source, id, usages, materials, licence. At most 12 a store; no paging (refine the query). A store that
+  does not answer is said, the other still serves.
+- `use_texture({ scene_id, source, id, for? })`: downloads (unless owned), declares, credits, and answers with `texture_id`, `usages`, `downloaded`, `credit` and the tools that
+  lay it. `for` is the place: a texture whose usages do not serve it is refused with its usages and why (`textureRefusal`) BEFORE the download when the search of this connection showed them
+  (or the texture is owned), AFTER it otherwise (the download is then declared, and deleted at « Validate » if nothing keeps it). A texture without a relief image (its grain) serves walls and roofs only, refused for the ground and the Paths.
+- `search_models({ query })`: the bundled bank and the user's models whose name says every word (a plural's « s » dropped), no download; then Sketchfab if the account is connected (`connected`), else a sentence says only the first two were
+  searched. Sketchfab results are those the Realistic import takes (`fitsRules`, `realistic-models.js`, shared with it): CC0 or CC BY, not animated, 300 to 30,000 faces, 8 MB at most, no pack, scene or cartoon, and a name that says the query.
+- `use_model({ scene_id, id })`: `id` must be one `search_models` offered in this connection (the result, with its author and licence, is kept for the attribution); the rules are checked again; the account must still be connected. Answers the file to give `add_object` / `edit_objects`.
+
+**The caps.** For one Scene, 6 textures and 14 models (`STORE_CAPS`; the models' is the Realistic import's `MAX_DOWNLOADS`), counted from the downloads the journal holds for the Scene
+(`downloadsOf`): a texture or a model already in the user's library costs none, and the count starts again after « Validate ». A call over the cap is refused BEFORE the download, with the list of what the Scene holds.
+
+**What is declared, what is credited.** Each download made for a call is declared at once (`deps.noteDownload`): the journal's change that lays it holds it (`uses`), and a download laid nowhere is still on the list. One the user
+already had is NEVER declared, so it can never be deleted. The Scene's credit line (`"Name" by Author, licence, Source`, the line the Realistic import writes) is added to the Panel's `creditsDuLieu` through `deps.change`, once: the Panel is not journaled, so it is neither a change to
+review nor an undo step.
+
+**At « Validate »** (`aiDownloads`, `mcp-stores-link.js`; `AI_DOWNLOADS` in `mcp-link.js`). A download is deleted when no object state left after the restoring cites it (`holds`: any value `tex:…` or `….glb`, wherever it is in the object: a facade, a Path, a model)
+AND nothing outside the review does (`citedElsewhere`: every object of every Scene and Volume except the journal's own objects of this Scene, in ONE pass per plan, not one per download). So a texture laid by a single change that is refused is deleted; laid by two changes of which one is kept, it stays; one used by another Scene,
+a Volume or an object nobody journaled stays. Deleting does what the user's own « Delete » does: a texture by `texturesSupprimer` and the registry read again (it leaves the Ground's menu); a model by `deleteModelFile`,
+the model cache, its skeleton mapping and its thumbnail forgotten; and its credit line leaves the Scene, in whichever language it was written. The review's count (`aiReview.counts().downloads`) is that plan.
+
+**Limits.** Other Projects cannot be checked (as the user's own deletion says); a deleted download is not brought back by Ctrl+Z (the objects then restored point to something no longer there); in the application's recorded-answers mode (`STORYBOARD_SIMULER_STORE`)
+searches answer from recordings and a download answers « simulation », nothing downloaded.
+
+**Testing.** `tests/ai-store-rules.test.mjs` (the decisions: caps at and under the threshold, usages, offered models, credit, what is cited), `tests/mcp-store-tools.test.mjs` (the tools on a real Scene with a stand-in for the stores that serves the recorded answers
+normalised by the stores' own code, and the real journal wrapper around `set_ground` and `add_object`: what « Validate » deletes and never deletes), `tests/app/ai-stores.test.mjs` (the real application with simulated stores: the searches through the real IPC, an owned
+texture laid and refused, and the deletion on the application's own libraries).
 
 ## Extending
 

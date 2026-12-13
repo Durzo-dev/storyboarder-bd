@@ -192,7 +192,7 @@ export function createAiChanges(){
  *   - undoDepth(): the undo stack's depth, counted from the session's start (a step shifted out still counts);
  *   - undoStack(): the undo stack itself, whose identity tells the Project was replaced (opened, new);
  *   - render(): draws the Scene again, 2D page and 3D set;
- *   - downloads: { uses(state, download), keep(download, objectIds), remove(downloads) } (plan, above);
+ *   - downloads: { uses(state, download), keep(download, objectIds, sceneId), remove(downloads, sceneId) } (plan, above);
  *   - changed(): called when a journal changed (a change recorded, marked, validated, undone).
  */
 export function makeAiChangeRunner(env){
@@ -222,7 +222,8 @@ export function makeAiChangeRunner(env){
   const options = (sceneId) => {
     const objs = env.sceneObjects(sceneId) || [];
     const d = downloads();
-    return { current: (id) => objs.find(o => o.id === id) || null, uses: d.uses || null, keep: d.keep || (() => false) };
+    // `keep` is told whose journal it is: the same download may be used by another Scene's objects.
+    return { current: (id) => objs.find(o => o.id === id) || null, uses: d.uses || null, keep: d.keep ? (dl, ids) => d.keep(dl, ids, sceneId) : () => false };
   };
   const nameOf = (o) => (o && (o.name || (o.batiment && o.batiment.nom))) || '';
 
@@ -297,6 +298,8 @@ export function makeAiChangeRunner(env){
     change,
     /** A download made for this Scene (a texture, a model) by a call that changed nothing in it yet. */
     noteDownload(sceneId, d){ reconcile(); journal(sceneId).noteDownload(d); env.changed(); },
+    /** The downloads made for this Scene in the current review (the stores' caps count them). */
+    downloadsOf(sceneId){ reconcile(); return journals.has(sceneId) ? journal(sceneId).downloads() : []; },
     reconcile,
     changes(sceneId){ reconcile(); return journals.has(sceneId) ? journal(sceneId).changes() : []; },
     counts(sceneId){ reconcile(); return journals.has(sceneId) ? journal(sceneId).counts(options(sceneId)) : { kept: 0, refused: 0, downloads: 0 }; },
@@ -326,7 +329,7 @@ export function makeAiChangeRunner(env){
         env.render();
       }
       j.validate({ depth });
-      if (p.deletions.length && downloads().remove) await downloads().remove(p.deletions);
+      if (p.deletions.length && downloads().remove) await downloads().remove(p.deletions, sceneId);
       env.changed();
       return { restored: p.restore.length, deleted: p.deletions };
     },
