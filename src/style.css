@@ -53,6 +53,7 @@
   --danger:#D9534F;
   --succes:#3FA34D;   /* a working state (the AI connection's « connected ») */
   --warn:#E8B84B;
+  --info:#5A82C8;     /* information (a banner that informs), mixed into a surface; the same in every rendering */
   /* ⚠️ LE NORD DU DÔME DE LUMIÈRE (#414k), ET POURQUOI C'EST UN JETON ET NON UN ROUGE ÉCRIT EN DUR.
      La lettre « N » se distingue des trois autres par sa couleur, sur un fond qui change avec le
      thème. Un seul rouge ne peut pas y suffire, et c'est mesuré, pas supposé : #E8604A vaut 4,69
@@ -3272,6 +3273,46 @@ input[type="search"]::-webkit-search-cancel-button:hover{ background-color:var(-
 .scene-loading-card{ width:min(420px, 90%); display:flex; flex-direction:column; gap:10px; padding:16px 18px; background:var(--paper-dark); border:1px solid var(--line); border-radius:var(--rayon-grand); }
 .scene-loading-title{ margin:0; font-size:var(--texte-titre-modale); font-weight:600; color:var(--ink); }
 .scene-loading-card .nav-btn{ margin:0; align-self:flex-end; width:auto; }
+
+/* THE REVIEW OF THE AI'S CHANGES (ai-review-ui.js). The banner is information, so blue (docs/en/interface.md,
+   « Information banners »): opaque, since it floats over the Scene, at the top of the central area, where it
+   moves nothing and covers none of the Scene's controls (they are in the right-hand menu); under the opening
+   veil and the editors. */
+.ai-review-banner{ position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:30; width:max-content; max-width:calc(100% - 24px);
+  display:flex; align-items:center; gap:10px; padding:6px 6px 6px 14px; border-radius:var(--rayon-moyen);
+  background:color-mix(in srgb, var(--info) 22%, var(--paper-dark)); border:1px solid color-mix(in srgb, var(--info) 60%, var(--line));
+  color:var(--ink); font-size:var(--texte-courant); box-shadow:0 6px 18px rgba(0,0,0,.35); }
+.ai-review-banner[hidden]{ display:none; }
+.ai-review-banner-text{ min-width:0; }
+.ai-review-banner .nav-btn{ width:auto; margin:0; flex:none; padding:5px 12px; }
+/* The window: the list on the left (the only part that scrolls), the images of the row shown on the right, the
+   counts and the buttons at the bottom, always visible. As tall as its rows, up to its cap. */
+.modal-box.ai-review-box{ width:min(940px, 94vw); max-height:min(640px, 90vh); display:flex; flex-direction:column; overflow:hidden; }
+.ai-review-box > h3{ flex:none; }
+.ai-review-cols{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows:minmax(0, 1fr); gap:14px; }
+.ai-review-list{ min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:4px; }
+.ai-review-group{ margin:8px 0 0; font-size:var(--texte-libelle); font-weight:600; color:var(--ink-soft); }
+.ai-review-group:first-child{ margin-top:0; }
+.ai-review-row{ display:flex; align-items:center; gap:10px; padding:6px 6px 6px 10px; border:1px solid var(--line); border-radius:var(--rayon-moyen);
+  background:var(--white); font-size:var(--texte-courant); }
+.ai-review-row.active{ border-color:var(--accent); background:var(--accent-soft); }
+.ai-review-label{ flex:1; min-width:0; color:var(--ink); line-height:1.4; }
+.ai-review-row.refused .ai-review-label{ text-decoration:line-through; color:var(--ink-soft); }
+.ai-review-row .nav-btn{ width:auto; min-width:84px; margin:0; flex:none; padding:5px 10px; }
+.ai-review-side{ min-width:0; display:flex; flex-direction:column; gap:10px; }
+.ai-review-pair{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.ai-review-figure{ margin:0; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.ai-review-figure figcaption{ font-size:var(--texte-libelle); color:var(--ink-soft); }
+.ai-review-image, .ai-review-none{ display:block; width:100%; aspect-ratio:360 / 220; border:1px solid var(--line); border-radius:var(--rayon-petit); }
+.ai-review-image{ object-fit:cover; background:var(--fond-3d); }
+.ai-review-image[hidden], .ai-review-none[hidden]{ display:none; }
+.ai-review-none{ display:flex; align-items:center; justify-content:center; background:var(--creux); color:var(--ink-soft); font-size:var(--texte-libelle); }
+.ai-review-note{ margin:0; font-size:var(--texte-libelle); line-height:1.5; color:var(--ink-mid); }
+.ai-review-note:empty{ display:none; }
+.ai-review-side .modal-error:empty{ display:none; }
+.ai-review-foot{ flex:none; display:flex; align-items:center; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.ai-review-counts{ flex:1; min-width:0; font-size:var(--texte-libelle); color:var(--ink-soft); }
+.ai-review-foot .nav-btn, .ai-review-foot .full-btn{ width:auto; margin:0; flex:none; padding:8px 14px; }
 
 /* THE SEARCH FIELD (design system, docs/en/interface.md): the field, then INSIDE it on the right the clear button
    (only with text) and the search button. The frame is the container's, and so is the focus ring. */

@@ -190,7 +190,17 @@ onglet à l'autre.
 ### Bandeaux d'information
 
 Une **information** (le bandeau de reprise) est en **bleu**, pas dans une couleur d'action : la
-couleur dit la nature du bandeau, pas la conséquence d'un bouton.
+couleur dit la nature du bandeau, pas la conséquence d'un bouton. Le jeton `--info` se mélange à la surface ;
+le texte reste en `--ink`.
+
+- **Les changements de l'IA** (src/ai-review-ui.js) : une Scène que l'IA a modifiée montre un bandeau bleu
+  flottant en haut de la zone centrale, « Votre IA a modifié cette Scène : N changements à revoir » et
+  « Revoir ». Il ne déplace rien et ne couvre aucune commande de la Scène (elles sont dans le menu de droite) ;
+  un clic dessus ne désélectionne pas.
+- **Sa fenêtre** : les changements groupés par objet à gauche (seule partie qui défile), les images avant et
+  après de la ligne survolée ou atteinte au clavier à droite, les comptes et les boutons en bas (« Tout
+  refuser » ou « Tout garder » en gris, « Valider » en orange). La ligne montrée est la ligne active ; une
+  ligne refusée est barrée, son « Refuser » devient « Garder ».
 
 ## Accessibilité
 

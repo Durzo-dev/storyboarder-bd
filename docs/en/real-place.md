@@ -339,7 +339,7 @@ The ground under buildings needs nothing: the rendered relief is already flatten
    Ground), the credits.
 5. `creerScene` (events.js): one snapshot, `createScene`, then `layRealPlace` (real-place-lay.js): the relief
    and `creditsDuLieu` on the canvas, the Paths (`tracéUpdateScreenPts`), the buildings
-   (`creerElementBatiment`), trees and lamps (`objetIntegreNeuf`, the same construction as « Add »), each
+   (`creerElementBatiment`), trees and lamps (`newBuiltInObject`, `new-object.js`, the same construction as « Add »), each
    placed by `wxFloor`/`wzFloor` and set on the Ground (`applyGroundMagnetY`); the camera, from above, at the
    distance where the zone fills the view with a 10 % margin (the field of view is fixed: the page's height
    seen at 30 m). It returns the Scene, unopened.

@@ -251,6 +251,27 @@ call order, `counts()`, `mark(changeId, refused)` and `markAll(refused)` (they r
 changed: more than one means the cascade went on), `validate()`, `onChange(fn)` (a change recorded, a mark,
 a validation, an undo).
 
+### The review, on screen
+
+`src/ai-review-ui.js` shows it, its decisions in `src/ai-review.js` (PURE, `tests/ai-review.test.mjs`); wired
+once by `wireAiReview()` (`events.js`) and refreshed by `refreshAiReview()` on every `onChange`, whenever the
+Scene list is drawn again (a Scene opened or left) and on a language change.
+
+- **The banner** (`#aiReviewBanner`, in `main`): over the top of the Scene being edited when its journal holds
+  at least one change (`bannerShown`), « Your AI changed this Scene: N changes to review » and « Review ». It
+  floats (the layout does not move) and a click on it does not deselect.
+- **The window** (`#aiReviewModal`): the rows grouped under their `group` in call order (`reviewGroups`), each
+  label in the interface's language with « Refuse » / « Keep » (struck through when refused). The rows are
+  keyed by the change's id: a refresh adds, removes and reorders them, so a change the AI makes while the
+  window is open appears, and Ctrl+Z removes its row (the last one gone closes the window). The images before
+  and after are the hovered or keyboard-focused row's, the first row's on opening; a change without an image
+  shows a placeholder. After a mark, the sentence under the images says whether the cascade went on
+  (`markNote`: « the same building » for one building, else « the same object(s) »).
+- **The footer**: the counts (`countsText`: kept, refused, the downloads to delete when there are some,
+  « nothing is undone before « Validate » » when something is refused), « Refuse all », which becomes
+  « Keep all » once every change is refused, and « Validate », which calls `validate()` then closes; a refusal
+  (an editor holds the Scene) is said in the window. Esc, the cross or a click outside close it, the marks stay.
+
 ## Correcting a building
 
 `set_building` and `set_openings` (`src/mcp-building-tools.js`) are the first tools that write. Each goes through `deps.change` (above): ONE undo

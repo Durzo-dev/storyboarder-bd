@@ -187,7 +187,15 @@ next.
 ### Information banners
 
 **Information** (the resume banner) is **blue**, not in an action colour: the colour says what the
-banner is, not what a button will do.
+banner is, not what a button will do. The `--info` token is mixed into the surface; the text stays `--ink`.
+
+- **The AI's changes** (src/ai-review-ui.js): a Scene the AI changed shows a blue banner floating at the top of
+  the central area, « Your AI changed this Scene: N changes to review » and « Review ». It moves nothing and
+  covers none of the Scene's controls (they are in the right-hand menu); a click on it does not deselect.
+- **Its window**: the changes grouped by object on the left (the only part that scrolls), the hovered or
+  focused row's images before and after on the right, the counts and the buttons at the bottom (« Refuse all »
+  or « Keep all » in grey, « Validate » in orange). The row shown is the active row; a refused row is struck
+  through, its « Refuse » becomes « Keep ».
 
 ## Accessibility
 

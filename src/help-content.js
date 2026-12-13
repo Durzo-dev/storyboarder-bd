@@ -161,6 +161,13 @@ export const HELP_MANUAL_EN = [
     'In France the IGN also gives the buildings\' heights, roofs and materials, the woods with their species, the orchards, heaths and hedges, and the ground to the metre.',
     'The map and relief credits (OpenStreetMap, and the relief\'s source) follow the Scene into the panels that load it, and appear in the credits of the export.',
   ]},
+  { id: 'revue_ia', title: 'Your AI\'s changes', paragraphs: [
+    'An AI connected to Storyboarder (Settings, AI tab) can change a Scene: each of its changes is applied at once, and can be undone with Ctrl+Z like any other.',
+    'A Scene the AI changed shows a blue banner at the top: « Your AI changed this Scene: 3 changes to review ». « Review » opens the list of its changes, grouped by building or object, in the order they were made.',
+    'Hover a change, or reach it with Tab, to see the Scene before and after it, side by side.',
+    '« Refuse » marks a change, struck through; « Keep » takes it back. The later changes to the same building are refused with it, and keeping a change keeps the earlier ones it started from. « Refuse all » and « Keep all » mark every change.',
+    'Nothing is undone before « Validate »: it undoes the refused changes at once, deletes the downloads nothing uses any more, and closes the review. Closing the window without validating keeps the marks.',
+  ]},
   { id: 'camera', title: 'Camera', paragraphs: [
     'Right-click a panel → "Camera" (only visible if the panel already contains at least one Element) to switch to Camera mode and show the 3D gizmo.',
     'In Camera mode: drag with the left button on the panel to orient the view, with the right button to move it, the wheel to move forward/backward, and the right-hand menu shows the 3D axes (click Y or X to turn around it only), the two angles and the rotation centre.',
@@ -469,6 +476,13 @@ export const HELP_MANUAL_FR = [
     "Un café avec des places dehors reçoit sa terrasse (tables, chaises, parasols), un seul ensemble dans la liste des Éléments : un clic sur son en-tête pour la déplacer ou la supprimer en bloc, un clic droit pour la tourner ou la dissocier.",
     "En France, l'IGN donne aussi la hauteur, le toit et les matériaux des bâtiments, les bois avec leur essence, les vergers, landes et haies, et le relief au mètre près.",
     "Les crédits de la carte et du relief (OpenStreetMap, et la source du relief) suivent la Scène dans les Cases qui la chargent, et figurent dans les crédits de l'export.",
+  ]},
+  { id: 'revue_ia', title: 'Changements de votre IA', paragraphs: [
+    'Une IA branchée à Storyboarder (Configuration, onglet IA) peut modifier une Scène : chacun de ses changements est appliqué aussitôt, et se défait par Ctrl+Z comme tout autre.',
+    'Une Scène que l\'IA a modifiée montre un bandeau bleu en haut : « Votre IA a modifié cette Scène : 3 changements à revoir ». « Revoir » ouvre la liste de ses changements, groupés par bâtiment ou par objet, dans l\'ordre où ils ont été faits.',
+    'Survoler un changement, ou l\'atteindre avec Tab, montre la Scène avant et après lui, côte à côte.',
+    '« Refuser » marque un changement, barré ; « Garder » le reprend. Les changements suivants du même bâtiment sont refusés avec lui, et garder un changement garde les précédents dont il partait. « Tout refuser » et « Tout garder » marquent tous les changements.',
+    'Rien n\'est défait avant « Valider » : il défait d\'un coup les changements refusés, supprime les téléchargements qui ne servent plus et ferme la revue. Fermer la fenêtre sans valider garde les marques.',
   ]},
   { id: 'camera', title: 'Caméra', paragraphs: [
     'Clic droit sur une case → « Caméra » (visible uniquement si la case contient déjà au moins un Élément) pour passer en mode Caméra et afficher le repère 3D.',

@@ -366,7 +366,7 @@ Le sol sous les bâtiments n'a besoin de rien : le relief rendu y est déjà apl
    plat), les crédits.
 5. `creerScene` (events.js) : un seul instantané, `createScene`, puis `layRealPlace` (real-place-lay.js) : le
    relief et `creditsDuLieu` sur le canevas, les Tracés (`tracéUpdateScreenPts`), les bâtiments
-   (`creerElementBatiment`), arbres et lampadaires (`objetIntegreNeuf`, la même construction qu'« Ajouter »),
+   (`creerElementBatiment`), arbres et lampadaires (`newBuiltInObject`, `new-object.js`, la même construction qu'« Ajouter »),
    chacun placé par `wxFloor`/`wzFloor` et posé sur le Sol (`applyGroundMagnetY`) ; la caméra, de dessus, à
    la distance où la zone remplit la vue avec 10 % de marge (le champ de vision est fixe : la hauteur de la
    page vue à 30 m). Elle rend la Scène, sans l'ouvrir.

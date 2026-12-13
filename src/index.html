@@ -531,6 +531,12 @@
         <button id="sceneLoadingCancel" type="button" class="nav-btn">Annuler</button>
       </div>
     </div>
+    <!-- The AI changed the Scene being edited (src/ai-review-ui.js): floating over the top of the Scene, the layout
+         does not move; « Review » opens the review window. -->
+    <div id="aiReviewBanner" class="ai-review-banner" role="status" hidden>
+      <span id="aiReviewBannerText" class="ai-review-banner-text"></span>
+      <button id="aiReviewOpen" type="button" class="nav-btn">Revoir</button>
+    </div>
   </main>
 
   <div class="right-panel" id="rightPanel">
@@ -1139,6 +1145,9 @@
             <button type="button" class="help-group" data-help="lieu_reel">
               <span class="help-group-title">Scène depuis un lieu réel</span><span class="help-group-compte"></span>
             </button>
+            <button type="button" class="help-group" data-help="revue_ia">
+              <span class="help-group-title">Changements de votre IA</span><span class="help-group-compte"></span>
+            </button>
             <button type="button" class="help-group" data-help="camera">
               <span class="help-group-title">Caméra</span><span class="help-group-compte"></span>
             </button>
@@ -1578,6 +1587,39 @@
       <p id="realPlaceMonumentsIntro" class="real-place-monuments-intro">Ces bâtiments sont des monuments connus : un modèle 3D peut prendre leur place, posé sur leur emprise et à leur hauteur.</p>
       <div id="realPlaceMonumentsList" class="real-place-monuments"></div>
       <button id="realPlaceMonumentsDone" class="full-btn" type="button">Terminer</button>
+    </div>
+  </div>
+</div>
+
+<!-- The review of the AI's changes (src/ai-review-ui.js): the changes grouped by object, each one's images before
+     and after on the right (the hovered or focused row's), the counts and « Validate » at the bottom. Only the list
+     scrolls. -->
+<div class="modal-overlay hidden" id="aiReviewModal">
+  <div class="modal-box ai-review-box">
+    <h3 id="aiReviewTitle">Changements de votre IA</h3>
+    <div class="ai-review-cols">
+      <div id="aiReviewList" class="ai-review-list" role="list"></div>
+      <div class="ai-review-side">
+        <div class="ai-review-pair">
+          <figure class="ai-review-figure">
+            <figcaption id="aiReviewBeforeLabel">Avant</figcaption>
+            <img id="aiReviewBefore" class="ai-review-image" alt="Avant" hidden>
+            <span id="aiReviewBeforeNone" class="ai-review-none">Pas d'image</span>
+          </figure>
+          <figure class="ai-review-figure">
+            <figcaption id="aiReviewAfterLabel">Après</figcaption>
+            <img id="aiReviewAfter" class="ai-review-image" alt="Après" hidden>
+            <span id="aiReviewAfterNone" class="ai-review-none">Pas d'image</span>
+          </figure>
+        </div>
+        <p id="aiReviewNote" class="ai-review-note" aria-live="polite"></p>
+        <p id="aiReviewError" class="modal-error" role="alert"></p>
+      </div>
+    </div>
+    <div class="ai-review-foot">
+      <span id="aiReviewCounts" class="ai-review-counts"></span>
+      <button id="aiReviewAll" class="nav-btn" type="button"></button>
+      <button id="aiReviewValidate" class="full-btn" type="button">Valider</button>
     </div>
   </div>
 </div>

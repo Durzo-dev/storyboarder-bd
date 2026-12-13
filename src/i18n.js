@@ -186,6 +186,16 @@ export const I18N_TEXT = [
   ['#realPlaceImport', 'Create the scene', 'Créer la scène'],
   ['#realPlaceMapCredit', '© OpenStreetMap contributors', '© les contributeurs d\'OpenStreetMap'],
   ['#realPlaceClose', null, null, 'title', 'Close (Esc)', 'Fermer (Échap)'],
+  // The review of the AI's changes (src/ai-review-ui.js writes the rows, the counts and the banner's sentence)
+  ['#aiReviewOpen', 'Review', 'Revoir'],
+  ['#aiReviewTitle', 'Your AI\'s changes', 'Changements de votre IA'],
+  ['#aiReviewBeforeLabel', 'Before', 'Avant'],
+  ['#aiReviewAfterLabel', 'After', 'Après'],
+  ['#aiReviewBefore', null, null, 'alt', 'Before', 'Avant'],
+  ['#aiReviewAfter', null, null, 'alt', 'After', 'Après'],
+  ['#aiReviewBeforeNone', 'No image', 'Pas d\'image'],
+  ['#aiReviewAfterNone', 'No image', 'Pas d\'image'],
+  ['#aiReviewValidate', 'Validate', 'Valider'],
   // Planche menu
   ['#pageMenuHeader .menu-close-btn', null, null, 'title', 'Close', 'Fermer'],
   ['#sidePageBgSection > h2', 'Background', 'Arrière-plan'],

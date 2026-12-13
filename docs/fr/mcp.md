@@ -259,6 +259,29 @@ l'ordre des appels, `counts()`, `mark(changeId, refused)` et `markAll(refused)` 
 marque a changé : plus d'un veut dire que la cascade a suivi), `validate()`, `onChange(fn)` (un changement
 noté, une marque, une validation, une annulation).
 
+### La revue, à l'écran
+
+`src/ai-review-ui.js` la montre, ses décisions dans `src/ai-review.js` (PUR, `tests/ai-review.test.mjs`) ;
+câblée une fois par `wireAiReview()` (`events.js`) et rafraîchie par `refreshAiReview()` à chaque `onChange`,
+chaque fois que la liste des Scènes est redessinée (une Scène ouverte ou quittée) et au changement de langue.
+
+- **Le bandeau** (`#aiReviewBanner`, dans `main`) : en haut de la Scène en cours d'édition quand son journal
+  tient au moins un changement (`bannerShown`), « Votre IA a modifié cette Scène : N changements à revoir » et
+  « Revoir ». Il flotte (la mise en page ne bouge pas) et un clic dessus ne désélectionne pas.
+- **La fenêtre** (`#aiReviewModal`) : les lignes groupées sous leur `group` dans l'ordre des appels
+  (`reviewGroups`), chaque libellé dans la langue de l'interface avec « Refuser » / « Garder » (barrée une fois
+  refusée). Les lignes sont repérées par l'id du changement : un rafraîchissement les ajoute, les retire et
+  les réordonne, donc un changement que l'IA fait pendant que la fenêtre est ouverte apparaît, et Ctrl+Z
+  retire sa ligne (la dernière partie ferme la fenêtre). Les images avant et après sont celles de la ligne
+  survolée ou atteinte au clavier, celles de la première à l'ouverture ; un changement sans image montre un
+  emplacement vide. Après une marque, la phrase sous les images dit si la cascade a suivi (`markNote` :
+  « du même bâtiment » pour un bâtiment, sinon « du même objet » / « des mêmes objets »).
+- **Le pied** : les comptes (`countsText` : gardés, refusés, les téléchargements à supprimer s'il y en a,
+  « rien n'est défait avant « Valider » » si quelque chose est refusé), « Tout refuser », qui devient
+  « Tout garder » quand tout est refusé, et « Valider », qui appelle `validate()` puis ferme ; un refus (un
+  éditeur tient la Scène) est dit dans la fenêtre. Échap, la croix ou un clic dehors la ferment, les marques
+  restent.
+
 ## Corriger un bâtiment
 
 `set_building` et `set_openings` (`src/mcp-building-tools.js`) sont les premiers outils qui écrivent. Chacun passe par `deps.change` (plus haut) : UNE étape

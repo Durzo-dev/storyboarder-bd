@@ -303,8 +303,11 @@ describe('#420b : la création depuis « Ajouter → Lumière »', () => {
     const table = CONST.slice(i, CONST.indexOf('};', i));
     assert.ok(!/\blumiere\s*:/.test(table),
       'la hauteur d\'une lumière est réécrite dans OBJECT_REAL_HEIGHT_M');
-    assert.match(EVENTS, /champsLumierePosee3D\(\)\.realHeightFloor/,
+    // The new Object's construction (« Add », the import of a place, the AI's add_object) is new-object.js.
+    const NEW_OBJECT = readFileSync(new URL('../src/new-object.js', import.meta.url), 'utf8');
+    assert.match(NEW_OBJECT, /champsLumierePosee3D\(\)\.realHeightFloor/,
       'la taille ne vient plus de la source unique');
+    assert.match(EVENTS, /const obj = newBuiltInObject\(panel, page, objType\);/, '« Add » no longer goes through the shared construction');
   });
 
   test('⚠️ LA FICHE S\'OUVRE À LA CRÉATION, COMME POUR TOUT ÉLÉMENT (#421d)', () => {

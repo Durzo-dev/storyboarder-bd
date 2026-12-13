@@ -50,6 +50,8 @@ import { verifierRessources, rafraichirApresChangementDeDossier, simulationResso
 import { cablerStore, rafraichirTextesStore, fermerStore, rafraichirBibliothequeLocale, basculerStore, ouvrirStore, nomsAffichesModeles } from './store-ui.js';
 import { cablerLieuReel } from './real-place-ui.js';
 import { cablerConnexionIA, reconcileAiChanges } from './mcp-link.js';
+import { newBuiltInObject } from './new-object.js';
+import { wireAiReview, refreshAiReview } from './ai-review-ui.js';
 import { cablerMonuments } from './monuments-ui.js';
 import { layRealPlace, placeOnGround } from './real-place-lay.js';
 import { groupMembers, groupOrigins, movedGroup, turnedGroup, dissolveGroup } from './object-group.js';
@@ -61,7 +63,7 @@ import { definirLumiereDeCase3D, effacerLumiereDeCase3D, directionDepuisDome3D,
 import { placerMenuFlottant3D } from './ui-scale.js';
 import { delaiFermetureSousMenu3D, sousMenusAFermer3D } from './menu-timing.js';
 import { clicDeselectionne3D } from './deselection.js';
-import { champsLumierePosee3D, estUneLumiere3D, OBJ_TYPE_LUMIERE } from './light-source-3d.js';
+import { estUneLumiere3D, OBJ_TYPE_LUMIERE } from './light-source-3d.js';
 import { tintToSave } from './object-tint.js';
 import { setModelCacheCallbacks, clearModelCache, getLoadedModel, preloadModels } from './model-cache.js';
 import { setImageCacheCallbacks, preloadImagesFor, clearImageCache, getLoadedImage } from './image-cache.js';
@@ -99,7 +101,7 @@ import {
   EMOTIONS, HAND_STATES, POSITIONS, FIXED_SHAPE, FIXED_COLOR, PANEL_CAM_REF_DIST_3D,
   PANEL_CAM_DEFAULT_DIST_3D, BUILD_WALL_DEFAULT_HEIGHT, MAX_UNDO,
   WALL_OPENING_MAGNET_TYPES, WALL_TYPES, TRAVERSANT_TYPES, WALL_OPENING_MARGIN_FRAC,
-  OBJECT_ASPECT_RATIOS, PERSONA_REAL_HEIGHT_M, OBJECT_REAL_HEIGHT_M, ZOOM_MIN, ZOOM_MAX, PAGE_RENDER_SCALE_MAX, CANVAS_WRAP_PADDING, CURSOR_MAP,
+  OBJECT_ASPECT_RATIOS, PERSONA_REAL_HEIGHT_M, ZOOM_MIN, ZOOM_MAX, PAGE_RENDER_SCALE_MAX, CANVAS_WRAP_PADDING, CURSOR_MAP,
   BUBBLE_TAIL_ANGLE_DEFAULT, BUBBLE_TAIL_LEN_DEFAULT, BUBBLE_PADDING_DEFAULT, BUBBLE_FONT_DEFAULT,
   styleDuTexteDeBulle,
   POSE_3D, GROUND_Y_DEFAULT_3D, OBJECT_3D_W, OBJECT_3D_H, ANIMAL_TYPES, WALL_PX_PER_UNIT_3D,
@@ -1285,68 +1287,10 @@ function resizeWallTo(wall, newRealW, newRealH, page){
 // ════════════════════════════════════════════════════════════
 // OBJECTS & WALLS
 // ════════════════════════════════════════════════════════════
-/**
- * A new built-in Object (`objType`) for `panel`, at its real size, centred in it: the fields every Object
- * gets, not yet in the Page. Shared by « Add » (addObjectToPanel) and the import of a real place (trees,
- * street lamps), which places it in the world itself.
- */
-function objetIntegreNeuf(panel, page, objType){
-  // The default box respects the object's real aspect ratio (OBJECT_ASPECT_RATIOS) when known,
-  // otherwise, we fall back to the objects' landscape render format ratio (OBJECT_3D_W/H), suited
-  // to cars/bikes/furniture. Without respecting this ratio, the rendered image would be stretched
-  // non-uniformly in the box and distort the object (this was the reported bug for the car/bike,
-  // then for Opening Elements that looked misaligned/non-parallel to the Wall).
-  const aspect = OBJECT_ASPECT_RATIOS[objType] || (OBJECT_3D_W / OBJECT_3D_H);
-  // Default size derived from the object's real height (cf. OBJECT_REAL_HEIGHT_M) rather than from
-  // the Panel's size, on user request, so e.g. a Flower stays clearly smaller than a Persona and a
-  // Car, regardless of the size of the Panel it's added to.
-  // Exception for a Wall/Corner Wall (cf. WALL_TYPES): its default WIDTH represents its LENGTH (very
-  // variable in real life, with no "typical" value), so we keep the old Panel-relative calibration
-  // for it; only its height now follows the real scale (cf. OBJECT_REAL_HEIGHT_M.mur).
-  // ⚠️ LA TAILLE D'UNE LUMIÈRE NE VIENT PAS DE `OBJECT_REAL_HEIGHT_M`, et c'est délibéré. L'y
-  // inscrire aurait fait DEUX valeurs pour une seule décision, à côté de celle de
-  // `champsLumierePosee3D`. Deux copies qui s'accordent aujourd'hui, c'est la faute que #415 puis
-  // #420a ont chacune payée d'une mutation échappée.
-  const realH = objType === OBJ_TYPE_LUMIERE
-    ? champsLumierePosee3D().realHeightFloor
-    : (OBJECT_REAL_HEIGHT_M[objType] || (PERSONA_REAL_HEIGHT_M * 0.6));
-  // Phase 3: always real size. migratePanelWorldCoords guarantees that existing elements are also
-  // at real size → no mismatch with newly added ones.
-  const h = clamp(realH * WALL_PX_PER_UNIT_3D, 2, page.h * 0.95);
-  const w = WALL_TYPES.includes(objType) ? clamp(panel.w * 0.4, 30, 120) : clamp(h * aspect, 2, page.w * 0.95);
-  const x = clamp(panel.x + panel.w / 2 - w / 2, 0, page.w - w);
-  const y = clamp(panel.y + panel.h / 2 - h / 2, 0, page.h - h);
-  // z: real depth in the Panel's 3D scene (Phase 2, cf. task #78), cf. the equivalent comment in
-  // addPersonaToPanel. For an Opening magnetized to a Wall (cf. below), z stays at 0: its depth is
-  // entirely fixed by the Wall, not by free movement via the scroll wheel.
-  // homePanelId: cf. the equivalent comment in addPersonaToPanel, remembers the Panel targeted by
-  // this addition, used as a safety net in findOwningPanel.
-  const obj = {
-    id: newId(), type: 'objet3d', objType, x, y, w, h, baseW: w, baseH: h, z: 0,
-    name: uniqueDefaultName(panel, page, libelleTypeObjet3D(objType, tr) || tr('Object', 'Objet')),
-    rotX: 0, rotY: 0, rotZ: 0, color: FIXED_COLOR, homePanelId: panel.id,
-  };
-  // realHeightFloor: real size in meters, source of truth for the 3D renderer (Phase 3).
-  if (!WALL_TYPES.includes(objType)) obj.realHeightFloor = realH;
-  // Une source de lumière : la forme commune ci-dessus, plus ce qui n'appartient qu'à elle
-  // (couleur, intensité, portée, visibilité de la sphère). Cf. src/light-source-3d.js et
-  // docs/en/positioned-lights.md.
-  if (objType === OBJ_TYPE_LUMIERE) Object.assign(obj, champsLumierePosee3D());
-  // magnetGround: true by default for any Object3D other than Wall/Opening (cf.
-  // groundMagnetEligible), a Wall has no notion of "resting on the ground", an Opening already
-  // magnetizes to its Wall (cf. below).
-  if (groundMagnetEligible(obj)) obj.magnetGround = true;
-  // By default, an open Door opens to the left at 76° (editable afterward in its modal).
-  if (objType === 'porte_ouverte') { obj.doorState = 'gauche'; obj.doorAngle = 76; }
-  // Same for an open Window, at 58° by default.
-  if (objType === 'fenetre_ouverte') { obj.windowState = 'gauche'; obj.windowAngle = 58; }
-  return obj;
-}
-
 function addObjectToPanel(panel, objType){
   snapshot();
   const page = currentPage();
-  const obj = objetIntegreNeuf(panel, page, objType);
+  const obj = newBuiltInObject(panel, page, objType);
   const w = obj.w, h = obj.h;
   if (WALL_TYPES.includes(objType)) {
     S.lastWallId = obj.id;
@@ -1888,9 +1832,10 @@ window.addEventListener('keydown', (e) => {
   //   • If a Panel is selected → enters its last used Element (or the 1st/last).
   //   • If an Element is selected → moves to the next/previous Element of the same Panel.
   //   • If nothing is selected → selects the 1st/last Panel of the Page.
-  // Disabled in INPUT/TEXTAREA to keep normal form navigation.
+  // Disabled in INPUT/TEXTAREA to keep normal form navigation, and while a modal is open: Tab then
+  // moves between its buttons (the review of the AI's changes is reached by keyboard that way).
   if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey
-      && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      && tag !== 'INPUT' && tag !== 'TEXTAREA' && pileOuverte().length === 0) {
     const pageData = currentPageData();
     const sel = pageData.objects.find(o => o.id === S.selectedId);
     // Tracés (Road/Path/Zone) use panelId instead of homePanelId: we resolve their Panel directly
@@ -8763,7 +8708,8 @@ setIOCallbacks(renderAll, applyRenameVolume, applyRenameScene, closeSettingsModa
 setI18nCallbacks(updateSidePanel, renderTree);
 // Wire up draw.js callbacks (canvas, ctx, render helpers, avoids circular imports draw→app)
 // #462a : la liste des Scènes redessinée, le bouton de l'Éditeur de terrain suit (inerte sans Scène).
-const renderSceneListEtTerrain = () => { renderSceneList(); majBoutonEditeurDeTerrain(); };
+// The banner of the AI's changes follows the Scene being edited (ai-review-ui.js).
+const renderSceneListEtTerrain = () => { renderSceneList(); majBoutonEditeurDeTerrain(); refreshAiReview(); };
 // #462b : la page redessinée (annulation, fenêtre de réglage), l'Éditeur de terrain ouvert suit.
 const updateSidePanelEtTerrain = () => { updateSidePanel(); rafraichirEditeurDeTerrain(); };
 setDrawCallbacks({ canvas, ctx, applyZoom, updateSidePanel: updateSidePanelEtTerrain, renderTree, renderSceneList: renderSceneListEtTerrain, renderImageList, updateContextualControls, fitZoomToWrap });
@@ -8864,6 +8810,7 @@ languageSelect.addEventListener('change', () => {
   rafraichirTextesStore();     // #444b : idem pour le store
   rafraichirTextesTextures();  // #446c : et le store de textures
   rafraichirTextesPolices();   // #423 : la fenêtre des Polices, écrite par le code elle aussi
+  refreshAiReview();           // the review of the AI's changes: its banner, rows and counts
   if (hasElectronAPI()) window.storyboarderAPI.setSetting('lang', S.appLang);
 });
 // "Export" section : per user request: these two settings are read by exportPage() at export
@@ -9301,7 +9248,7 @@ function retourApresChargement(previous){
   renderAll();
 }
 cablerChargementDeScene({ render: renderAll, retour: retourApresChargement });
-cablerMonuments({ snapshot: () => snapshot(), render: () => renderAll(), newObject: objetIntegreNeuf });
+cablerMonuments({ snapshot: () => snapshot(), render: () => renderAll(), newObject: newBuiltInObject });
 // The AI connection (MCP): its tools use the application's gestures (mcp-link.js).
 cablerConnexionIA({
   openScene: (id) => openScene(id), redessiner: () => drawCurrentPage(), version: APP_VERSION,
@@ -9317,6 +9264,8 @@ cablerConnexionIA({
       ? 'The user is editing a building in Storyboarder\'s building editor: ask them to close it, then call again.'
       : null),
 });
+// The review of the AI's changes: the banner over the Scene and its window (ai-review-ui.js).
+wireAiReview();
 cablerLieuReel({
   creerSceneManuelle: () => {
     snapshot();
@@ -9327,7 +9276,7 @@ cablerLieuReel({
     snapshot();
     const s = createScene();
     if (nom) s.name = nom;
-    const { panel } = layRealPlace(s, contenu, { halfSize: demiCote, newObject: objetIntegreNeuf });
+    const { panel } = layRealPlace(s, contenu, { halfSize: demiCote, newObject: newBuiltInObject });
     // Where it was taken from (added field): an AI reads it (mcp-tools.js), the facades' photos need it.
     if (lieu) panel.lieu = lieu;
     return s;

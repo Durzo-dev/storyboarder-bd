@@ -77,7 +77,7 @@ export function themes(css){
 const ROLES = [
   [L('Surfaces', 'Surfaces'), [['paper', L('Papier : fond des sections, de la page', 'Paper: sections and page background')], ['paper-dark', L('Papier foncé : fond des panneaux, des modales', 'Dark paper: panels and modals background')], ['creux', L('Creux : fond des sous-sections', 'Well: sub-section background')], ['white', L('Champs, menus contextuels, boutons de choix', 'Fields, context menus, choice buttons')], ['nav-bg', L('Bouton gris', 'Grey button')], ['nav-bg-hover', L('Bouton gris survolé', 'Grey button, hovered')], ['fond-3d', L('Fond des aperçus 3D', '3D preview background')]]],
   [L('Encres', 'Inks'), [['ink', L('Texte', 'Text')], ['ink-mid', L('Titres de sous-section', 'Sub-section titles')], ['ink-soft', L('Libellés, titres de section', 'Labels, section titles')], ['sepia', L('Texte secondaire (format d\'un Tome…)', 'Secondary text (a Volume\'s format…)')]]],
-  [L('Rôles', 'Roles'), [['accent', L('Orange : créer, valider, actif', 'Orange: create, confirm, active')], ['accent-soft', L('Fond de ce qui est actif', 'Background of what is active')], ['danger', L('Rouge : supprimer', 'Red: delete')], ['warn', L('Jaune : renommer, éditer', 'Yellow: rename, edit')], ['focus', L('Bague de focus', 'Focus ring')], ['nord-boussole', L('Le « N » de la boussole', 'The compass "N"')]]],
+  [L('Rôles', 'Roles'), [['accent', L('Orange : créer, valider, actif', 'Orange: create, confirm, active')], ['accent-soft', L('Fond de ce qui est actif', 'Background of what is active')], ['danger', L('Rouge : supprimer', 'Red: delete')], ['warn', L('Jaune : renommer, éditer', 'Yellow: rename, edit')], ['info', L('Bleu : bandeau d\'information', 'Blue: information banner')], ['focus', L('Bague de focus', 'Focus ring')], ['nord-boussole', L('Le « N » de la boussole', 'The compass "N"')]]],
   [L('Sur les rôles', 'On roles'), [['sur-accent', L('Texte sur orange', 'Text on orange')], ['sur-danger', L('Texte sur rouge', 'Text on red')], ['sur-warn', L('Texte sur jaune', 'Text on yellow')]]],
   [L('Filets', 'Rules'), [['line', L('Filet qui encadre (décoratif)', 'Framing rule (decorative)')], ['line-strong', L('Délimiteur, bord des boutons', 'Divider, button borders')], ['bord-actif', L('Bord de ce qui se clique ou se saisit', 'Border of what is clicked or typed into')]]],
   [L('Ascenseurs', 'Scrollbars'), [['scroll-thumb', L('Poignée', 'Thumb')], ['scroll-thumb-hover', L('Poignée survolée', 'Thumb, hovered')]]],
@@ -305,6 +305,21 @@ function specimens(html){
   confirmer = texte(confirmer, 'confirmActionMessage', 'Supprimer la Planche 3 et ses 6 Cases ?\nCette action peut être annulée avec Ctrl+Z.', 'Delete Page 3 and its 6 Panels?\nThis can be undone with Ctrl+Z.');
   confirmer = confirmer.replace('id="confirmActionOk" type="button">Confirmer', `id="confirmActionOk" type="button" data-ds-sans-i18n>${L('Supprimer', 'Delete')}`).replace('class="full-btn" id="confirmActionOk"', 'class="full-btn delete-btn" id="confirmActionOk"');
   let renommer = montrer(fragment(html, 'renameEntityModal'));
+  // The review of the AI's changes (ai-review-ui.js writes the rows, the counts and the banner's sentence).
+  const ligneRevue = (fr, en, refuse = false, active = false) => `<div class="ai-review-row${refuse ? ' refused' : ''}${active ? ' active' : ''}" role="listitem"><span class="ai-review-label">${L(fr, en)}</span><button type="button" class="nav-btn ai-review-mark">${refuse ? L('Garder', 'Keep') : L('Refuser', 'Refuse')}</button></div>`;
+  let revue = montrer(fragment(html, 'aiReviewModal'));
+  revue = remplir(revue, 'aiReviewList', [
+    '<div class="ai-review-group">Palais des Ducs</div>',
+    ligneRevue('3 niveaux → 2 niveaux (4,3 et 5 m)', '3 levels → 2 levels (4.3 and 5 m)', true, true),
+    ligneRevue('Fenêtres 1,3 × 3 m tous les 3,4 m', 'Windows 1.3 × 3 m every 3.4 m', true),
+    '<div class="ai-review-group">Pavillon ouest</div>',
+    ligneRevue('Façade en pierre de taille, toit à quatre pans', 'Dressed stone facade, hipped roof'),
+  ].join(''));
+  revue = texte(revue, 'aiReviewNote', 'Les changements suivants du même bâtiment partaient de celui-ci : ils sont refusés avec lui.', 'The later changes to the same building started from this one: they are refused with it.');
+  revue = texte(revue, 'aiReviewCounts', '1 gardé, 2 refusés · rien n\'est défait avant « Valider »', '1 kept, 2 refused · nothing is undone before « Validate »');
+  revue = texte(revue, 'aiReviewAll', 'Tout refuser', 'Refuse all');
+  let bandeau = montrer(fragment(html, 'aiReviewBanner'), { tout: true });
+  bandeau = texte(bandeau, 'aiReviewBannerText', 'Votre IA a modifié cette Scène : 3 changements à revoir', 'Your AI changed this Scene: 3 changes to review');
   s.modales = [
     scene(L('Modale de confirmation', 'Confirmation modal'), L('information, confirmation, suppression', 'information, confirmation, deletion'), confirmer, { hauteur: 300 }),
     scene(L('Modale de renommage', 'Rename modal'), L('Tome, Planche, Scène, format…', 'Volume, Page, Scene, format…'), renommer, { hauteur: 320 }),
@@ -313,6 +328,8 @@ function specimens(html){
     scene(L('Modale d\'un Élément', 'An Element\'s modal'), L('un objet : sections repliables, deux colonnes quand la place le permet', 'an object: folding sections, two columns when there is room'), montrer(fragment(html, 'objectModal')), { hauteur: 900 }),
     scene(L('Modale d\'un Personnage', 'A Character\'s modal'), L('même charpente que celle d\'un objet', 'same structure as an object\'s'), montrer(fragment(html, 'descModal')), { hauteur: 900 }),
     scene(L('Modale des formats', 'Formats modal'), L('les formats du Projet', 'the Project\'s formats'), montrer(fragment(html, 'formatsModal')), { hauteur: 520 }),
+    scene(L('Bandeau des changements de l\'IA', 'The AI\'s changes banner'), L('en haut d\'une Scène que l\'IA a modifiée ; « Revoir » ouvre la revue', 'at the top of a Scene the AI changed; « Review » opens the review'), bandeau, { hauteur: 90 }),
+    scene(L('Revue des changements de l\'IA', 'Review of the AI\'s changes'), L('groupés par objet ; l\'avant et l\'après de la ligne survolée ; seule la liste défile', 'grouped by object; the hovered row\'s before and after; only the list scrolls'), revue, { hauteur: 560 }),
   ].join('');
 
   // Le store.
